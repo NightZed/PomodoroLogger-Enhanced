@@ -3,19 +3,12 @@
  * minutes; switching the unit only changes what is shown, and whatever is
  * saved still lands in `spentTimeInHour.estimated` as hours.
  */
-import * as React from 'react';
-import { Provider } from 'react-redux';
-import { applyMiddleware, createStore } from 'redux';
-import { thunk } from 'redux-thunk';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { rootReducer } from '../../../reducers';
-import { POPUP_CONTAINER_ID } from '../../popupLayer';
-import { actions } from '../action';
-import { CardInDetail } from './CardEditor';
+import { cleanupCardEditor, openCardEditor, renderCardEditor } from './CardEditor.testSupport';
 import { rememberEstimateUnit } from './estimatedTime';
 
-const CARD = {
+const HALF_HOUR_CARD = {
     _id: 'card-1',
     title: 'T',
     content: 'C',
@@ -26,54 +19,18 @@ const CARD = {
     spentTimeInHour: { estimated: 0.5, actual: 0 },
 };
 
-const preloadedState = {
-    kanban: {
-        boards: {
-            'board-1': { _id: 'board-1', lists: ['list-1'], doneList: 'done-list' },
-        },
-        lists: { 'list-1': { _id: 'list-1', cards: ['card-1'] } },
-        cards: { 'card-1': CARD },
-        kanban: {
-            isSearching: false,
-            sortedBy: 'recent',
-            sortDirection: 'asc',
-            editCard: { isEditing: false, listId: '' },
-        },
-    },
-};
-
 describe('CardEditor estimate unit', () => {
     let store: any;
 
     beforeEach(() => {
         rememberEstimateUnit('pomodoro');
-        const popupLayer = document.createElement('div');
-        popupLayer.id = POPUP_CONTAINER_ID;
-        document.body.appendChild(popupLayer);
-
-        // The auto-sizing textarea reports NaN heights in jsdom; antd logs it.
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-
-        store = createStore(rootReducer, preloadedState as any, applyMiddleware(thunk));
-        render(
-            <Provider store={store}>
-                <CardInDetail />
-            </Provider>
-        );
+        store = renderCardEditor(HALF_HOUR_CARD).store;
     });
 
-    afterEach(() => {
-        cleanup();
-        document.body.innerHTML = '';
-        (console.error as jest.Mock).mockRestore();
-        (console.warn as jest.Mock).mockRestore();
-    });
+    afterEach(cleanupCardEditor);
 
     const open = async () => {
-        await act(async () => {
-            store.dispatch(actions.setEditCard(true, 'list-1', 'card-1') as any);
-        });
+        await openCardEditor(store, 'card-1');
         return (await screen.findByLabelText('Estimated Time (pomodoros)')) as HTMLInputElement;
     };
 
@@ -128,7 +85,7 @@ describe('CardEditor estimate unit', () => {
         fireEvent.keyDown(input, { key: '1' });
         fireEvent.change(input, { target: { value: '1.0' } });
 
-        // The field trims trailing zeros when it formats a value; a "1.0" the
+        // The field rewrites its controlled value on every change; a "1.0" the
         // user is still typing must survive, or the caret jumps mid-number.
         expect(input.value).toBe('1.0');
         fireEvent.keyUp(input, { key: '0' });

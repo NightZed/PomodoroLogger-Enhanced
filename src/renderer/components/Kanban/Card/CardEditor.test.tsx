@@ -8,86 +8,32 @@
  * `isCreating` flipped so a re-render during the close swapped in the create
  * layout. Closing now keeps `_id`/`listId`; only `isEditing` changes.
  */
-import * as React from 'react';
-import { Provider } from 'react-redux';
-import { applyMiddleware, createStore } from 'redux';
-import { thunk } from 'redux-thunk';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { rootReducer } from '../../../reducers';
-import { POPUP_CONTAINER_ID } from '../../popupLayer';
 import { feedback } from '../../feedback';
-import { actions } from '../action';
-import { CardInDetail } from './CardEditor';
+import {
+    CARD,
+    cleanupCardEditor,
+    openCardEditor,
+    renderCardEditor,
+} from './CardEditor.testSupport';
 
 jest.mock('../../feedback', () => ({
     ...jest.requireActual('../../feedback'),
     feedback: { confirm: jest.fn(), toast: jest.fn() },
 }));
 
-const CARD = {
-    _id: 'card-1',
-    title: 'T',
-    content: 'C',
-    createdTime: 1600000000000,
-    sessionIds: [],
-    spentTimeInHour: { estimated: 1, actual: 0 },
-};
-
-const preloadedState = {
-    kanban: {
-        boards: {
-            'board-1': {
-                _id: 'board-1',
-                lists: ['list-1'],
-                doneList: 'done-list',
-            },
-        },
-        lists: {
-            'list-1': { _id: 'list-1', cards: ['card-1'] },
-        },
-        cards: { 'card-1': CARD },
-        kanban: {
-            isSearching: false,
-            sortedBy: 'recent',
-            sortDirection: 'asc',
-            editCard: { isEditing: false, listId: '' },
-        },
-    },
-};
-
 describe('CardEditor close', () => {
     let store: any;
 
     beforeEach(() => {
-        const popupLayer = document.createElement('div');
-        popupLayer.id = POPUP_CONTAINER_ID;
-        document.body.appendChild(popupLayer);
-
-        // The auto-sizing textarea reports NaN heights in jsdom; antd logs it.
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-
-        store = createStore(rootReducer, preloadedState as any, applyMiddleware(thunk));
-
-        render(
-            <Provider store={store}>
-                <CardInDetail />
-            </Provider>
-        );
+        store = renderCardEditor().store;
     });
 
-    afterEach(() => {
-        cleanup();
-        document.body.innerHTML = '';
-        (console.error as jest.Mock).mockRestore();
-        (console.warn as jest.Mock).mockRestore();
-    });
+    afterEach(cleanupCardEditor);
 
     it('keeps the card rendered while the dialog closes', async () => {
-        await act(async () => {
-            store.dispatch(actions.setEditCard(true, 'list-1', 'card-1') as any);
-        });
+        await openCardEditor(store, 'card-1');
         await waitFor(() => expect(screen.getByText(/Created:/)).toBeTruthy());
 
         await act(async () => {
@@ -106,6 +52,7 @@ describe('CardEditor close', () => {
         expect(screen.getByText(/Actual Spent Time/)).toBeTruthy();
         expect(screen.queryByText(/Create a new card/)).toBeNull();
     });
+
     it('leaves the focus off the element that opened the editor', async () => {
         // Regression: rc-dialog's `focusTriggerAfterClose` hands the focus
         // back once the dialog closes. That element then matches
@@ -119,9 +66,7 @@ describe('CardEditor close', () => {
         trigger.focus();
         expect(document.activeElement).toBe(trigger);
 
-        await act(async () => {
-            store.dispatch(actions.setEditCard(true, 'list-1', 'card-1') as any);
-        });
+        await openCardEditor(store, 'card-1');
         const title = await screen.findByLabelText('Title');
         (title as HTMLInputElement).focus();
         expect(document.activeElement).toBe(title);
@@ -140,38 +85,17 @@ describe('CardEditor focus', () => {
     let store: any;
 
     beforeEach(() => {
-        const popupLayer = document.createElement('div');
-        popupLayer.id = POPUP_CONTAINER_ID;
-        document.body.appendChild(popupLayer);
-
-        // The auto-sizing textarea reports NaN heights in jsdom; antd logs it.
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-
-        store = createStore(rootReducer, preloadedState as any, applyMiddleware(thunk));
-
-        render(
-            <Provider store={store}>
-                <CardInDetail />
-            </Provider>
-        );
+        store = renderCardEditor().store;
     });
 
-    afterEach(() => {
-        cleanup();
-        document.body.innerHTML = '';
-        (console.error as jest.Mock).mockRestore();
-        (console.warn as jest.Mock).mockRestore();
-    });
+    afterEach(cleanupCardEditor);
 
     // Regression: the dialog is force-rendered, so no field remounts when it
     // opens and React's `autoFocus` never fires. The focus used to stay on
     // the dialog container, and the first keystrokes of a new card went
     // nowhere.
     it('starts a new card in the title field', async () => {
-        await act(async () => {
-            store.dispatch(actions.setEditCard(true, 'list-1', undefined) as any);
-        });
+        await openCardEditor(store);
 
         const title = await screen.findByLabelText('Title');
         await waitFor(() => expect(document.activeElement).toBe(title));
@@ -181,9 +105,7 @@ describe('CardEditor focus', () => {
     // the title already exists, the description is what the card was opened
     // for.
     it('starts an existing card in the description field', async () => {
-        await act(async () => {
-            store.dispatch(actions.setEditCard(true, 'list-1', 'card-1') as any);
-        });
+        await openCardEditor(store, 'card-1');
 
         const description = await screen.findByRole('textbox', { name: 'Description' });
         await waitFor(() => expect(document.activeElement).toBe(description));
@@ -194,28 +116,11 @@ describe('CardEditor delete', () => {
     let store: any;
 
     beforeEach(() => {
-        const popupLayer = document.createElement('div');
-        popupLayer.id = POPUP_CONTAINER_ID;
-        document.body.appendChild(popupLayer);
-
-        // The auto-sizing textarea reports NaN heights in jsdom; antd logs it.
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-
-        store = createStore(rootReducer, preloadedState as any, applyMiddleware(thunk));
-
-        render(
-            <Provider store={store}>
-                <CardInDetail />
-            </Provider>
-        );
+        store = renderCardEditor().store;
     });
 
     afterEach(() => {
-        cleanup();
-        document.body.innerHTML = '';
-        (console.error as jest.Mock).mockRestore();
-        (console.warn as jest.Mock).mockRestore();
+        cleanupCardEditor();
         jest.restoreAllMocks();
         jest.clearAllMocks();
     });
@@ -230,9 +135,7 @@ describe('CardEditor delete', () => {
             updatedLists: {},
             updatedBoards: {},
         });
-        await act(async () => {
-            store.dispatch(actions.setEditCard(true, 'list-1', 'card-1') as any);
-        });
+        await openCardEditor(store, 'card-1');
 
         const deleteButton = await screen.findByRole('button', { name: /Delete/ });
 

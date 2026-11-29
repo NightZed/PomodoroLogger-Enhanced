@@ -60,6 +60,7 @@ export const EditKanbanForm = (props: FormProps) => {
     } = props;
     const [showMarkdownPreview, setShowMarkdownPreview] = useState(false);
     const [description, setDescription] = useState('');
+    const nameRef = React.useRef<any>(null);
     /**
      * Draft of the board's visibility, seeded when the dialog opens. It is not
      * a `Form.Item`: the toggle is a button at the bottom of the form, and a
@@ -97,6 +98,37 @@ export const EditKanbanForm = (props: FormProps) => {
             setHidden(!!savedHidden);
         }
     }, [visible, isCreating, savedHidden]);
+
+    /**
+     * The name is the reason this dialog gets opened -- a new board has
+     * nothing else to fill in yet, and an existing one is usually renamed.
+     * `forceRender` keeps the form mounted while closed, so `autoFocus` on
+     * the Input never fires; without this the focus opens on the dialog
+     * container and typing needs a click first.
+     *
+     * The first `.focus()` cannot land: rc-dialog keeps the closed wrap at
+     * `display: none` until its own passive effect runs one render later, so
+     * the attempt is retried on the next frames until the input accepts it.
+     */
+    useLayoutEffect(() => {
+        if (!visible) {
+            return undefined;
+        }
+
+        let frames = 0;
+        let raf = 0;
+        const tryFocus = () => {
+            nameRef.current?.focus();
+            const input = nameRef.current?.input ?? nameRef.current;
+            if (document.activeElement === input || frames >= 8) {
+                return;
+            }
+            frames += 1;
+            raf = requestAnimationFrame(tryFocus);
+        };
+        tryFocus();
+        return () => cancelAnimationFrame(raf);
+    }, [visible]);
 
     const validator = useCallback(
         (_rule: RuleObject, name: unknown) => {
@@ -170,7 +202,7 @@ export const EditKanbanForm = (props: FormProps) => {
                             { validator },
                         ]}
                     >
-                        <Input onKeyDown={onKeydown} />
+                        <Input ref={nameRef} onKeyDown={onKeydown} />
                     </Form.Item>
                     {!isCreating && createdTime !== undefined ? (
                         <CreatedTime style={{ marginTop: -4, marginBottom: 8 }}>

@@ -176,6 +176,15 @@ dnd 的落位动画期间卡片会在指针下方移动约 0.1s，浏览器会�
 
 溢出判定在 `Card.tsx` 的 effect 里读 `scrollHeight > clientHeight`，只在 `content` / `cardView` / `shouldRenderContent` 变化时重测。
 
+## 编辑器打开时的焦点
+
+卡片编辑器和看板编辑器都 `forceRender`：关闭时字段已经挂载，所以输入框的 `autoFocus` 只在首次挂载时生效，打开时不会触发。rc-dialog 也不会帮忙——打开的那次提交里 wrap 仍是 `display: none`（它在自己的 passive effect 里晚一帧才清除），当帧调用 `.focus()` 是空操作。两个编辑器因此都在面板可见后聚焦：先试一次，没拿到焦点就 `requestAnimationFrame` 重试，最多 8 帧。
+
+- 新建卡片 → 标题输入框；编辑卡片 → 描述输入框（光标放在正文末尾）。描述在 Tabs 的 Edit 页里，上一次可能停在 Preview，而隐藏的 pane 接不了焦点，所以 `CardEditor` 用 `pendingFocusRef` 等 `showMarkdownPreview` 变回 false 后再开始聚焦。
+- 看板编辑器（总览里的新建/编辑看板）→ 始终是名称输入框。
+
+不要把这些改回输入框的 `autoFocus`：在 `forceRender` 下它对之后的每次打开都没有作用。
+
 ## 已知限制
 
 以下都是当前实现接受的代价，不是待修 bug：

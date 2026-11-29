@@ -188,6 +188,43 @@ describe('EditKanbanForm visibility toggle', () => {
     });
 });
 
+describe('EditKanbanForm focus', () => {
+    const Harness = (props: { visible: boolean; isCreating: boolean }) => {
+        const [form] = Form.useForm();
+        return (
+            <EditKanbanForm
+                boardId=""
+                form={form}
+                visible={props.visible}
+                isCreating={props.isCreating}
+                onSave={jest.fn()}
+                onCancel={jest.fn()}
+                onDelete={jest.fn()}
+                nameValidator={() => true}
+            />
+        );
+    };
+
+    afterEach(() => {
+        cleanup();
+        document.body.innerHTML = '';
+    });
+
+    // Regression: `forceRender` keeps the form mounted while the dialog is
+    // closed, so the Input's `autoFocus` never fires and the focus used to
+    // stay on the dialog container -- typing the name needed a click first.
+    // The name is the reason this dialog opens (a new board has nothing else,
+    // an existing one is usually renamed).
+    it.each([true, false])('focuses the name on open (isCreating=%s)', (isCreating) => {
+        const { rerender } = render(<Harness visible={false} isCreating={isCreating} />);
+
+        rerender(<Harness visible={true} isCreating={isCreating} />);
+
+        const name = screen.getByRole('textbox', { name: 'Name' });
+        expect(document.activeElement).toBe(name);
+    });
+});
+
 describe('EditKanbanForm delete', () => {
     afterEach(() => {
         cleanup();

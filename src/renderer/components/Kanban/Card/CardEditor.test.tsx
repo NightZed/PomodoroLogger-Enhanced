@@ -136,6 +136,60 @@ describe('CardEditor close', () => {
     });
 });
 
+describe('CardEditor focus', () => {
+    let store: any;
+
+    beforeEach(() => {
+        const popupLayer = document.createElement('div');
+        popupLayer.id = POPUP_CONTAINER_ID;
+        document.body.appendChild(popupLayer);
+
+        // The auto-sizing textarea reports NaN heights in jsdom; antd logs it.
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+        store = createStore(rootReducer, preloadedState as any, applyMiddleware(thunk));
+
+        render(
+            <Provider store={store}>
+                <CardInDetail />
+            </Provider>
+        );
+    });
+
+    afterEach(() => {
+        cleanup();
+        document.body.innerHTML = '';
+        (console.error as jest.Mock).mockRestore();
+        (console.warn as jest.Mock).mockRestore();
+    });
+
+    // Regression: the dialog is force-rendered, so no field remounts when it
+    // opens and React's `autoFocus` never fires. The focus used to stay on
+    // the dialog container, and the first keystrokes of a new card went
+    // nowhere.
+    it('starts a new card in the title field', async () => {
+        await act(async () => {
+            store.dispatch(actions.setEditCard(true, 'list-1', undefined) as any);
+        });
+
+        const title = await screen.findByLabelText('Title');
+        await waitFor(() => expect(document.activeElement).toBe(title));
+    });
+
+    // Regression: same force-render path as above. Editing is for the body:
+    // the title already exists, the description is what the card was opened
+    // for.
+    it('starts an existing card in the description field', async () => {
+        await act(async () => {
+            store.dispatch(actions.setEditCard(true, 'list-1', 'card-1') as any);
+        });
+
+        const description = await screen.findByRole('textbox', { name: 'Description' });
+        await waitFor(() => expect(document.activeElement).toBe(description));
+    });
+});
+
 describe('CardEditor delete', () => {
     let store: any;
 

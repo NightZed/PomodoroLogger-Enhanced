@@ -137,6 +137,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
     }, [card, onDelete]);
 
     const [isEditingActualTime, setIsEditingActualTime] = useState(false);
+    const titleRef = useRef<any>(null);
     const contentRef = useRef<any>(null);
 
     const [linkModalVisible, setLinkModalVisible] = useState(false);
@@ -146,7 +147,72 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
     const linkUrlInputRef = useRef<any>(null);
     const pendingLinkRef = useRef<{ start: number; end: number; text: string } | null>(null);
 
-    const getTextarea = () => contentRef.current?.resizableTextArea?.textArea ?? contentRef.current;
+    const getTextarea = React.useCallback(
+        () => contentRef.current?.resizableTextArea?.textArea ?? contentRef.current,
+        []
+    );
+
+    /**
+     * Focus the field the open was for: the title when creating (there is
+     * nothing else to type yet) and the description when editing (the title
+     * already exists, the body is what people come back for).
+     *
+     * `forceRender` keeps every field mounted while the dialog is closed, so
+     * React's `autoFocus` never fires for them. The focus also cannot land in
+     * the opening commit: rc-dialog keeps the closed wrap at `display: none`
+     * and only clears it in its own passive effect, one render later, so a
+     * single `.focus()` right there is a silent no-op in a real browser. The
+     * caller retries on the next frames (see the effect below).
+     *
+     * Returns whether the target actually took the focus.
+     */
+    const focusOpenTarget = React.useCallback((): boolean => {
+        if (isCreating) {
+            titleRef.current?.focus();
+            return document.activeElement === (titleRef.current?.input ?? titleRef.current);
+        }
+        // antd keeps the inactive tab pane mounted but hidden; a hidden
+        // textarea cannot take focus. Opening resets the tabs to Edit, the
+        // pending marker waits for that render.
+        if (showMarkdownPreview) {
+            return false;
+        }
+        const textarea = getTextarea();
+        if (!textarea) {
+            return false;
+        }
+        textarea.focus();
+        if (document.activeElement !== textarea) {
+            return false;
+        }
+        // Continue at the end of the body instead of inserting at the caret
+        // position the browser defaults to (the start).
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+        return true;
+    }, [isCreating, showMarkdownPreview, getTextarea]);
+
+    const pendingFocusRef = useRef<boolean>(false);
+    React.useLayoutEffect(() => {
+        pendingFocusRef.current = visible;
+    }, [visible, isCreating]);
+    React.useLayoutEffect(() => {
+        if (!visible || (!isCreating && showMarkdownPreview) || !pendingFocusRef.current) {
+            return undefined;
+        }
+        pendingFocusRef.current = false;
+
+        let frames = 0;
+        let raf = 0;
+        const tryFocus = () => {
+            if (focusOpenTarget() || frames >= 8) {
+                return;
+            }
+            frames += 1;
+            raf = requestAnimationFrame(tryFocus);
+        };
+        tryFocus();
+        return () => cancelAnimationFrame(raf);
+    }, [visible, showMarkdownPreview, isCreating, focusOpenTarget]);
 
     // Insert text via execCommand so the edit lands in the browser's native
     // undo stack: programmatic value replacement (setFieldsValue) is invisible
@@ -194,7 +260,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                 }
             });
         },
-        [validateFields, setFieldsValue, insertViaExecCommand]
+        [validateFields, setFieldsValue, insertViaExecCommand, getTextarea]
     );
 
     const wrapSelection = React.useCallback(
@@ -257,7 +323,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             setLinkUrl('');
             setLinkModalVisible(true);
         });
-    }, [validateFields]);
+    }, [validateFields, getTextarea]);
 
     const closeLinkModal = React.useCallback(() => {
         setLinkModalVisible(false);
@@ -287,7 +353,15 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             }
         });
         closeLinkModal();
-    }, [linkUrl, linkText, validateFields, setFieldsValue, closeLinkModal, insertViaExecCommand]);
+    }, [
+        linkUrl,
+        linkText,
+        validateFields,
+        setFieldsValue,
+        closeLinkModal,
+        insertViaExecCommand,
+        getTextarea,
+    ]);
 
     // Enter in the title input moves on to the URL input, unless the URL is
     // already filled in - then it inserts right away
@@ -633,7 +707,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                             },
                         ]}
                     >
-                        <Input placeholder={t('kanban.cardEditor.title')} />
+                        <Input ref={titleRef} placeholder={t('kanban.cardEditor.title')} />
                     </Form.Item>
                     {!thisIsCreating && card && card.createdTime !== undefined ? (
                         <CreatedTime style={{ marginTop: -4, marginBottom: 8 }}>
@@ -720,6 +794,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                                                     autoSize={{ minRows: 6, maxRows: 16 }}
                                                     style={{ transition: 'none' }}
                                                     placeholder={t('kanban.cardEditor.description')}
+                                                    aria-label={t('kanban.cardEditor.description')}
                                                     onKeyDown={onContentKeyDown}
                                                     onChange={(e: any) =>
                                                         setCardContent(e.target.value)

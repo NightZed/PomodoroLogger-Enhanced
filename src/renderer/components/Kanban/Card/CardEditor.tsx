@@ -1,6 +1,7 @@
 import React, { FC, useEffect, useState, useRef } from 'react';
 import { connect } from 'react-redux';
 import { unstable_batchedUpdates } from 'react-dom';
+import styled from 'styled-components';
 import { actions, CardActionTypes } from './action';
 import { actions as kanbanActions } from '../action';
 import { RootState } from '../../../reducers';
@@ -24,6 +25,18 @@ import { formatTimeYmdHm } from '../../Visualization/Timeline';
 import { LabelEditor } from './LabelEditor';
 import { CardMoveDialog } from '../CardMoveDialog';
 import { useI18n } from '../../../i18n';
+import tomatoSvg from '../../../../res/tomato.svg';
+import {
+    ESTIMATE_UNITS,
+    EstimateUnit,
+    hoursToMinutes,
+    minutesToHours,
+    minutesToUnit,
+    nextEstimateUnit,
+    rememberedEstimateUnit,
+    rememberEstimateUnit,
+    unitToMinutes,
+} from './estimatedTime';
 /**
  * The class antd puts on the editor's dialog wrap (the Modal's wrapClassName
  * below). The document-level Ctrl+Enter/Esc listener uses it to tell THIS
@@ -35,6 +48,57 @@ import { useI18n } from '../../../i18n';
  * clicked, and the wrap is not part of `.ant-modal-content`.
  */
 const CARD_EDITOR_WRAP_CLASS = 'card-editor-dialog';
+
+/**
+ * The unit button's glyph, from the same `res/tomato.svg` the Timer's mode line
+ * uses. 16px keeps the leaf and the body apart; at 1em the outline smears.
+ */
+const EstimateUnitIcon = styled(tomatoSvg)`
+    width: 16px;
+    height: 16px;
+    display: block;
+    fill: currentColor;
+`;
+
+const ESTIMATE_UNIT_LABEL_KEY = {
+    pomodoro: 'kanban.cardEditor.estimateUnitPomodoro',
+    minute: 'kanban.cardEditor.estimateUnitMinute',
+    hour: 'kanban.cardEditor.estimateUnitHour',
+} as const;
+
+/**
+ * Input and unit button on one centered row. Inline layout aligned them by
+ * baseline, and the button's baseline follows its content -- a letter has a
+ * text baseline, the tomato is a replaced box -- so switching units moved the
+ * input up or down by 3px. Centered flex items do not care what the glyph is.
+ */
+const EstimateRow = styled.div`
+    display: flex;
+    align-items: center;
+    gap: 4px;
+`;
+
+/**
+ * Display formatting belongs to us, not to `precision`. Once a formatter is
+ * given, rc-input-number hands it the plain number string and skips its own
+ * `toFixed` pass, so `precision` only rounds the value that gets committed.
+ *
+ * While the user is typing the raw input is returned unchanged: rc rewrites
+ * the controlled field on every value change, and formatting it here would
+ * turn a half-typed "1.0" into "1" under the caret.
+ */
+const formatEstimate = (
+    value: string | number | undefined,
+    info: { userTyping: boolean; input: string }
+): string => {
+    if (info.userTyping) {
+        return info.input;
+    }
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value);
+};
 
 interface Props extends CardActionTypes {
     visible: boolean;
@@ -50,7 +114,8 @@ interface Props extends CardActionTypes {
 interface FormData {
     title: string;
     content: string;
-    estimatedTime?: number;
+    /** Minutes: the field is entered in hours, minutes or pomodoros. */
+    estimatedMinutes?: number;
     actualTime?: number;
     completedTime?: Dayjs;
 }
@@ -61,6 +126,9 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
     const [showMarkdownPreview, setShowMarkdownPreview] = useState(false);
     const [cardContent, setCardContent] = useState('');
     const [cardLabels, setCardLabels] = useState<CardLabel[]>([]);
+    const [estimateUnit, setEstimateUnit] = useState<EstimateUnit>(rememberedEstimateUnit);
+    const estimateInputRef = useRef<any>(null);
+    const refocusEstimateRef = useRef(false);
     const {
         card,
         visible,
@@ -96,7 +164,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             setFieldsValue({
                 title: card.title,
                 content: card.content,
-                estimatedTime: time ? time : undefined,
+                estimatedMinutes: hoursToMinutes(time),
                 actualTime: actual ? actual : undefined,
                 completedTime: card.completedTime ? dayjs(card.completedTime) : undefined,
             } as FormData);
@@ -107,12 +175,23 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             setFieldsValue({
                 title: '',
                 content: '',
-                estimatedTime: undefined,
+                estimatedMinutes: undefined,
                 actualTime: undefined,
                 completedTime: undefined,
             } as FormData);
         }
     }, [card, visible, setFieldsValue]);
+
+    // Switching units converts the field; the caret is moved in the commit that
+    // already shows the converted number, not against the old one.
+    useEffect(() => {
+        if (!refocusEstimateRef.current) {
+            return;
+        }
+        refocusEstimateRef.current = false;
+        estimateInputRef.current?.focus();
+        estimateInputRef.current?.select();
+    });
 
     const onDelete = React.useCallback(() => {
         if (!card) {
@@ -378,14 +457,21 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         setIsEditingActualTime(!isEditingActualTime);
     };
 
+    const switchEstimateUnit = () => {
+        const next = nextEstimateUnit(estimateUnit);
+        rememberEstimateUnit(next);
+        refocusEstimateRef.current = true;
+        setEstimateUnit(next);
+    };
+
     const saveValues = async ({
         title,
         content,
-        estimatedTime,
+        estimatedMinutes,
         actualTime,
         completedTime,
     }: FormData) => {
-        const time = estimatedTime || 0;
+        const time = minutesToHours(estimatedMinutes);
         // NOTE: no setCardContent here - the preview text is already kept in
         // sync by the textarea onChange / tab switch / link insertion paths,
         // and it is re-synced when the editor opens; syncing during save
@@ -649,6 +735,15 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         [cardContent, setFieldsValue]
     );
 
+    const estimateUnitSpec = ESTIMATE_UNITS[estimateUnit];
+    const estimateUnitName = t(ESTIMATE_UNIT_LABEL_KEY[estimateUnit]);
+    const estimateUnitHint = t(
+        'kanban.cardEditor.estimateUnitHint',
+        estimateUnitName,
+        t(ESTIMATE_UNIT_LABEL_KEY[nextEstimateUnit(estimateUnit)])
+    );
+    const estimateInputLabel = t('kanban.cardEditor.estimatedTimeWithUnit', estimateUnitName);
+
     return (
         <AppModal
             open={visible}
@@ -828,15 +923,55 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                     <Row>
                         <Col span={12}>
                             <Form.Item label={t('kanban.cardEditor.estimatedTime')}>
-                                <Form.Item name="estimatedTime" noStyle>
-                                    <InputNumber
-                                        min={0}
-                                        max={100}
-                                        step={0.5}
-                                        precision={1}
-                                        placeholder={t('kanban.cardEditor.estimatedTime')}
-                                    />
-                                </Form.Item>
+                                <EstimateRow>
+                                    {/* The field holds minutes; the unit only
+                                        decides how that number is shown and typed.
+                                        Switching units therefore leaves the value
+                                        alone and never rounds what is stored. */}
+                                    <Form.Item
+                                        name="estimatedMinutes"
+                                        noStyle
+                                        getValueProps={(minutes?: number) => ({
+                                            value: minutesToUnit(minutes, estimateUnit),
+                                        })}
+                                        normalize={(value: number | null) =>
+                                            unitToMinutes(value, estimateUnit)
+                                        }
+                                    >
+                                        <InputNumber
+                                            ref={estimateInputRef}
+                                            min={0}
+                                            max={estimateUnitSpec.max}
+                                            step={estimateUnitSpec.step}
+                                            precision={estimateUnitSpec.precision}
+                                            formatter={formatEstimate}
+                                            placeholder={t('kanban.cardEditor.estimatedTime')}
+                                            aria-label={estimateInputLabel}
+                                        />
+                                    </Form.Item>
+                                    {/* live: the hint names the unit the
+                                        button is in right now, so it must not
+                                        wait 0.4s to be read after a switch. */}
+                                    <Hint kind="live" label={estimateUnitHint}>
+                                        <Button
+                                            shape={'circle'}
+                                            // `icon` rather than children: it is what
+                                            // keeps the button a square next to the
+                                            // text-shaped actual-time lock.
+                                            icon={
+                                                estimateUnit === 'pomodoro' ? (
+                                                    <EstimateUnitIcon />
+                                                ) : estimateUnit === 'hour' ? (
+                                                    'h'
+                                                ) : (
+                                                    'm'
+                                                )
+                                            }
+                                            onClick={switchEstimateUnit}
+                                            aria-label={estimateUnitHint}
+                                        />
+                                    </Hint>
+                                </EstimateRow>
                             </Form.Item>
                         </Col>
                         <Col span={12}>

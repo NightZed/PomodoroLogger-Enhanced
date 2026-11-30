@@ -949,10 +949,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                                             aria-label={estimateInputLabel}
                                         />
                                     </Form.Item>
-                                    {/* live: the hint names the unit the
-                                        button is in right now, so it must not
-                                        wait 0.4s to be read after a switch. */}
-                                    <Hint kind="live" label={estimateUnitHint}>
+                                    <Hint label={estimateUnitHint}>
                                         <Button
                                             shape={'circle'}
                                             // `icon` rather than children: it is what

@@ -2,23 +2,26 @@ import * as React from 'react';
 import { Button } from 'antd';
 import type { UpdateErrorPayload, UpdateInfoPayload } from '../../main/ipc/type';
 import { feedback, FEEDBACK_MESSAGES } from './feedback';
-import formatMarkdown from './Kanban/Card/formatMarkdown';
+import { requestWindowAttention } from './feedback/attention';
+import { RELEASE_PAGE, UpdateDialog } from './UpdateDialog';
 
-const RELEASE_PAGE = 'https://github.com/NightZed/PomodoroLogger-Enhanced/releases';
 // Fixed keys keep repeated events from stacking up identical notices.
 const ERROR_NOTIFICATION_KEY = 'update-error';
 const PROGRESS_NOTIFICATION_KEY = 'update-progress';
 const DOWNLOADED_NOTIFICATION_KEY = 'update-downloaded';
 
 /**
- * Bridges the update events of the main process into the feedback layer.
+ * Bridges the update events of the main process into the renderer.
  *
  * The whole pipeline reports through the same two channels: the background
  * phases (progress / downloaded / failed) as notices in the top right, the two
- * decisions (start downloading, acknowledge the install) as centered dialogs.
- * Nothing is rendered by this component itself.
+ * decisions as dialogs -- the "an update is available" one is `UpdateDialog`
+ * (it has a document to show), the install acknowledgement stays a `feedback`
+ * alert (one sentence, one button).
  */
-export class UpdateController extends React.Component<any> {
+export class UpdateController extends React.Component<unknown, { pending?: UpdateInfoPayload }> {
+    state: { pending?: UpdateInfoPayload } = {};
+
     private unsubscribers: Array<() => void> = [];
 
     componentDidMount() {
@@ -82,48 +85,24 @@ export class UpdateController extends React.Component<any> {
     };
 
     /**
-     * Announces an available update and asks whether to download it. The release
-     * notes are rendered as markdown, so the dialog can get tall: the notes
-     * scroll on their own instead of stretching the dialog.
+     * Opens the update dialog. The window is recovered before the dialog is
+     * mounted for the same reason `feedback.confirm` does it: the mini strip
+     * hides `.ant-modal-root` entirely, so the dialog has to bring the normal
+     * window back with it.
      */
     notifyAvailable = (info: UpdateInfoPayload) => {
-        const { update } = FEEDBACK_MESSAGES;
-        feedback.confirm({
-            kind: 'info',
-            title: update.available,
-            width: 460,
-            okText: update.downloadNow,
-            content: (
-                <div>
-                    <p style={{ marginBottom: 8 }}>{update.availableIntro}</p>
-                    <p style={{ marginBottom: 8 }}>
-                        {update.versionLabel}: {info.version}
-                        {info.releaseName ? `; ${info.releaseName}` : ''}
-                    </p>
-                    {info.releaseNotes ? (
-                        <div
-                            style={{
-                                maxHeight: 300,
-                                overflowY: 'auto',
-                                border: '1px solid var(--pl-border)',
-                                borderRadius: 4,
-                                padding: 12,
-                                marginBottom: 12,
-                            }}
-                            dangerouslySetInnerHTML={{
-                                __html: formatMarkdown(info.releaseNotes),
-                            }}
-                        />
-                    ) : null}
-                    <p style={{ margin: 0 }}>{update.availableQuestion}</p>
-                </div>
-            ),
-            onOk: this.onDownload,
-        });
+        requestWindowAttention('confirm');
+        this.setState({ pending: info });
     };
 
     onDownload = () => {
+        this.setState({ pending: undefined });
         window.api.downloadUpdate();
+    };
+
+    /** Cancel: closes the dialog without downloading. */
+    onDismiss = () => {
+        this.setState({ pending: undefined });
     };
 
     notifyDownloaded = () => {
@@ -160,7 +139,12 @@ export class UpdateController extends React.Component<any> {
     };
 
     render() {
-        // The update pipeline talks through the feedback layer only.
-        return null;
+        return (
+            <UpdateDialog
+                info={this.state.pending}
+                onDownload={this.onDownload}
+                onDismiss={this.onDismiss}
+            />
+        );
     }
 }

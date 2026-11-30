@@ -56,7 +56,7 @@ Electron 桌面应用（番茄钟 + 看板 + 桌面活动追踪 + 统计）。
 
 - 只有「关闭到托盘」算 `tray`；不要改回 `document.visibilityState`。
 - 页面卸载延迟不要缩短，那是行为变更。
-- 弹窗动不动窗口由 `feedback/attention.ts` 一张表决定：toast 和普通 notice 不动；confirm / alert / 错误 notice 在 mini、tray 恢复；全屏报错连 compact 一起恢复。不要在调用点另判。
+- 弹窗动不动窗口由 `feedback/attention.ts` 一张表决定：toast 和普通 notice 不动；confirm / alert / 错误 notice 在 mini、tray 恢复；全屏报错连 compact 一起恢复。不要在调用点另判。不在 `feedback` 里的内容型弹窗（更新说明）也按 confirm 档调 `requestWindowAttention('confirm')`，否则迷你窗里看不见。
 - 有未确认的番茄钟时退出必须被拒（`before-quit`）。所有退出入口走 `app.quit()`，`app.exit()` 会跳过拦截。
 - 托盘里会话结束默认不拉窗口；只有 `openWindowOnSessionEnd` 打开时才等同托盘「打开」，按原档位恢复。
 - 自动衔接（`autoStartWork` / `autoStartBreak`）跳过结束遮罩，但不能跳过确认：工作会话先经 `onSessionConfirmed` 落库，再由 `nextSessionStarter` 启动下一场。

@@ -1028,13 +1028,17 @@ export const en = {
         /**
          * The update pipeline: check -> download -> install. Every step reports
          * through the same channels (`toast` for the check result, `notice` for
-         * the background phases, `confirm`/`alert` for the two decisions).
+         * the background phases, the update dialog and an `alert` for the two
+         * decisions).
          */
         update: {
-            available: 'Update Available',
-            availableIntro: 'A new version is available:',
-            availableQuestion: 'Start downloading now?',
-            downloadNow: 'Download',
+            availableTitle: (version: string): string => `Version v${version} is available`,
+            currentVersion: (version: string): string => `Current version v${version}`,
+            download: 'Download',
+            downloadFromGithub: 'Download from GitHub',
+            later: 'Later',
+            releaseNotesTitle: 'Release notes',
+            noReleaseNotes: 'This version does not come with release notes.',
             downloading: 'Downloading Update',
             downloaded: 'Update Downloaded',
             downloadedDescription:
@@ -1050,7 +1054,6 @@ export const en = {
                 download: 'Download',
                 install: 'Install',
             },
-            versionLabel: 'Version',
             manualDownloadHint: 'You can download manually from ',
             checkFailed: (detail: string): string => `Failed to check for update: ${detail}`,
         },

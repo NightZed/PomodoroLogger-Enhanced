@@ -670,12 +670,23 @@ export const GlobalStyle = createGlobalStyle`
         --ant-tooltip-arrow-background-color: var(--pl-bg-elevated);
     }
 
-    /* Hints are meant to feel instant. antd's zoom-big-fast adds ~100ms of
-       zoom and fade on top of the enter delay; a 0s duration still fires
-       animationend, so rc-motion finishes the transition immediately. */
+    /* Hints are meant to feel instant, and the label-edit popover must not
+       re-rasterise its whole surface on every frame while it opens (the
+       window is transparent and composited in software, so a scale
+       animation repaints instead of shifting a bitmap). A 0s duration still
+       fires animationend, so rc-motion finishes the transition immediately.
+
+       The two components do NOT share a motion name: Tooltip defaults to
+       'zoom-big-fast', while Popover overrides it with 'zoom-big'
+       (antd/es/popover/index.js passes its own motionName to Tooltip), so
+       covering only '-fast' leaves the popover animating for 0.2s. Select
+       dropdowns use slide-up (a plain translate) and are left alone. */
     html[data-theme] .ant-tooltip.ant-zoom-big-fast-enter,
     html[data-theme] .ant-tooltip.ant-zoom-big-fast-appear,
-    html[data-theme] .ant-tooltip.ant-zoom-big-fast-leave {
+    html[data-theme] .ant-tooltip.ant-zoom-big-fast-leave,
+    html[data-theme] .ant-popover.ant-zoom-big-enter,
+    html[data-theme] .ant-popover.ant-zoom-big-appear,
+    html[data-theme] .ant-popover.ant-zoom-big-leave {
         animation-duration: 0s !important;
     }
 

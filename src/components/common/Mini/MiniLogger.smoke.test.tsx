@@ -72,10 +72,11 @@ describe('MiniLogger mini strip', () => {
     });
 
     it('shows Finish as soon as a session exists, even while percentage is still 0', () => {
-        // The percentage arrives in 2% steps (see Timer.updateLeftTime), so for
-        // the first 2% of a session it is still 0. The left cluster must already
-        // offer Finish instead of Switch Mode, exactly like the normal/compact
-        // pages, which read the timer state instead of the percentage.
+        // The percentage only moves when the dial crosses a step (see
+        // Timer.updateLeftTime / ringProgress), so for the first step of a
+        // session it is still 0. The left cluster must already offer Finish
+        // instead of Switch Mode, exactly like the normal/compact pages, which
+        // read the timer state instead of the percentage.
         const controls = (props: Partial<typeof baseProps>) => {
             const { container } = renderMini(props);
             const scope = within(container);

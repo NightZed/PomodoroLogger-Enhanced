@@ -8,6 +8,7 @@ import {
     namedSessionAction,
     progressPercent,
     reminderSound,
+    ringProgress,
     sessionRemainingMs,
     trayMenuItems,
     trayProgress,
@@ -468,5 +469,28 @@ describe('trayProgress', () => {
         // (step 6 of 30).
         expect(trayProgress((60 / (25 * 60)) * 100, 25 * 60, 1)).toBe(1 / 30);
         expect(trayProgress((60 / (5 * 60)) * 100, 5 * 60, 1)).toBe(6 / 30);
+    });
+});
+
+describe('ringProgress', () => {
+    it('snaps the percentage down to one of its 60 steps', () => {
+        // One step is 1.67%, so 3.4% is step 2 and the exact value is never
+        // drawn; 5.2% is step 3 (5%).
+        expect(ringProgress(3.4)).toBeCloseTo(100 / 30, 6);
+        expect(ringProgress(5.2)).toBeCloseTo(5, 6);
+    });
+
+    it('reaches 100% only at the end and never exceeds it', () => {
+        expect(ringProgress(100)).toBe(100);
+        expect(ringProgress(120)).toBe(100);
+    });
+
+    it('turns a short session faster: one minute fills the whole dial', () => {
+        // 60 steps of a 1 minute session are one second each, so a minute of
+        // it is 100%. The same minute of a 25 minute session is 4%, which
+        // snaps to step 2 (3.33%) -- the dial cannot show more resolution than
+        // that on any duration.
+        expect(ringProgress(100)).toBe(100);
+        expect(ringProgress(4)).toBeCloseTo(100 / 30, 6);
     });
 });

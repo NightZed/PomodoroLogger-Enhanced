@@ -49,6 +49,7 @@ import {
     namedSessionAction,
     progressPercent,
     reminderSound,
+    ringProgress,
     sessionRemainingMs,
     trayMenuItems,
     trayProgress,
@@ -388,14 +389,26 @@ function _joinDict<T>(maps: { [key: string]: T }[]): { [key: string]: T } {
 
 interface State {
     leftTime: string;
+    /**
+     * How far the main dial has filled, in percent, **snapped to
+     * `ringProgress`'s step grid** -- not the exact percentage. Committed only
+     * when one of the 60 steps is crossed (see `sessionState.ts`), which is
+     * what makes the circle turn faster on a short session instead of
+     * stepping once a minute.
+     * The mini strip's 18 detents read this same value, so they cross their
+     * 5.56% thresholds on a step rather than between two of them.
+     *
+     * Never use it to tell "a session exists": a session that has not finished
+     * its first step still reads 0 (see `hasSession`).
+     */
     percent: number;
     /**
      * Whole remaining seconds of the live countdown (`countdownSeconds` in
-     * `updateLeftTime`). Committed every tick (unlike `percent`, which is
-     * throttled to 2% steps) so the mini second hand steps once per second.
-     * While paused `updateLeftTime` returns early, freezing the value -- and
-     * the hand -- at the paused detent. `undefined` while idle -- the hand
-     * hides then.
+     * `updateLeftTime`). Committed every tick (unlike `percent`, which only
+     * moves when a step is crossed) so the mini second hand steps once per
+     * second. While paused `updateLeftTime` returns early, freezing the value
+     * -- and the hand -- at the paused detent. `undefined` while idle -- the
+     * hand hides then.
      */
     secondsLeft?: number;
     showSider: boolean;
@@ -450,9 +463,9 @@ class Timer extends Component<Props, State> {
      *
      * `paintTray` records them, `updateLeftTime` compares against them instead
      * of against the previous tick, and pause/resume repaint FROM them -- the
-     * published `state.percent` is committed in 2% steps (see
-     * `updateLeftTime`), so painting a paused icon from it would make the
-     * wedge jump backwards by up to one step.
+     * published `state.percent` is snapped to the ring's step grid and can sit
+     * a fraction of a percent away from the wedge, so painting a paused icon
+     * from it would make the wedge jump backwards by up to one step.
      */
     private paintedTrayMinutes = '';
     private paintedTrayProgress = 0;
@@ -755,15 +768,23 @@ class Timer extends Component<Props, State> {
         const leftTime = `${to2digits(Math.floor(sec / 60))}:${to2digits(sec % 60)}`;
         const totalSeconds = this.getDuration() + this.extendedTimeInMinute * 60;
         const percent = progressPercent(timeSpan, scale, totalSeconds);
-        // The tray dial moves in fixed steps rather than on the displayed
-        // minute, so a short session turns proportionally faster than a long
-        // one (`trayProgress` explains the step count and the 2s floor). The
-        // minute still triggers a repaint of its own: the text changes every
-        // 60s regardless of where the step boundary falls.
+        // Both dials move in fixed steps rather than on the exact percentage:
+        // the ring so a short session turns proportionally faster than a long
+        // one (`ringProgress`), the tray so a 16px icon never wastes a repaint
+        // on a sub-pixel move (`trayProgress`). The minute still triggers a
+        // tray repaint of its own: the text changes every 60s regardless of
+        // where the step boundary falls.
         const progress = trayProgress(percent, totalSeconds, scale);
         const minutes = leftTime.slice(0, 2);
         if (minutes !== this.paintedTrayMinutes || progress !== this.paintedTrayProgress) {
             this.paintTray(minutes, progress, false);
+        }
+        // Compare against the committed value, not against this tick's exact
+        // percentage: `state.percent` already IS the snapped value, so the
+        // comparison is "did the step change".
+        const ring = ringProgress(percent);
+        if (ring !== this.state.percent) {
+            this.setState({ percent: ring });
         }
 
         if (leftTime !== this.state.leftTime) {
@@ -771,15 +792,12 @@ class Timer extends Component<Props, State> {
         }
 
         // Whole-second remainder for the mini second hand. Committed on every
-        // tick (unlike `percent`, which is throttled to 2% steps) so the hand
-        // steps once per second. While paused `updateLeftTime` returns early,
-        // freezing the value -- and the hand -- at the paused detent.
+        // tick (unlike `percent`, which only moves when a step is crossed) so
+        // the hand steps once per second. While paused `updateLeftTime`
+        // returns early, freezing the value -- and the hand -- at the paused
+        // detent.
         if (sec !== this.state.secondsLeft) {
             this.setState({ secondsLeft: sec });
-        }
-
-        if (Math.abs(percent - this.state.percent) > 2 || percent === 0) {
-            this.setState({ percent });
         }
     };
 
@@ -889,8 +907,8 @@ class Timer extends Component<Props, State> {
     onPause = () => {
         this.props.pauseTimer();
         // Same values as the running icon, plus the pause badge: `state.percent`
-        // is committed in 2% steps, so painting from it would move the wedge
-        // (almost one 3.3% step of the 30 step dial) backwards on every pause.
+        // moves in ring steps, so painting from it would move the wedge
+        // (almost one 3.3% step of the 30 step tray dial) backwards on pause.
         this.paintTray(this.paintedTrayMinutes, this.paintedTrayProgress, true);
         if (this.monitor) {
             this.monitor.stop();
@@ -1467,11 +1485,12 @@ class Timer extends Component<Props, State> {
             return;
         }
 
-        // A session exists as soon as it started, not as soon as its first 2%
-        // elapsed: `state.percent` is committed in 2% steps, so the old
-        // `percent !== 0` guard let Tab (or the work/rest icon) silently drop a
-        // session that had just been paused. Same predicate as the buttons
-        // (see `sessionState.ts`), so the toast now matches what the user sees.
+        // A session exists as soon as it started, not as soon as its first
+        // ring step elapsed: `state.percent` stays 0 until the dial moves, so
+        // the old `percent !== 0` guard let Tab (or the work/rest icon)
+        // silently drop a session that had just been paused. Same predicate as
+        // the buttons (see `sessionState.ts`), so the toast now matches what
+        // the user sees.
         if (hasSession(this.props.timer)) {
             feedback.toast({
                 kind: 'warning',

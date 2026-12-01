@@ -269,12 +269,12 @@ interface Props {
     percentage: number;
     /**
      * Whole remaining seconds of the live countdown, committed every tick by
-     * `Timer.updateLeftTime` (unlike `percentage`, which is throttled to 2%
-     * steps). The second hand derives a cumulative clockwise angle from it
-     * (each elapsed second adds +6deg from 12 o'clock): pause freezes the
-     * value (the hand holds its detent with no extra code), resume continues
-     * from it, and a new session re-anchors it. `undefined` while idle or
-     * confirming -- there is no hand to show then.
+     * `Timer.updateLeftTime` (unlike `percentage`, which only moves when the
+     * dial crosses one of its steps). The second hand derives a cumulative
+     * clockwise angle from it (each elapsed second adds +6deg from 12
+     * o'clock): pause freezes the value (the hand holds its detent with no
+     * extra code), resume continues from it, and a new session re-anchors it.
+     * `undefined` while idle or confirming -- there is no hand to show then.
      */
     secondsLeft?: number;
     isRunning: boolean;
@@ -287,10 +287,11 @@ interface Props {
      * Whether a session exists -- running, or paused with time left. It decides
      * between "Finish" and "Switch Mode" (see `getControlRow`).
      *
-     * Never derive this from `percentage`: the owner throttles that value to 2%
-     * steps (`Timer.updateLeftTime`), so it stays 0 for the first 2% of a
-     * session -- up to 30s on a 25 minute focus session -- and the "Switch
-     * Mode" button would stay on screen after the session had already started.
+     * Never derive this from `percentage`: the owner snaps that value to the
+     * dial's step grid (`Timer.updateLeftTime` / `ringProgress`), so it stays 0
+     * until the first step is crossed -- 25s of a 25 minute focus session, a
+     * second of a 1 minute one -- and the "Switch Mode" button would stay on
+     * screen after the session had already started.
      * The owner passes `sessionState.hasSession`, the same predicate the
      * normal/compact pages and the mode-switch guard use.
      */
@@ -419,8 +420,9 @@ export class MiniLogger extends React.Component<Props> {
                     </Hint>
                 )}
                 {/* `hasSession`, not `percentage`: see its documentation -- the
-                    percentage is throttled, so it cannot tell "no session" from
-                    "a session that has not reached 2% yet". */}
+                    percentage only moves when a step is crossed, so it cannot
+                    tell "no session" from "a session that has not reached its
+                    first step yet". */}
                 {hasSession ? (
                     <Hint label={t('timer.controls.finish')}>
                         <Button
@@ -541,7 +543,7 @@ export class MiniLogger extends React.Component<Props> {
         // chase) > running (slow orbit dot) > paused-with-session (dimmed dial
         // + badge) > idle (unchanged static ring). Paused must require
         // hasSession: without a session the timer is idle, not paused, and the
-        // owner derives hasSession from sessionState (never from the throttled
+        // owner derives hasSession from sessionState (never from the stepped
         // percentage) for exactly this kind of call.
         const isPausedWithSession = !isConfirming && hasSession && !isRunning;
         // The hand walks clockwise from 12 o'clock; the maths and the

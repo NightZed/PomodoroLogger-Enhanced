@@ -29,10 +29,11 @@ export interface SessionState {
  * This is the single predicate the three window layouts and the mode-switch
  * guard share, so "the buttons say Finish" and "the mode cannot be switched" can
  * never disagree. It must never be derived from `Timer.state.percent`: that
- * value is committed in 2% steps (see `Timer.updateLeftTime`), so it stays 0
- * during the first 2% of a session -- 30 seconds of a 25 minute focus session --
- * and such a check answers "no session" for a session that plainly exists, which
- * used to let Tab silently drop a session that had just been paused.
+ * value is snapped to the dial's step grid (see `ringProgress`), so it stays 0
+ * until the first step is crossed -- 25 seconds of a 25 minute focus session,
+ * a second of a 1 minute one -- and such a check answers "no session" for a
+ * session that plainly exists, which used to let Tab silently drop a session
+ * that had just been paused.
  */
 export function hasSession(timer: SessionState): boolean {
     // `Boolean` rather than `!= null`: a stray 0/NaN counts as "no session",
@@ -170,6 +171,15 @@ export function elapsedSeconds(
 }
 
 /**
+ * `percent` (0..100) snapped DOWN to the nearest of `steps`, returned as a
+ * 0..1 fraction. Both dials fill their last step only when the session ends.
+ */
+function snapToSteps(percent: number, steps: number): number {
+    const step = Math.max(0, Math.min(steps, Math.floor((percent / 100) * steps)));
+    return step / steps;
+}
+
+/**
  * How many steps the tray dial's progress wedge is divided into.
  *
  * The tray icon is 16 logical px wide (`iconMaker`), i.e. an 8px radius, so a
@@ -218,9 +228,34 @@ export function trayProgressSteps(totalSeconds: number, scale: number): number {
  * the session length, so only the step SIZE changed.
  */
 export function trayProgress(percent: number, totalSeconds: number, scale: number): number {
-    const steps = trayProgressSteps(totalSeconds, scale);
-    const step = Math.max(0, Math.min(steps, Math.floor((percent / 100) * steps)));
-    return step / steps;
+    return snapToSteps(percent, trayProgressSteps(totalSeconds, scale));
+}
+
+/**
+ * Steps the main dial is divided into: the 300px circle of the normal layout
+ * and the 240px one of the compact layout share this number.
+ *
+ * Fixed, not derived from the session length. A 60th of the ring is ~14.4px on
+ * the normal layout (~11.6px on the compact one), which reads clearly at any
+ * duration, and 60 is the coarsest count that still gives a one minute session
+ * one step per second. The trade-off runs the other way for a long session --
+ * 25 minutes steps every 25s -- and that is the point: the dial repaints 60
+ * times per session instead of up to 300, and antd's ~0.3s stroke transition
+ * would otherwise run almost back to back on a 5 minute break.
+ */
+export const RING_PROGRESS_STEPS = 60;
+
+/**
+ * The percentage the main dial is drawn at: `percent` snapped DOWN to the
+ * nearest of `RING_PROGRESS_STEPS`.
+ *
+ * This is what `Timer` publishes as `state.percent`, so the circle, the mini
+ * strip's 18 detents and anything else reading that value move on the same
+ * grid -- the strip's 5.56% thresholds are crossed by a step, never between
+ * two of them.
+ */
+export function ringProgress(percent: number): number {
+    return snapToSteps(percent, RING_PROGRESS_STEPS) * 100;
 }
 
 /** The reminder a finished session plays, when it has one. */

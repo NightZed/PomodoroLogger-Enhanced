@@ -169,6 +169,60 @@ export function elapsedSeconds(
     return durationSeconds - countdownSeconds(rawRemainingMs, scale);
 }
 
+/**
+ * How many steps the tray dial's progress wedge is divided into.
+ *
+ * The tray icon is 16 logical px wide (`iconMaker`), i.e. an 8px radius, so a
+ * step moves the wedge edge along the rim by `2π * 8 / steps` px. At 30 steps
+ * that is ~1.68px: comfortably above the ~1px where rotation stops reading at
+ * normal viewing distance. Finer steps cost a canvas raster plus an IPC round
+ * trip each while their edge moves less than a pixel, which looks like a
+ * stalled dial.
+ *
+ * 30 rather than 40 also divides the configured durations evenly: 25 minutes
+ * is 50s a step and 5 minutes is 10s, so a step boundary never falls in the
+ * middle of a displayed second.
+ */
+export const TRAY_PROGRESS_STEPS = 30;
+
+/**
+ * Shortest wall time between two tray repaints.
+ *
+ * A step count bounded only by `TRAY_PROGRESS_STEPS` would repaint a 30 second
+ * session every second (30 steps, one per second). It is wall time, not
+ * nominal, because it exists to bound the IPC rate -- and the development
+ * clock compresses wall time by `DEBUG_TIME_SCALE`.
+ */
+export const TRAY_PROGRESS_MIN_INTERVAL_MS = 2000;
+
+/** How many steps `totalSeconds` gets: at most `TRAY_PROGRESS_STEPS`, fewer
+ * when the session is too short to spend `TRAY_PROGRESS_MIN_INTERVAL_MS` on
+ * each of them. Never zero -- the wedge still has to reach 100% at the end. */
+export function trayProgressSteps(totalSeconds: number, scale: number): number {
+    const wallMs = (Math.max(totalSeconds, 1) * 1000) / Math.max(scale, 1);
+    const steps = Math.floor(wallMs / TRAY_PROGRESS_MIN_INTERVAL_MS);
+    return Math.max(1, Math.min(TRAY_PROGRESS_STEPS, steps));
+}
+
+/**
+ * The progress actually drawn on the tray dial: `percent` snapped DOWN to the
+ * nearest of `trayProgressSteps`, so consecutive steps are worth the same
+ * angle.
+ *
+ * Snapping is what keeps the repaint rate bounded while the wedge still fills
+ * the whole session: the last step ends at 100% exactly when the session does.
+ * Callers repaint when the returned value changes, so one step lasts
+ * `totalSeconds / steps` -- a five minute break visibly turns five times
+ * faster than a 25 minute focus session, which is the whole point. The old
+ * code repainted on the displayed minute instead: a step every 60s whatever
+ * the session length, so only the step SIZE changed.
+ */
+export function trayProgress(percent: number, totalSeconds: number, scale: number): number {
+    const steps = trayProgressSteps(totalSeconds, scale);
+    const step = Math.max(0, Math.min(steps, Math.floor((percent / 100) * steps)));
+    return step / steps;
+}
+
 /** The reminder a finished session plays, when it has one. */
 export interface ReminderSound {
     /** Absolute path of the chosen file; `undefined` = the bundled chime. */

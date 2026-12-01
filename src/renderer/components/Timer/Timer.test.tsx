@@ -6,7 +6,7 @@ import { thunk } from 'redux-thunk';
 import Timer from './Timer';
 import { dbs } from '../../dbs';
 import { DAY_THEME_ID, NIGHT_THEME_ID } from '../../theme/tokens';
-import { scaleMs } from '../../../config';
+import { scaleMs, timeScale } from '../../../config';
 import { DEFAULT_SOUND_URL, soundUrl } from '../../sound';
 import { announceWindowHideIntent } from '../windowHideIntent';
 import { t } from '../../i18n';
@@ -432,7 +432,11 @@ describe('Timer page', () => {
                 fill() {},
                 moveTo() {},
                 lineTo() {},
-                arc() {},
+                arc(_x: number, _y: number, _r: number, _start: number, end: number) {
+                    // The progress wedge's end angle, so a test can tell which
+                    // step of the tray dial was drawn.
+                    drawing.push(`arc:${end.toFixed(4)}`);
+                },
                 arcTo() {},
                 fillRect() {},
                 drawImage() {
@@ -509,6 +513,28 @@ describe('Timer page', () => {
         // The main process gets a drawn icon, and the drawing carries the new
         // minute -- not just "the builder was called".
         expect(trayIcons().some((src) => src.includes('text:09'))).toBe(true);
+    });
+
+    it('snaps the tray dial to a fixed step instead of the exact progress', async () => {
+        // Regression: the dial used to be drawn at the exact percentage, so a
+        // dial of a given size could not be told apart from a stalled one, and
+        // the repaint was driven by the displayed minute (one step per 60s
+        // whatever the session length).
+        //
+        // The session is `60 * timeScale()` nominal seconds, i.e. exactly 60
+        // wall seconds, so `trayProgressSteps` always reaches its 30 step
+        // ceiling whatever `DEBUG_TIME_SCALE` is -- the expectation below must
+        // not depend on the test clock. 3.4% of the way is step 1 of that 30
+        // step dial: end angle 2π/30 - π/2 (-1.3614), where drawing the exact
+        // percentage would have put it at -1.3572.
+        const focusDuration = 60 * timeScale();
+        await renderTimer({
+            isRunning: true,
+            focusDuration,
+            targetTime: Date.now() + scaleMs(focusDuration * 0.966 * 1000),
+        });
+
+        expect(trayIcons().some((src) => src.includes('arc:-1.3614'))).toBe(true);
     });
 
     it('shows pause while running and a start button while idle', async () => {

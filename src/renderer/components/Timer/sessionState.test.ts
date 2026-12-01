@@ -10,6 +10,8 @@ import {
     reminderSound,
     sessionRemainingMs,
     trayMenuItems,
+    trayProgress,
+    trayProgressSteps,
     TrayActionKey,
     TrayMenuItem,
     TrayState,
@@ -420,5 +422,51 @@ describe('reminderSound', () => {
 
     it('is silent at zero volume', () => {
         expect(reminderSound(reminder({ soundVolume: 0 }), 4)).toBeUndefined();
+    });
+});
+
+describe('trayProgressSteps', () => {
+    it('caps a normal session at the 30 step ceiling', () => {
+        expect(trayProgressSteps(25 * 60, 1)).toBe(30);
+        expect(trayProgressSteps(5 * 60, 1)).toBe(30);
+    });
+
+    it('spends at least two seconds of wall time per step on a short session', () => {
+        // 40s / 2s = 20: below the ceiling, so the floor decides.
+        expect(trayProgressSteps(40, 1)).toBe(20);
+        expect(trayProgressSteps(10, 1)).toBe(5);
+    });
+
+    it('counts wall time, so the development clock keeps the same IPC rate', () => {
+        // 25 nominal minutes at 120x last 12.5 wall seconds: 6 steps, not 30.
+        expect(trayProgressSteps(25 * 60, 120)).toBe(6);
+    });
+
+    it('never drops below one step', () => {
+        expect(trayProgressSteps(1, 1)).toBe(1);
+        expect(trayProgressSteps(0, 1)).toBe(1);
+    });
+});
+
+describe('trayProgress', () => {
+    it('fills the wedge in equal steps and reaches 100% only at the end', () => {
+        expect(trayProgress(0, 25 * 60, 1)).toBe(0);
+        expect(trayProgress(100 / 30, 25 * 60, 1)).toBe(1 / 30);
+        expect(trayProgress(100, 25 * 60, 1)).toBe(1);
+    });
+
+    it('snaps down, so a step is only shown once the session reached it', () => {
+        // Just short of the second 1/30 boundary: still the first step.
+        expect(trayProgress(2 * (100 / 30) - 0.01, 25 * 60, 1)).toBe(1 / 30);
+    });
+
+    it('turns a short session faster: one minute buys it more steps', () => {
+        // Regression: the tray used to repaint on the displayed minute, so
+        // every session -- 5 minutes or 25 -- stepped once per 60s and only
+        // the step SIZE changed. One minute of a 25 minute focus session is
+        // 4% (step 1 of 30); the same minute of a 5 minute break is 20%
+        // (step 6 of 30).
+        expect(trayProgress((60 / (25 * 60)) * 100, 25 * 60, 1)).toBe(1 / 30);
+        expect(trayProgress((60 / (5 * 60)) * 100, 5 * 60, 1)).toBe(6 / 30);
     });
 });

@@ -51,6 +51,7 @@ import {
     reminderSound,
     sessionRemainingMs,
     trayMenuItems,
+    trayProgress,
     TrayActionKey,
 } from './sessionState';
 import { TimerMask } from './SessionEndingMask';
@@ -443,6 +444,18 @@ class Timer extends Component<Props, State> {
     private focusStartWarningModal?: ReturnType<typeof feedback.confirm>;
     /** Unsubscribe function returned by the preload tray-event bridge. */
     private unsubscribeTrayAction?: () => void;
+    /**
+     * What the running-state tray icon currently shows: the two character
+     * minute and the progress (0..1) committed to it.
+     *
+     * `paintTray` records them, `updateLeftTime` compares against them instead
+     * of against the previous tick, and pause/resume repaint FROM them -- the
+     * published `state.percent` is committed in 2% steps (see
+     * `updateLeftTime`), so painting a paused icon from it would make the
+     * wedge jump backwards by up to one step.
+     */
+    private paintedTrayMinutes = '';
+    private paintedTrayProgress = 0;
     /** Unsubscribe for the "window is about to be closed" announcement. */
     private unsubscribeHideIntent?: () => void;
 
@@ -740,17 +753,17 @@ class Timer extends Component<Props, State> {
         }
 
         const leftTime = `${to2digits(Math.floor(sec / 60))}:${to2digits(sec % 60)}`;
-        const percent = progressPercent(
-            timeSpan,
-            scale,
-            this.getDuration() + this.extendedTimeInMinute * 60
-        );
-        if (leftTime.slice(0, 2) !== this.state.leftTime.slice(0, 2)) {
-            setTrayImageWithMadeIcon(
-                leftTime.slice(0, 2),
-                percent / 100,
-                this.props.timer.isFocusing
-            ).catch(console.error);
+        const totalSeconds = this.getDuration() + this.extendedTimeInMinute * 60;
+        const percent = progressPercent(timeSpan, scale, totalSeconds);
+        // The tray dial moves in fixed steps rather than on the displayed
+        // minute, so a short session turns proportionally faster than a long
+        // one (`trayProgress` explains the step count and the 2s floor). The
+        // minute still triggers a repaint of its own: the text changes every
+        // 60s regardless of where the step boundary falls.
+        const progress = trayProgress(percent, totalSeconds, scale);
+        const minutes = leftTime.slice(0, 2);
+        if (minutes !== this.paintedTrayMinutes || progress !== this.paintedTrayProgress) {
+            this.paintTray(minutes, progress, false);
         }
 
         if (leftTime !== this.state.leftTime) {
@@ -769,6 +782,21 @@ class Timer extends Component<Props, State> {
             this.setState({ percent });
         }
     };
+
+    /**
+     * Paints the running/paused tray dial and remembers what it shows.
+     *
+     * The single place the tray icon is drawn from a session, so the values
+     * `updateLeftTime` compares against and the ones pause/resume repaint are
+     * always the pair that actually reached the main process.
+     */
+    private paintTray(minutes: string, progress: number, isPause: boolean) {
+        this.paintedTrayMinutes = minutes;
+        this.paintedTrayProgress = progress;
+        setTrayImageWithMadeIcon(minutes, progress, this.props.timer.isFocusing, isPause).catch(
+            console.error
+        );
+    }
 
     onPauseResumeOrStart = () => {
         if (this.props.timer.isRunning) {
@@ -838,12 +866,7 @@ class Timer extends Component<Props, State> {
 
     private onResume() {
         this.props.continueTimer();
-        setTrayImageWithMadeIcon(
-            this.state.leftTime.slice(0, 2),
-            this.state.percent / 100,
-            this.props.timer.isFocusing,
-            false
-        ).catch(console.error);
+        this.paintTray(this.paintedTrayMinutes, this.paintedTrayProgress, false);
         // Breaks never record the desktop (see `startResting`), so resuming
         // one must not conjure a Monitor: the old fallback below created and
         // STARTED one on every break resume, recording the break -- and the
@@ -865,12 +888,10 @@ class Timer extends Component<Props, State> {
 
     onPause = () => {
         this.props.pauseTimer();
-        setTrayImageWithMadeIcon(
-            this.state.leftTime.slice(0, 2),
-            this.state.percent / 100,
-            this.props.timer.isFocusing,
-            true
-        ).catch(console.error);
+        // Same values as the running icon, plus the pause badge: `state.percent`
+        // is committed in 2% steps, so painting from it would move the wedge
+        // (almost one 3.3% step of the 30 step dial) backwards on every pause.
+        this.paintTray(this.paintedTrayMinutes, this.paintedTrayProgress, true);
         if (this.monitor) {
             this.monitor.stop();
         }
@@ -903,22 +924,16 @@ class Timer extends Component<Props, State> {
     /**
      * Paint the running-state tray icon the moment a session starts.
      *
-     * `updateLeftTime` only refreshes the tray when the minute slice CHANGES,
-     * and a fresh session starts from the very default `resetStat` left on
-     * screen ("25:00" -> "25:00"), so the throttle read "no change" and the
-     * tray kept the idle app icon until the countdown rolled its first minute
-     * -- ~1s of wall time at scale 1 (i.e. production; unnoticed only because
-     * the 120x dev clock rolls a minute within one frame). `onPause`/
-     * `onResume` already repaint explicitly on their transitions; this is the
-     * same pattern for the start transition, called from both start paths.
+     * `updateLeftTime` repaints only when the displayed minute or the progress
+     * step changes, and a session starts at step 0 of its own duration -- the
+     * idle reset before it left the app icon, so nothing would repaint until
+     * the first tick (up to 500ms, where a "25:00" start could otherwise sit
+     * on the previous icon). `onPause`/`onResume` already repaint explicitly on
+     * their transitions; this is the same pattern for the start transition,
+     * called from both start paths.
      */
     private paintTrayRunning = () => {
-        setTrayImageWithMadeIcon(
-            this.defaultLeftTime().slice(0, 2),
-            0,
-            this.props.timer.isFocusing,
-            false
-        ).catch(console.error);
+        this.paintTray(this.defaultLeftTime().slice(0, 2), 0, false);
     };
 
     private startResting = () => {

@@ -8,16 +8,24 @@
  * elapsed second: the dial position is the same modulo 60, but the rendered
  * angle never decreases.
  *
- * The state is two numbers plus the anchor:
+ * Because the angle is cumulative, the state can be rebuilt from the countdown
+ * alone -- it is `60 - secondsLeft % 60` seconds into the current minute. That
+ * matters when the strip is MOUNTED mid-round (switching mini -> normal ->
+ * mini unmounts `MiniLogger`, and its instance state goes with it): the new
+ * hand is anchored where wall time says it should be, instead of starting at 12
+ * o'clock and carrying that offset until the session ends.
+ *
+ * The state is three numbers:
  * - `last` is the countdown value seen on the previous render;
  * - `elapsed` counts seconds since the current round started;
  * - `base` is the value that round started at, kept only so the state is
  *   readable when debugging.
  *
  * A countdown that jumps UP by more than one tick means a new round (start,
- * mode switch, +5/+10 re-anchor), so the hand snaps back to 12 o'clock instead
- * of spinning forward from the old total. The same value repeated means a
- * paused or throttled render: the hand holds its detent.
+ * mode switch, +5/+10 re-anchor), so the hand re-anchors to the new round's
+ * position -- a round starts on a whole minute, so that is 12 o'clock. The same
+ * value repeated means a paused or throttled render: the hand holds its
+ * detent.
  */
 export interface SecondHandState {
     base: number | undefined;
@@ -48,9 +56,9 @@ export const isSecondHandVisible = (
  * Advance the state by one render and return the angle to paint (in degrees),
  * or `undefined` when the hand should not be mounted.
  *
- * Pure: the caller owns the state and replaces it with the returned one. A
- * `undefined` countdown resets the bookkeeping so the next round starts at
- * zero even if it begins at the same value.
+ * Pure: the caller owns the state and replaces it with the returned one. An
+ * `undefined` countdown drops the bookkeeping, so the next round re-anchors
+ * from its own countdown even if it begins at the same value.
  */
 export const advanceSecondHand = (
     state: SecondHandState,
@@ -63,9 +71,14 @@ export const advanceSecondHand = (
     const { last, elapsed } = state;
 
     if (last === undefined || secondsLeft > last + 1) {
+        // First render of a round -- a genuinely new session, or a strip that
+        // was just remounted by a window-mode switch. Anchor to the countdown
+        // rather than to zero: a new round starts on a whole minute, so this
+        // is 0 there, while a remount mid-round lands on the real position.
+        const anchor = (60 - (secondsLeft % 60)) % 60;
         return {
-            state: { base: secondsLeft, last: secondsLeft, elapsed: 0 },
-            angle: 0,
+            state: { base: secondsLeft, last: secondsLeft, elapsed: anchor },
+            angle: anchor * DEGREES_PER_SECOND,
         };
     }
 

@@ -17,12 +17,23 @@ const walk = (values: (number | undefined)[]): (number | undefined)[] => {
 };
 
 describe('advanceSecondHand', () => {
-    it('starts a round at 12 o clock', () => {
-        expect(walk([125])).toEqual([0]);
+    // Regression (37316d1): the strip is unmounted when the window switches to
+    // the normal or compact layout, so its `handState` is rebuilt from the
+    // countdown when it comes back. The first render used to hard-code 0deg,
+    // which dropped the hand to 12 o'clock and kept that offset for the rest of
+    // the session. 125s left means 55s into the current minute -> 330deg.
+    it('anchors the first render to the countdown, not to 12 o clock', () => {
+        expect(walk([125])).toEqual([DEGREES_PER_SECOND * 55]);
+        // A round that starts on a whole minute still begins at 12 o'clock.
+        expect(walk([120])).toEqual([0]);
     });
 
     it('adds one tick per elapsed second', () => {
-        expect(walk([125, 124, 123])).toEqual([0, DEGREES_PER_SECOND, DEGREES_PER_SECOND * 2]);
+        expect(walk([125, 124, 123])).toEqual([
+            DEGREES_PER_SECOND * 55,
+            DEGREES_PER_SECOND * 56,
+            DEGREES_PER_SECOND * 57,
+        ]);
     });
 
     // Regression: `secondsLeft % 60 * 6` walked counter-clockwise, and the
@@ -30,36 +41,45 @@ describe('advanceSecondHand', () => {
     // full clockwise sweep -- the "spin then walk backwards" report. The
     // cumulative angle must keep growing across the wrap.
     it('keeps growing across the minute wrap', () => {
-        expect(walk([65, 60, 59])).toEqual([0, DEGREES_PER_SECOND * 5, DEGREES_PER_SECOND * 6]);
+        expect(walk([65, 60, 59])).toEqual([
+            DEGREES_PER_SECOND * 55,
+            DEGREES_PER_SECOND * 60,
+            DEGREES_PER_SECOND * 61,
+        ]);
     });
 
     it('advances by the whole gap when renders are throttled', () => {
-        expect(walk([125, 122])).toEqual([0, DEGREES_PER_SECOND * 3]);
+        expect(walk([125, 122])).toEqual([DEGREES_PER_SECOND * 55, DEGREES_PER_SECOND * 58]);
     });
 
     it('holds the detent while the value repeats (paused)', () => {
         expect(walk([125, 124, 124, 124, 123])).toEqual([
-            0,
-            DEGREES_PER_SECOND,
-            DEGREES_PER_SECOND,
-            DEGREES_PER_SECOND,
-            DEGREES_PER_SECOND * 2,
+            DEGREES_PER_SECOND * 55,
+            DEGREES_PER_SECOND * 56,
+            DEGREES_PER_SECOND * 56,
+            DEGREES_PER_SECOND * 56,
+            DEGREES_PER_SECOND * 57,
         ]);
     });
 
-    it('snaps back to 12 o clock when the countdown jumps up for a new round', () => {
+    it('re-anchors when the countdown jumps up for a new round', () => {
         expect(walk([125, 120, 300, 299])).toEqual([
-            0,
-            DEGREES_PER_SECOND * 5,
+            DEGREES_PER_SECOND * 55,
+            DEGREES_PER_SECOND * 60,
             0,
             DEGREES_PER_SECOND,
         ]);
     });
 
     it('drops the hand and the bookkeeping when the countdown disappears', () => {
-        expect(walk([125, 124, undefined])).toEqual([0, DEGREES_PER_SECOND, undefined]);
-        // The next round starts clean even if it begins at the same value.
-        expect(walk([125, 124, undefined, 124])[3]).toBe(0);
+        expect(walk([125, 124, undefined])).toEqual([
+            DEGREES_PER_SECOND * 55,
+            DEGREES_PER_SECOND * 56,
+            undefined,
+        ]);
+        // The next round is anchored from its own countdown, not from the state
+        // that preceded the gap.
+        expect(walk([125, 124, undefined, 124])[3]).toBe(DEGREES_PER_SECOND * 56);
     });
 });
 

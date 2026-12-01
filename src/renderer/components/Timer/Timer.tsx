@@ -1879,11 +1879,12 @@ class Timer extends Component<Props, State> {
                         pause={this.onPauseResumeOrStart}
                         percentage={percent}
                         play={this.onPauseResumeOrStart}
-                        /* Whole remaining seconds: positions the mini second
-                           hand at `secondsLeft % 60 * 6deg` each tick, so it is
-                           true to wall time instead of a free-running loop.
-                           `undefined` while idle hides the hand, exactly like
-                           the dial it belongs to. */
+                        /* Whole remaining seconds: the mini second hand is
+                           anchored to it (cumulative clockwise angle, see
+                           `secondHand.ts`), so it stays true to wall time
+                           instead of free-running. `undefined` while idle
+                           hides the hand, exactly like the dial it belongs
+                           to. */
                         secondsLeft={secondsLeft}
                         pomodorosToday={pomodorosToday.length}
                         switch={this.switchMode}

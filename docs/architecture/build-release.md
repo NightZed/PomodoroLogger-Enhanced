@@ -2,6 +2,12 @@
 
 > `AGENTS.md` 的「打包 / 发版 / 依赖」区域详情。改动构建产物、CI、更新通道或依赖安装行为前先读这里；改完回 `AGENTS.md` 核对硬约束。
 
+## 构建工具链
+
+Babel 8（`babel-loader`）负责 webpack 和 Jest 里的全部转译。这里**没有** `ts-loader` / `ts-jest`：`typescript` 被别名到 `@typescript/typescript6`，因为 typescript-eslint 需要 TS 6 的 JS 编译器 API，而 `@typescript/native` 只提供类型检查用的 `tsc`。加一个依赖 TS 编译器 API 的 loader 会直接搞坏构建。
+
+产物四个：`dist/main.js`（入口 `src/main/main.ts`）、`dist/preload.js`、`dist/worker.js`（子进程 worker）、`dist/app.js` + `dist/index.html`（渲染层）。只有 `.tsx` 会拿到 React 转换，所以 `preset-react` 一直限定在 `.tsx`——`.ts` 里的泛型箭头函数因此不会产生歧义。
+
 ## Linux AppImage
 
 固定走新 static runtime：`build.toolsets.appimage: "1.0.3"`。
@@ -26,9 +32,20 @@ arm64 的 `get-windows` 没有上游预编译，`@electron/rebuild` 会走 node-
 
 ## CI 与发版
 
-- `.github/workflows/test.yml`：每次 push/PR 跑 `pnpm lint`、`pnpm typecheck`、`pnpm test --ci`。
+- `.github/workflows/test.yml`：每次 push/PR 跑 `pnpm lint`、`pnpm typecheck`、`pnpm test --ci`。push 到 master 不会发版。
 - `.github/workflows/build.yml`：分平台用 `pnpm exec electron-builder` 打包（老的 `action-electron-builder` 已移除，因为它把 yarn 写死了）。
-- 发版通过 `Build/release` workflow → semantic-release 手工触发。**永远不要手动改 `package.json` 版本号或打 tag。**
+
+发版走 Actions → `Build/release` → **Run workflow**，`tag` 输入决定两种模式：
+
+- **留空 —— 发布新版本。** 第一个 job 先跑 lint、typecheck、测试，再由 semantic-release 分析上个 tag 以来的提交，按 Conventional Commits 决定版本号，打 `vX.Y.Z` tag 并建 GitHub Release（没有可发版的提交就什么都不做）。第二个 job 由 `needs` 门控，未发版时跳过：检出该 tag、把版本号写进 CI 工作区的 `package.json`，构建三平台安装包并上传到那个 Release。
+- **填已有 tag（如 `v0.15.0`）—— 只重建安装包。** 跳过第一个 job，检出该 tag 构建，上传到它已有的 release。
+
+两条约束：
+
+- **版本只存在于 git tag 里。** semantic-release 不回写仓库：没有 `chore(release)` 提交，也不生成 `CHANGELOG.md`（那个文件只是指向 GitHub Releases 的说明），`package.json` 的 `version` 固定是 `0.0.0-semantically-released`。**永远不要手动改版本号或打 tag。**
+- 两个 job 在同一次 run 里靠 `needs` 衔接，不是 tag-push 事件，所以自动提供的 `GITHUB_TOKEN` 就够，不需要 PAT。
+
+本地预览下一个版本：设好 `GH_TOKEN`（仓库读权限即可，GitHub 插件在 dry-run 下也会验证身份）后跑 `pnpm release --dry-run`。
 
 ## pnpm 与依赖安装
 
@@ -48,7 +65,7 @@ patch 在值未变化时跳过 setState。用 `git apply` 更新 patch 后要跑
 
 | 包                  | 安装行为                                                                                                                                                                                                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `electron` 44       | 不带安装脚本；第一次 `electron .` 时下载二进制                                                                                                                                                                                                            |
+| `electron` 45       | 不带安装脚本；第一次 `electron .` 时下载二进制                                                                                                                                                                                                            |
 | `better-sqlite3` 13 | 不带安装脚本；加载自带的 `prebuilds/`                                                                                                                                                                                                                     |
 | `get-windows` 10    | 唯一带真实 `install` 脚本的原生模块（`node-pre-gyp install --fallback-to-build`）；`@electron/rebuild` 在 `pnpm install` 期间用 `binding.gyp` 编译它的 napi addon，所以这一步需要 node-gyp 加一个 Python（CI runner 自带），并且必须留在 `allowBuilds` 里 |
 

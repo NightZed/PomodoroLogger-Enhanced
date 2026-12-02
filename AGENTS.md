@@ -182,11 +182,8 @@ pnpm run dist-win # 或 dist-mac / dist-linux / dist-all（每个都是独立脚
 
 ## 构建工具链约束
 
-- Babel 8（`babel-loader`）负责 webpack 和 Jest 里的全部转译。
-  这里**没有** `ts-loader` / `ts-jest`：`typescript` 被别名到 `@typescript/typescript6`，因为 typescript-eslint 需要 TS 6 的 JS 编译器 API，而 `@typescript/native` 只提供类型检查用的 `tsc`。
-  加一个依赖 TS 编译器 API 的 loader 会直接搞坏构建。
-- 产物：`dist/main.js`（入口 `src/main/main.ts`）、`dist/preload.js`、`dist/worker.js`（子进程 worker）、`dist/app.js` + `dist/index.html`（渲染层）。
-  只有 `.tsx` 会拿到 React 转换，所以 `.ts` 里的泛型箭头函数不会产生歧义——`preset-react` 要一直限定在 `.tsx`。
+- Babel 8（`babel-loader`）负责 webpack 和 Jest 里的全部转译；这里没有 `ts-loader` / `ts-jest`，**不要加依赖 TS 编译器 API 的 loader**。原因与产物清单见 `docs/architecture/build-release.md`。
+- 只有 `.tsx` 会拿到 React 转换，所以 `preset-react` 要一直限定在 `.tsx`——`.ts` 里的泛型箭头函数才不会产生歧义。
 - 原生/纯 ESM 模块（`better-sqlite3`、`get-windows`、`electron-updater`）在主进程构建里是 webpack `externals`，在 Jest 里通过 `jest.config.js` 的 `moduleNameMapper` / `transformIgnorePatterns` 打桩。
 
 ## 测试约定
@@ -223,7 +220,7 @@ pnpm run dist-win # 或 dist-mac / dist-linux / dist-all（每个都是独立脚
 
 - 需求有歧义或关键信息缺失时，**先追问、后动手**：不确定要改什么就提问澄清，弄清楚需求之前不要开始改代码；基于猜测写出的代码返工成本高于一次提问。
 - 提交信息必须符合 Conventional Commits（commitlint）；类型决定 semantic-release 的版本号。
-- **提交信息一律用简体中文**：`type` 和 `scope` 保持英文小写（`fix(timer): 应用时长与会话总时长保持一致`），subject 与 body 都用中文，不要写英文句子再翻译。commit 历史与 changelog 是给中文使用者读的，混入英文正文会让检索和复盘都变差。
+- **提交信息优先用简体中文**：`type` 和 `scope` 保持英文小写（`fix(timer): 应用时长与会话总时长保持一致`）。AI 助手写的提交一律用中文，外部贡献者用英文也接受。commit 历史与 changelog 是给中文使用者读的，混入英文正文会让检索和复盘都变差。
   Husky + lint-staged 会对暂存文件跑 prettier 和 `eslint --fix`。
 - 撤销未推送的提交要重写，而不是 revert：`git reset --soft <base>`（工作可丢弃时用 `git reset --hard`），然后重新提交想要的改动。
   `revert:` 不是 semantic-release 认识的类型，所以 revert 提交会往 changelog 里加一条发版根本不需要的记录，而被它抵消的那条又会留下来，描述一个已经不再发布的功能。

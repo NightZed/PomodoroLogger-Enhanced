@@ -123,7 +123,7 @@ antd 的 `mouseEnterDelay` 也能做延迟，但 `Hint` 把它关掉了（`trigg
 
 ## 样式
 
-样式用 styled-components（外加少量 `.scss` 全局文件）；不要为组件添加独立 CSS 文件。
+样式一律用 styled-components，主题变量走上一节的 `theme/`；源码里没有独立的 CSS / SCSS 文件，也不要新增。
 
 ## 渲染性能：三条硬约束
 

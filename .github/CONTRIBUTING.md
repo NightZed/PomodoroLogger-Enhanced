@@ -6,111 +6,53 @@ I'm really happy you're reading this.😄 Thanks for taking the time to contribu
 - If you find a bug or want a new feature, [create an issue](https://github.com/NightZed/PomodoroLogger-Enhanced/issues)
 - If you want to work on an issue, comment on it to let me know
 
-# Development
+Start with [`AGENTS.md`](../AGENTS.md) — it lists the hard constraints
+(data, kanban, rendering, accessibility, windows) and the reason behind each.
+Domain details live under [`docs/architecture/`](../docs/architecture); test conventions in [`docs/testing.md`](../docs/testing.md).
 
-This project is built by [Electron](https://electronjs.org). 
+## Setup
 
-You need Node.js 24+ and pnpm 11 (pinned in `packageManager`). You do not need a global `node-gyp`; `electron-builder` rebuilds the native modules during `postinstall`.
+You need Node.js 24+ and pnpm 11 (pinned in `packageManager`).
+A global `node-gyp` is not needed — `electron-builder` rebuilds the native modules during `postinstall`.
 
-> **TypeScript 7 toolchain**: `@typescript/native` installs the native `tsc`
-> (TypeScript 7), which provides `pnpm typecheck` and the type-check step of
-> `pnpm build`. The `typescript` package is deliberately aliased to
-> `@typescript/typescript6`: typescript-eslint still needs the TypeScript 6
-> JavaScript compiler API, which TypeScript 7.0 does not ship. Transpilation is
-> handled by Babel 8 in webpack and Jest, so `ts-loader` and `ts-jest` are
-> intentionally absent.
-
-> **Test environment**: Jest loads [`test/setup-env.js`](../test/setup-env.js) through
-> `setupFiles` in `jest.config.js` before any test module. It pins `NODE_ENV=test` so
-> suites use the in-memory SQLite repositories and the test-only wiring instead of the
-> Electron IPC proxies, and it polyfills the few jsdom APIs antd needs (`matchMedia`,
-> `MessageChannel`, `ResizeObserver`).
-
-Issue the following commands to make sure you are ready to go,
-
-```
-pnpm
-pnpm build
+```sh
+pnpm           # install
+pnpm build     # typecheck, then both webpack bundles
 pnpm test
 ```
 
-Start development 💻
+Start the dev servers:
 
-```
-pnpm start
-```
-
-```
-// within another terminal
-npx electron .
-```
-- On Windows use PowerShell 7 for the commands above.
-
----
-
-If you are in China, there may be a connection problem when setting things up.
-
-Before running `pnpm`, set the mirrors:
-
-```powershell
-$env:ELECTRON_MIRROR = 'https://npmmirror.com/mirrors/electron/'
-$env:ELECTRON_BUILDER_BINARIES_MIRROR = 'https://npmmirror.com/mirrors/electron-builder-binaries/'
+```sh
+pnpm start        # main-process watch + renderer dev server on :2003
 ```
 
-Or add the registry line to `~/.npmrc`:
-
-```bash
-# ~/.npmrc
-registry=https://registry.npmmirror.com
+```sh
+npx electron .    # in a second terminal; pnpm start does not launch Electron
 ```
 
+On Windows use PowerShell 7 for the commands above.
 
-## Coding Conventions
+> **Installing from mainland China?** If downloads stall, point them at a mirror in the same
+> shell _before_ running `pnpm`. The variables only apply to that session.
+>
+> ```powershell
+> $env:ELECTRON_MIRROR = 'https://npmmirror.com/mirrors/electron/'
+> $env:ELECTRON_BUILDER_BINARIES_MIRROR = 'https://npmmirror.com/mirrors/electron-builder-binaries/'
+> ```
+>
+> Or add `registry=https://registry.npmmirror.com` to `~/.npmrc`, which pnpm also reads.
 
-- Don't use independent CSS file, use [styled-component](https://www.styled-components.com) instead
-- Follow the linter
-- All in-app notifications go through the [feedback layer](../src/renderer/components/feedback)
-  (`feedback.toast` / `feedback.notice` / `feedback.confirm` / `feedback.alert`, plus the
-  `ConfirmPopover` variant for in-place confirmations). The layer fixes which channel a
-  situation uses, so position, lifetime, styling and selectable copy stay consistent:
-  receipts are toasts (top center), background status is a notice (top right, closable) and
-  decisions are centered dialogs. Don't import antd's `message` / `notification` directly
-  (enforced by `no-restricted-imports`); shared wording lives in `feedback/messages.ts`.
-- Commit messages must follow [Conventional Commits](https://www.conventionalcommits.org/)
-  (enforced by commitlint). This decides the version semantic-release
-  calculates when a release is run: `feat:` triggers a minor release,
-  `fix:`/`perf:` a patch release, `!` after the type/scope (for example,
-  `fix(electron)!: ...`) or a `BREAKING CHANGE:` body triggers a major
-  release; `docs:`/`chore:`/`test:` etc. trigger no release.
+## Before you push
 
-## Release
+Run `pnpm typecheck && pnpm lint` (about 11 seconds). Husky then runs prettier and `eslint --fix` on what you stage.
 
-Releases are cut manually via [semantic-release](https://semantic-release.org/usage/getting-started/)
-— pushing to `master` only runs the `Test` workflow (lint + tests), never a
-release:
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (enforced by commitlint): keep `type` and `scope` lowercase English and write the subject and body in Chinese or English, e.g. `fix(timer): fix some timer errors`.
+The type decides the version semantic-release cuts; the release process itself is in [`docs/architecture/build-release.md`](../docs/architecture/build-release.md).
 
-1. Merge/push [Conventional Commits](https://www.conventionalcommits.org/)-style
-   commits to `master` — never bump `package.json` version or create tags by hand.
-   Each push runs `test.yml` (lint + tests); release-worthy commits simply
-   accumulate until a release is requested.
-2. When ready, Actions → `Build/release` → **Run workflow** and leave `tag`
-   empty. The workflow's first job runs lint + tests, then semantic-release
-   analyzes commits since the last release and creates the `vX.Y.Z` tag plus a GitHub
-   Release. Versions live in git tags only — nothing is committed back to the
-   repository (no `chore(release)` commit and no `CHANGELOG.md` update; release
-   notes live in GitHub Releases). `package.json`'s `version` is a fixed placeholder
-   (`0.0.0-semantically-released`). If there is no release-worthy commit since
-   the last tag, semantic-release simply does nothing.
-3. The same workflow's second job (gated by `needs`, skipped when no release was
-   cut) checks out the tag, stamps the released version into `package.json` in the
-   CI working tree, builds the Windows/macOS/Linux installers and uploads them to
-   that Release. Everything runs on the auto-provided `GITHUB_TOKEN` — no PAT.
+## Style
 
-Rebuild an existing tag's installers without cutting a release: Actions →
-`Build/release` → **Run workflow** and fill in the tag (e.g. `v0.15.0`) — only
-the build job runs, and the artifacts are uploaded to that tag's existing
-release.
-
-Preview the next version locally with `GH_TOKEN=<token> pnpm release --dry-run`
-(the GitHub plugin verifies authentication even in dry-run, so a token with
-repo read access is required).
+- Use styled-components; don't add standalone CSS or Sass files ([why](../docs/architecture/renderer.md)).
+- Follow the linter.
+- All in-app notifications go through the [feedback layer](../src/renderer/components/feedback); don't import antd's `message` / `notification` directly ([which channel](../docs/architecture/process-ipc.md)).
+- Transpilation is Babel 8: don't add a loader that depends on the TypeScript compiler API ([why](../docs/architecture/build-release.md)).

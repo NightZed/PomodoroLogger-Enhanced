@@ -67,15 +67,42 @@ const ESTIMATE_UNIT_LABEL_KEY = {
 } as const;
 
 /**
- * Input and unit button on one centered row. Inline layout aligned them by
- * baseline, and the button's baseline follows its content -- a letter has a
- * text baseline, the tomato is a replaced box -- so switching units moved the
- * input up or down by 3px. Centered flex items do not care what the glyph is.
+ * A number input and its button on one centered row. Inline layout aligned
+ * them by baseline, and the button's baseline follows its content -- a letter
+ * has a text baseline, the tomato is a replaced box -- so switching units
+ * moved the input up or down by 3px. Centered flex items do not care what the
+ * glyph is.
+ *
+ * The input keeps a fixed width instead of filling the column: the fields
+ * share one line, and a full-width input would press its button against the
+ * next column's field.
  */
-const EstimateRow = styled.div`
+const FieldRow = styled.div`
     display: flex;
     align-items: center;
     gap: 4px;
+
+    .ant-input-number {
+        width: 120px;
+    }
+`;
+
+/**
+ * Delete and move on the left, save on the right. `space-between` keeps the
+ * destructive action away from the save button instead of stacking all three
+ * on the right edge.
+ */
+const EditorFooter = styled.div`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+`;
+
+const EditorFooterActions = styled.div`
+    display: flex;
+    align-items: center;
+    gap: 8px;
 `;
 
 /**
@@ -752,18 +779,34 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                     ? t('kanban.cardEditor.createTitle')
                     : t('kanban.cardEditor.editTitle')
             }
-            // custom footer: the Save button carries the Ctrl+Enter hint
+            // custom footer: the Save button carries the Ctrl+Enter hint, and
+            // the destructive actions sit on the opposite edge from it
             footer={
                 thisIsCreating ? (
                     <Button type="primary" onClick={onSave}>
                         {t('kanban.boardEditor.create')}
                     </Button>
                 ) : (
-                    <Hint label={t('kanban.cardEditor.ctrlEnter')}>
-                        <Button type="primary" onClick={onSave}>
-                            {t('common.save')}
-                        </Button>
-                    </Hint>
+                    <EditorFooter>
+                        <EditorFooterActions>
+                            <Button
+                                type="primary"
+                                danger
+                                icon={<Icon type={'delete'} />}
+                                onClick={onDeleteClick}
+                            >
+                                {t('common.delete')}
+                            </Button>
+                            <Button icon={<Icon type={'swap'} />} onClick={() => setMoveOpen(true)}>
+                                {t('kanban.cardMove.button')}
+                            </Button>
+                        </EditorFooterActions>
+                        <Hint label={t('kanban.cardEditor.ctrlEnter')}>
+                            <Button type="primary" onClick={onSave}>
+                                {t('common.save')}
+                            </Button>
+                        </Hint>
+                    </EditorFooter>
                 )
             }
             onCancel={onCancel}
@@ -920,10 +963,15 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                             ]}
                         />
                     }
-                    <Row>
-                        <Col span={12}>
+                    {/* Three metadata fields on one line. `gutter` keeps the
+                        columns' spacing without hand-rolled padding; the row's
+                        negative margin is cancelled by the columns' own
+                        padding, so the first field still lines up with the
+                        title input above. */}
+                    <Row gutter={8}>
+                        <Col span={8}>
                             <Form.Item label={t('kanban.cardEditor.estimatedTime')}>
-                                <EstimateRow>
+                                <FieldRow>
                                     {/* The field holds minutes; the unit only
                                         decides how that number is shown and typed.
                                         Switching units therefore leaves the value
@@ -968,41 +1016,42 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                                             aria-label={estimateUnitHint}
                                         />
                                     </Hint>
-                                </EstimateRow>
+                                </FieldRow>
                             </Form.Item>
                         </Col>
-                        <Col span={12}>
+                        <Col span={8}>
                             {thisIsCreating ? undefined : (
                                 <Form.Item label={t('kanban.cardEditor.actualSpentTime')}>
-                                    <Form.Item name="actualTime" noStyle>
-                                        <InputNumber
-                                            disabled={!isEditingActualTime}
-                                            precision={2}
-                                            min={0}
-                                            step={0.2}
-                                            placeholder={t('kanban.cardEditor.actualTime')}
-                                        />
-                                    </Form.Item>
-                                    <Hint label={t('kanban.cardEditor.toggleActualTime')}>
-                                        <Button
-                                            style={{ marginLeft: 4 }}
-                                            icon={
-                                                <Icon
-                                                    type={isEditingActualTime ? 'unlock' : 'lock'}
-                                                />
-                                            }
-                                            shape={'circle'}
-                                            onClick={onSwitchIsEditing}
-                                            aria-label={t('kanban.cardEditor.toggleActualTime')}
-                                        />
-                                    </Hint>
+                                    <FieldRow>
+                                        <Form.Item name="actualTime" noStyle>
+                                            <InputNumber
+                                                disabled={!isEditingActualTime}
+                                                precision={2}
+                                                min={0}
+                                                step={0.2}
+                                                placeholder={t('kanban.cardEditor.actualTime')}
+                                            />
+                                        </Form.Item>
+                                        <Hint label={t('kanban.cardEditor.toggleActualTime')}>
+                                            <Button
+                                                icon={
+                                                    <Icon
+                                                        type={
+                                                            isEditingActualTime ? 'unlock' : 'lock'
+                                                        }
+                                                    />
+                                                }
+                                                shape={'circle'}
+                                                onClick={onSwitchIsEditing}
+                                                aria-label={t('kanban.cardEditor.toggleActualTime')}
+                                            />
+                                        </Hint>
+                                    </FieldRow>
                                 </Form.Item>
                             )}
                         </Col>
-                    </Row>
-                    {thisIsCreating ? undefined : (
-                        <Row>
-                            <Col span={12}>
+                        <Col span={8}>
+                            {thisIsCreating ? undefined : (
                                 <Form.Item
                                     label={
                                         isInDoneList
@@ -1021,9 +1070,9 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                                         />
                                     </Form.Item>
                                 </Form.Item>
-                            </Col>
-                        </Row>
-                    )}
+                            )}
+                        </Col>
+                    </Row>
                     <Form.Item label={t('kanban.cardEditor.labels')}>
                         <LabelEditor
                             labels={cardLabels}
@@ -1031,25 +1080,6 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                             suggestions={labelSuggestions}
                         />
                     </Form.Item>
-                    {thisIsCreating ? undefined : (
-                        <Row>
-                            <Button
-                                type="primary"
-                                danger
-                                icon={<Icon type={'delete'} />}
-                                onClick={onDeleteClick}
-                            >
-                                {t('common.delete')}
-                            </Button>
-                            <Button
-                                style={{ marginLeft: 8 }}
-                                icon={<Icon type={'swap'} />}
-                                onClick={() => setMoveOpen(true)}
-                            >
-                                {t('kanban.cardMove.button')}
-                            </Button>
-                        </Row>
-                    )}
                 </Form>
             </EditorContainer>
             <AppModal

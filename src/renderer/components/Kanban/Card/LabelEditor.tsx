@@ -6,22 +6,11 @@ import { feedback, FEEDBACK_MESSAGES } from '../../feedback';
 import { getPopupContainer } from '../../popupLayer';
 import { CardLabel } from '../type';
 import { getLabelSuggestions } from './labelSuggestion';
+import { LABEL_COLORS } from './labelPalette';
+import { useLabelStyle } from './labelPaletteContext';
 import { useI18n } from '../../../i18n';
 import { Hint } from '../../../../components/common/Hint/Hint';
 import { pressable } from '../../../../components/common/pressable';
-
-export const LABEL_COLORS = [
-    '#61bd4f',
-    '#f2d600',
-    '#ff9f1a',
-    '#eb5a46',
-    '#c377e0',
-    '#0079bf',
-    '#00c2e0',
-    '#51e898',
-    '#f78eb3',
-    '#344563',
-];
 
 const LabelRow = styled.div`
     display: flex;
@@ -50,15 +39,19 @@ const LabelCloud = styled.div`
  * cross removes it (no separate edit/delete icons anymore). `max-width` +
  * ellipsis keep long names from blowing up a cloud row; the cross lives in
  * its own flex child so it stays visible regardless of the name length.
+ *
+ * Colours are inline (`style` from labelPalette): the fill is the label colour
+ * tinted onto the editor surface and the text is the same hue
+ * darkened/lightened to 4.5:1. There is no outline — a 1px same-hue edge on
+ * the rounded pill antialiased badly against both surfaces.
  */
-const LabelChip = styled.span<{ $color: string }>`
+const LabelChip = styled.span`
     display: inline-flex;
     align-items: stretch;
     border-radius: 1em;
     font-size: 0.9em;
     line-height: 1.7;
-    color: #fff;
-    background-color: ${(props) => props.$color};
+    box-sizing: border-box;
     white-space: nowrap;
     max-width: 160px;
     overflow: hidden;
@@ -70,6 +63,11 @@ const LabelChip = styled.span<{ $color: string }>`
  * Hover feedback differs per zone on purpose (edit vs delete must read as two
  * different affordances): hovering the name brightens the whole pill, hovering
  * the cross paints a local dark segment with the cross at full opacity.
+ *
+ * The name brightens *down* (0.94, not 1.15): the pill is a light tint with
+ * dark same-hue text, so brightening it would walk the text back below the
+ * 4.5:1 the palette just computed. The same applies to the cross segment below,
+ * whose old 0.3 black wash read as a heavy grey block on the light tint.
  *
  * The name's right padding is deliberately tight (0.35em): together with the
  * cross's own 0.15em left padding it leaves only ~6px between text and cross
@@ -83,7 +81,7 @@ const ChipName = styled.span`
     transition: filter 0.15s ease;
 
     &:hover {
-        filter: brightness(1.15);
+        filter: brightness(0.94);
     }
 `;
 
@@ -105,7 +103,7 @@ const ChipRemove = styled.span`
         opacity 0.15s ease;
 
     &:hover {
-        background-color: rgba(0, 0, 0, 0.3);
+        background-color: rgba(0, 0, 0, 0.12);
         opacity: 1;
     }
 `;
@@ -189,13 +187,12 @@ const EditActions = styled.div`
     margin-top: 10px;
 `;
 
-const SuggestionChip = styled.span<{ $color: string }>`
+const SuggestionChip = styled.span`
     display: inline-block;
     border-radius: 1em;
     padding: 1px 0.6em;
     font-size: 0.85em;
-    color: #fff;
-    background-color: ${(props) => props.$color};
+    box-sizing: border-box;
     margin-right: 0;
     white-space: nowrap;
     max-width: 110px;
@@ -272,14 +269,19 @@ const LabelSuggestDropdownStyle = createGlobalStyle`
     html .pl-label-suggest-dropdown
         .ant-select-item-option-active:not(.ant-select-item-option-disabled)
         .pl-suggest-chip {
+        /* No offset: the ring must hug the pill. The pill has no border of its
+           own any more, so a 1px gap here reads as a stray halo around the
+           chip the pointer is on. */
         outline: 2px solid var(--pl-text);
-        outline-offset: 0px;
+        outline-offset: 0;
     }
 
     html .pl-label-suggest-dropdown
         .ant-select-item-option:hover:not(.ant-select-item-option-disabled)
         .pl-suggest-chip {
-        filter: brightness(1.1);
+        /* Darken like the editor chip, not brighten: the pill is a light tint
+           with dark text and brightening would undo the 4.5:1 text contrast. */
+        filter: brightness(0.94);
     }
 `;
 
@@ -346,6 +348,7 @@ interface Props {
 
 export const LabelEditor: FC<Props> = ({ labels, onChange, suggestions }) => {
     const { t } = useI18n();
+    const styleForLabel = useLabelStyle();
     const [newName, setNewName] = useState('');
     const [newColor, setNewColor] = useState(LABEL_COLORS[0]);
     const [editingIndex, setEditingIndex] = useState<number | undefined>(undefined);
@@ -539,7 +542,7 @@ export const LabelEditor: FC<Props> = ({ labels, onChange, suggestions }) => {
         getLabelSuggestions(suggestions ?? [], excludeLabels, input).map(({ name, color }) => ({
             value: name,
             label: (
-                <SuggestionChip className="pl-suggest-chip" $color={color}>
+                <SuggestionChip className="pl-suggest-chip" style={styleForLabel(color)}>
                     {name}
                 </SuggestionChip>
             ),
@@ -624,7 +627,7 @@ export const LabelEditor: FC<Props> = ({ labels, onChange, suggestions }) => {
                             </EditPanel>
                         }
                     >
-                        <LabelChip $color={label.color}>
+                        <LabelChip style={styleForLabel(label.color)}>
                             <Hint kind="live" label={label.name}>
                                 <ChipName>{label.name}</ChipName>
                             </Hint>

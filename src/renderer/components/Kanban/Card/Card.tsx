@@ -19,6 +19,7 @@ import { t } from '../../../i18n';
 import { dragActivity } from '../dragActivity';
 import { highlightMatches } from '../search';
 import { isElementUnderPointer, isPointerInside, isPostDropCheck } from './hover';
+import { useLabelStyle } from './labelPaletteContext';
 
 const CardContainer = styled.div<{
     $preview?: boolean;
@@ -94,7 +95,12 @@ const CardLabels = styled.div`
         font-size: 0.85em;
         border-radius: 1em;
         padding: 1px 0.6em;
-        color: #fff;
+        /* The fill and the text come from labelPalette (see the inline style in
+           CardLabelChip): label colour tinted onto the card surface, same hue
+           for the text. A solid fill with white text was unreadable for the
+           bright palette entries. No outline: a 1px same-hue edge antialiased
+           badly on the rounded pill. */
+        box-sizing: border-box;
         margin: 1px 4px 1px 0;
         line-height: 1.5;
         white-space: nowrap;
@@ -105,6 +111,15 @@ const CardLabels = styled.div`
     }
 `;
 
+const CardLabelChip: FC<{ color: string; name: string }> = ({ color, name }) => {
+    const styleForLabel = useLabelStyle();
+    return (
+        <span className="card-label" style={styleForLabel(color)}>
+            {name}
+        </span>
+    );
+};
+
 const renderLabels = (labels?: CardType['labels']) => {
     if (!labels || labels.length === 0) {
         return undefined;
@@ -113,13 +128,11 @@ const renderLabels = (labels?: CardType['labels']) => {
     return (
         <CardLabels>
             {labels.map((label, index) => (
-                <span
+                <CardLabelChip
                     key={`${label.name}-${index}`}
-                    className="card-label"
-                    style={{ backgroundColor: label.color }}
-                >
-                    {label.name}
-                </span>
+                    color={label.color}
+                    name={label.name}
+                />
             ))}
         </CardLabels>
     );

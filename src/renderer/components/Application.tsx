@@ -31,6 +31,7 @@ import enUS from 'antd/locale/en_US';
 import zhCN from 'antd/locale/zh_CN';
 import { APP_FONT_FAMILY } from '../theme/tokens';
 import { useThemeTokens } from '../theme/useThemeTokens';
+import { LabelPaletteProvider } from './Kanban/Card/labelPaletteContext';
 import { useI18n } from '../i18n';
 import { FeedbackContextBridge } from './feedback/Feedback';
 import {
@@ -616,27 +617,29 @@ const ThemedApplication: React.FC<React.ComponentProps<typeof ApplicationContain
     );
 
     return (
-        <ConfigProvider
-            getPopupContainer={getPopupContainer}
-            locale={antdLocale}
-            theme={theme}
-            // antd's click ripple (`.ant-wave`) is a 2s animation. With the
-            // default software rendering it makes the compositor redraw the
-            // whole window at ~60fps for those two seconds: measured on
-            // 2560x1410, opening the board editor from its settings button cost
-            // ~1.0s CPU with the ripple and ~0.5s without it. The ripple is
-            // purely decorative, so it is not worth that.
-            wave={{ disabled: true }}
-        >
-            <AntdApp
-                component={false}
-                message={{ getContainer: getPopupContainer }}
-                notification={{ getContainer: getPopupContainer, placement: 'topRight' }}
+        <LabelPaletteProvider surface={tokens.bgElevated}>
+            <ConfigProvider
+                getPopupContainer={getPopupContainer}
+                locale={antdLocale}
+                theme={theme}
+                // antd's click ripple (`.ant-wave`) is a 2s animation. With the
+                // default software rendering it makes the compositor redraw the
+                // whole window at ~60fps for those two seconds: measured on
+                // 2560x1410, opening the board editor from its settings button cost
+                // ~1.0s CPU with the ripple and ~0.5s without it. The ripple is
+                // purely decorative, so it is not worth that.
+                wave={{ disabled: true }}
             >
-                <FeedbackContextBridge />
-                <ApplicationContainer {...props} />
-            </AntdApp>
-        </ConfigProvider>
+                <AntdApp
+                    component={false}
+                    message={{ getContainer: getPopupContainer }}
+                    notification={{ getContainer: getPopupContainer, placement: 'topRight' }}
+                >
+                    <FeedbackContextBridge />
+                    <ApplicationContainer {...props} />
+                </AntdApp>
+            </ConfigProvider>
+        </LabelPaletteProvider>
     );
 };
 

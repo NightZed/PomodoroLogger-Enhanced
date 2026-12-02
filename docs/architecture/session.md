@@ -18,7 +18,26 @@
 
 「今日」按 `startTime` 归属，区间是 [今天 0 点, 明天 0 点)，边界只有一处定义：`src/renderer/monitor/day.ts` 的 `todayStart()` / `tomorrowStart()`。**查询必须带两端**——只有下界时，时钟被拨到未来期间写入的会话（`startTime` 在明天之后）会一直算进今天，重启也不会消失；`History` 的日视图本来就是两端过滤。Timer 页用 `todayStart()` 判断缓存是否过期，两处各写一遍会让查询和失效判断落到不同的日子。
 
-Timer 页的 `pomodorosToday` 是缓存：挂载与数据重载（导入 / 全删，见 `sessionReloadToken`）时查库，之后每确认一个番茄直接 `concat`，不再查询。它不会因为跨天自己失效，所以 `onStart` 先比较 `todayStart()` 与上次成功加载的日期，不同才重新查询。所以 0 点后到第一次开始会话之间，页面、圆点、模式行计数和结束遮罩显示的都还是前一天的数据。
+Timer 页的 `pomodorosToday` 是缓存：挂载与数据重载（导入 / 全删，见 `sessionReloadToken`）时查库，之后每确认一个番茄直接 `concat`，不再查询。它不会因为跨天自己失效，所以 `onStart` 先比较 `todayStart()` 与上次成功加载的日期，不同才重新查询。
+
+上次加载的日期在查询发出前取（跨午夜时记的仍是请求的那一天），成功后回填；`catch` 里把它置 0，下一次开始必定重试。不置 0 的话，跨天刷新失败后列表仍停在前一天，而时钟回拨到那一天时比较又成立，页面就再也不会重查。
+
+三条接受的边界：
+
+- 0 点后到首次开始会话之前，页面、圆点、模式行计数和结束遮罩显示的都是前一天的数据。
+- 跨午夜的会话按 `startTime` 归前一天；0 点后确认它时，它会被 `concat` 进当时那份列表，直到下一次开始会话才刷新。
+- 系统时间回拨到缓存所属日期时不重查。缓存没被污染时这是正确行为——`concat` 进来的记录都属于那次加载的那天。
+
+「最近」类查询必须带明天 0 点的上界：`History` 的 `recentArg`、`getPomodoroAgg` 与 `ProjectTrend` 的 `since` 都已经补上。历史页顶部的今日 / 本周 / 本月由 `recentRecords` 算出，而 All-time 模式下 worker 会用 `yearRecords` 兜底，所以 `getPomodoroAgg` 自己也收一次上界，不只依赖调用方的查询。
+
+## 时区与夏令时
+
+记录只存绝对时间戳（`startTime`，UTC 毫秒），不存记录发生时的时区；所有按本地日期 / 时段分桶的统计都用**当前**时区重算。
+
+- 改变时区会让同一个 `startTime` 落到相邻日期或不同时段，影响日历热力图（`getPomodoroCalendarData`）、今日 / 本周 / 本月（`getPomodoroAgg`）、时段直方图（`getTimeOfDayHistogram`）和历史页的日视图。这是「按本地时间展示」的必然结果，不是代码缺陷；要还原记录当时的本地日期，得额外存下 offset。
+- 夏令时：`getDateFromTimestamp`（`src/utils/aggPomodoro.ts`）用当前 `getTimezoneOffset()` 加固定 `DAY_MS` 做日期分桶，假设每天 24 小时；`getPomodoroAgg` 的 `days * DAY_MS`、`History` 的 `weekStart`、`GridCalendar` 的格子递推同理。切换日（23 或 25 小时）附近会偏一小时，记录可能归到前一天或后一天。
+- 这带来一处不一致：历史页日视图用 `new Date(y, m-1, d)` 构造边界，精确；热力图与统计用固定 24h。DST 切换日，日视图可能包含某条记录，热力图却把它画在相邻一天。
+- 要精确分桶，就把 `DAY_MS` 递推换成 `new Date(y, m, d ± n)`；代价是热聚合循环里每条记录一次 Date 分配，先量再改。
 
 ## 时长归一化
 
@@ -50,14 +69,7 @@ Timer 页的 `pomodorosToday` 是缓存：挂载与数据重载（导入 / 全�
 
 **不要退回「挂到 `focusedList` 的每一张卡」**：那会让卡片时长按列表卡片数放大，而 `dataMerger` 的 `setBoardInfo` 按卡片重算看板时长，导出再导入后 `spentHours` 会变成实际的 N 倍。
 
-事后改归属（改项目 / 挂卡 / 删除）统一走主进程的 `applySessionEdits` 单事务：
-
-- 卡片按 `board.lists → list.cards` 反查归属；
-- 跨看板挂卡整批拒绝；
-- 换卡先解绑再挂一次；
-- 改项目同时把看板 `spentHours` / `relatedSessions` 转到新板。
-
-它的返回值必须 `dispatch(applySessionEditsResult)` 写回 store——只写库不更新 `kanban.cards` / `kanban.boards`，界面要等重启才看到新的卡片归属。
+事后改归属（改项目 / 挂卡 / 删除）统一走主进程的 `applySessionEdits` 单事务，校验与看板汇总迁移见 `kanban-data.md`。它的返回值必须 `dispatch(applySessionEditsResult)` 写回 store——只写库不更新 `kanban.cards` / `kanban.boards`，界面要等重启才看到新的卡片归属。
 
 ## 自动衔接下一场会话
 

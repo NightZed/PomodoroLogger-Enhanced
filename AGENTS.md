@@ -19,6 +19,9 @@ Electron 桌面应用（番茄钟 + 看板 + 桌面活动追踪 + 统计）。
 **数据与统计**
 
 - 只读扫描禁用 `findSync`；只要 id 用 `idsSync()`，只要部分字段用 `findFieldsSync()`。
+- 看板的 `spentHours` / `relatedSessions` 按会话（`sessions.boardId`）统计，不按卡片求和；删卡不扣它们，卡片跨看板移动要连会话一起迁。
+- 删除卡片 / 列表 / 看板走 `deleteKanbanItems` 一条事务（级联 `moves` 并收回引用），不要逐行删。
+- 导入只搬运，不打扫：无效引用原样入库，清理只在「检查并修复数据」。
 - 会话的 `Σapps` 必须等于 `spentTimeInHour`，不要退回「应用记墙钟、总时长写名义值」。
 - 一个番茄只挂**一张**卡，不要挂到 `focusedList` 的全部卡片。
 - 渲染层不直接碰 SQLite，也不出现 Node 全局——文件系统路径和原生模块属于 `src/main`。
@@ -74,19 +77,20 @@ Electron 桌面应用（番茄钟 + 看板 + 桌面活动追踪 + 统计）。
 
 ## 区域索引
 
-| 你在改…                                                  | 先读                                                             |
-| -------------------------------------------------------- | ---------------------------------------------------------------- |
-| 打包、CI、更新通道、依赖安装                             | `docs/architecture/build-release.md`                             |
-| 主进程启动、IPC、preload、弹窗与提示                     | `docs/architecture/process-ipc.md`                               |
-| SQLite、repository、迁移                                 | `docs/architecture/data.md`                                      |
-| 日志、错误上报、崩溃页                                   | `docs/architecture/diagnostics.md`（文件表在 `docs/logging.md`） |
+| 你在改…                                                            | 先读                                                             |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| 打包、CI、更新通道、依赖安装                                       | `docs/architecture/build-release.md`                             |
+| 主进程启动、IPC、preload、弹窗与提示                               | `docs/architecture/process-ipc.md`                               |
+| SQLite、repository、迁移                                           | `docs/architecture/data.md`                                      |
+| 日志、错误上报、崩溃页                                             | `docs/architecture/diagnostics.md`（文件表在 `docs/logging.md`） |
 | Redux 结构、页面清单、主题、悬停提示、可访问性、渲染性能、项目配色 | `docs/architecture/renderer.md`                                  |
-| 窗口档位、托盘、页面卸载、今日统计                       | `docs/architecture/window-modes.md`                              |
-| 看板、列表、拖拽、卡片                                   | `docs/architecture/kanban.md`                                    |
-| 设置页滑块、窗口不透明度                                 | `docs/architecture/settings.md`                                  |
-| 计时、活动追踪、会话落库、提示音                         | `docs/architecture/session.md`                                   |
-| 写测试                                                   | `docs/testing.md`                                                |
-| 界面文案                                                 | `docs/i18n.md`                                                   |
+| 窗口档位、托盘、页面卸载、今日统计                                 | `docs/architecture/window-modes.md`                              |
+| 看板、列表、拖拽、卡片                                             | `docs/architecture/kanban.md`                                    |
+| 删除、隐藏、会话归属、卡片移动、数据检查修复                       | `docs/architecture/kanban-data.md`                               |
+| 设置页滑块、窗口不透明度                                           | `docs/architecture/settings.md`                                  |
+| 计时、活动追踪、会话落库、提示音                                   | `docs/architecture/session.md`                                   |
+| 写测试                                                             | `docs/testing.md`                                                |
+| 界面文案                                                           | `docs/i18n.md`                                                   |
 
 ## Shell
 

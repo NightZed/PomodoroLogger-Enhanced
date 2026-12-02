@@ -6,11 +6,12 @@ import { MAX_RECORDED_ISSUES } from './validate';
 /**
  * What an import left behind, counted on the merged data.
  *
- * Import never deletes or repairs anything (see `.scratch/import-report/spec.md`):
- * a card no list names, a move whose endpoint is gone and a card naming a dead
- * session all reach the database unchanged. This module reports them; the data
- * check cleans them up. Counting here, on the merge result, is what makes the
- * numbers agree with what the check will find a minute later.
+ * Import never deletes or repairs anything (see
+ * `docs/architecture/diagnostics.md`): a card no list names, a move whose
+ * endpoint is gone and a card naming a dead session all reach the database
+ * unchanged. This module reports them; the data check cleans them up. Counting
+ * here, on the merge result, is what makes the numbers agree with what the
+ * check will find a minute later.
  */
 export interface ImportSummaryCounts {
     /** Cards no live list names, including those an orphan list still names. */

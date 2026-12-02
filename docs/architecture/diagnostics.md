@@ -36,9 +36,18 @@
 
 **导入不清理任何数据**——无效引用原样入库，清理统一交给「检查并修复数据」。所以日志只描述「导入后它在哪里、怎么处理」，不要写「将被丢弃」。
 
+| 数据                 | 导入时                                 | 谁清理                       |
+| -------------------- | -------------------------------------- | ---------------------------- |
+| 不在任何列表的卡片   | 保留；能按 move 记录推断归属的放回列表 | 检查修复：恢复或删除         |
+| 端点不存在的 move    | 原样保留                               | 检查修复：删除               |
+| 卡片引用不存在的会话 | 原样保留                               | 检查修复：移除引用           |
+| 项目不存在的会话     | 原样保留                               | 历史页按天管理：重新分配项目 |
+
+弹窗（`ImportReportDialog`）分「需要处理 / 提示 / 已自动放回」三组，只给数量，明细看 `data.log`，按钮可打开日志或直接进入数据检查；没有需要处理的项时只 toast。`rehomed` 只统计「卡片位置确实由一条 move 记录决定、且被放回了候选列表」的情况——没有 move 的卡片也走同一条放回路径，把它算进来会把一次普通合并描述成修复。
+
 拒绝路径的对话框只展示前 20 条（`ValidationResult.issues`），并提供一个 **Open Log Folder** 按钮。
 
-导入成功后重载 store（`src/renderer/dataReload.ts`）而不是重启。有需要处理的项时打开 `ImportReportDialog`（只显示数量，按钮可打开日志或直接进入数据检查），没有则只 toast。删除全部数据同样不重启：删库后调用 `reloadDataStore()`；`ClearUserFiles` 仍记录「删除全部」的完成。
+导入成功后重载 store（`src/renderer/dataReload.ts`）而不是重启。删除全部数据同样不重启：删库后调用 `reloadDataStore()`；`ClearUserFiles` 仍记录「删除全部」的完成。
 
 ## 数据丢失上报
 
@@ -53,6 +62,8 @@
 渲染层崩溃经 `IpcEventName.ReportError`（`send`）上报，写进 `crash.log`。
 
 React 渲染错误显示在整窗的 `src/renderer/components/ErrorScreen.tsx` 上；**应用不再自己重启**，重启是那个页面上的一个按钮。
+
+错误页的 `Time:` 用 `formatTimestamp`（本地墙钟 + 显式 UTC 偏移），与日志行一致；`toISOString()` 的 `Z` 要读者自己换算时区。
 
 `AppErrorBoundary` 必须留在 `app.tsx` 里 `Application` 的**外面**——放在里面的话，它会和它本该替换的那棵树一起卸载。
 

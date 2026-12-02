@@ -1,0 +1,122 @@
+# 看板数据：删除、隐藏、会话归属与修复
+
+> `AGENTS.md` 的「看板数据」区域详情。改删除、隐藏、会话归属、卡片移动或「检查并修复数据」前先读这里；渲染与窗口化在 `kanban.md`，「一番茄一卡」和今日列表缓存在 `session.md`。
+
+## 引用方向
+
+- `board.lists[] → list.cards[] → card.sessionIds[] → sessions._id`
+- `moves` 记录卡片在列表之间的位置（`fromListId` / `toListId`），导入靠它把卡片放回原列表。
+- 卡片**没有** `boardId`，项目归属来自 `list.cards → board.lists`；会话自己有 `boardId`（项目），卡片归属则由 `sessionIds` 反向引用。
+- 删除、合并、导入、修复都以这张图为约束：删一行不收回引用就会留下孤儿，而孤儿正是每次导入都要重播的警告来源。
+
+## 删除：级联、单事务
+
+`deleteKanbanItems({ cards?, lists?, boards? })`（`src/main/db/kanbanDeletion.ts`）在一次 `runInTransaction` 里展开净集合（板 → 列表 → 卡片），删除卡片、列表、看板与相关 `move` 行，把删掉的 id 从存活列表的 `cards` 和存活看板的 `lists` 里摘掉，返回受影响行的终态，渲染层用 `applyKanbanDeletion` 一次覆盖三个 slice。
+
+**`sessions` 不动，看板汇总也不动。** `spentHours` / `relatedSessions` 是这个项目的全部会话，删卡只让会话失去卡片归属（变成「未挂卡」）。不要按被删卡片的 `actual` 扣减、也不要把「只被这张卡引用」的会话从 `relatedSessions` 摘掉——那会让看板总时长比历史页少，删一次卡数字就变一次。
+
+删看板会让它的会话 `boardId` 悬空，历史页显示 `Unknown`；在意历史就用隐藏。删当前聚焦的看板要清 `timer.boardId`，计时中提示「本次会话将记为无项目」。
+
+`focused` / `done` 列表仍然不能删。
+
+## 隐藏：可逆的软删除
+
+`KanbanBoard.hidden`（默认 `false`）。`schema.ts` 用补列逻辑加一列，旧库自动升级；读取一律 `!!hidden` 归一化，不校验类型（错类型最多退化成可见，不值得拒绝整个导入文件）。
+
+导出/导入随 `doc` 列自动携带；合并时**已存在的看板保留本地的 `hidden`**，本地没有的看板才采用文件里的值——隐藏是本地视图偏好，不该被一次导入重置。
+
+生效点：
+
+- 看板总览按「活跃 / 已隐藏」两档筛选，**不混排**；隐藏板在自己的组内参与排序，`pin` 仍置顶。
+- `FocusSelector` 过滤隐藏板；当前 `timer.boardId` 指向刚隐藏的板时清空并 toast。
+- 历史页的项目筛选保留隐藏板并标「已隐藏」，项目名解析仍然认它，不会变成 `Unknown`。
+
+编辑弹窗里的「隐藏 / 显示」是草稿：点击只改本地值，保存才写库，取消丢弃。按钮用默认描边而不是 `danger`——它不是破坏性操作。
+
+## 会话的两种归属
+
+| 状态           | 条件                                             | 界面                                                 |
+| -------------- | ------------------------------------------------ | ---------------------------------------------------- |
+| 正常           | `boardId` 有效，且至少一张卡的 `sessionIds` 含它 | 无提示                                               |
+| 有项目、未挂卡 | `boardId` 有效，但不在任何 `card.sessionIds`     | 历史按天弹窗的「未挂卡」筛选、看板页「未挂卡的番茄」 |
+| 无项目         | `boardId` 缺失或悬空                             | 历史页 `Unknown`；导入日志的 `unknown`               |
+
+看板总览卡的「已花时间」读 `board.spentHours`（会话级汇总），不是卡片 `actual` 之和；剩余估算仍按卡片求和，因为估算写在卡上。两个口径不同是故意的：未挂卡的番茄仍然属于这个项目，只是在卡片上找不到。
+
+## 事后改归属
+
+`applySessionEdits`（`src/main/db/sessionEdits.ts`）一条事务，顺序固定：删除 → 解绑（改项目或 `cardId: null`）→ 改 `boardId` → 挂卡 → 扣减/累加卡片 `actual` → 重算受影响看板。任一条校验失败整批回滚，弹窗保持打开。
+
+- 目标卡必须与会话最终的 `boardId` 同看板；无项目的会话要先改项目才能挂卡。
+- **唯一归属**：挂到目标卡之前，先从其他所有卡的 `sessionIds` 移除，并按 `spentTimeInHour` 扣减那些卡的 `actual`。
+- 看板汇总按**会话**迁移：只换卡不动汇总；改项目、删除记录要旧板移除并扣减、新板加上。
+- 返回受影响卡片与看板的终态，渲染层 `applySessionEditsResult` 整体覆盖；保存后必须失效 History 聚合与 Timer 今日列表（`applySessionEditsAndRefresh` → `refreshSessionDerivedViews`），否则删掉的记录还留在日历和今日圆点上。
+- 同一张卡上的重复引用按出现次数扣减；清空项目用 `$unset` 而不写 `boardId: null`——历史与聚合都按「字段不存在」判断，`null` 是半合法值。
+- 存量脏数据里一条会话可能被多张卡引用；这里只保证**新数据**不再产生重复，存量不会自动收敛。
+
+## 卡片跨看板移动
+
+卡片没有 `boardId`，项目归属来自列表；卡片里的每条会话却各自带 `boardId`。只改列表引用会得到「卡片在新看板、番茄仍算旧项目」，所以移动卡片要连会话一起迁移。
+
+`moveCardToBoard(cardId, targetListId)`：
+
+1. 校验源/目标列表与看板；目标列表不能等于源列表。
+2. 从源列表移除、追加到目标列表末尾；写一条 `move`，否则导出再导入会被 `cloneList` 放回旧列表。
+3. 目标列表是该板的 `doneList` 时盖 `completedTime`，移出保留原值。
+4. 对卡片里的每条会话：先从其他卡片解绑并扣减 `actual`，再改写 `boardId`。
+5. 跨板时按**会话**把时长和 id 从源板汇总移到目标板，不按卡片重算。
+6. 返回终态，渲染层 `applyCardMove` 覆盖。
+
+UI 是两步（选项目 → 选列表）共用一个 `AppModal`（`BoardListPicker`）。**不要做成两个弹窗接力**：两次 `open` 变化落在同一次 commit，旧遮罩还没卸载、新遮罩已经完全不透明，背景会先变深再落回来。两个 body 同高（`DIALOG_BODY_HEIGHT`），按钮行放进 body 自己渲染——第二步要读 body 内的选中列表，交给 Modal footer 就得把选中态提升出去，父子两边各推一次默认值。
+
+跨板移动同样要 `refreshSessionDerivedViews`（`moveCardToBoardAndRefresh`）：它会改写会话的 `boardId`。
+
+## 拖动事务化
+
+跨列表拖动走 `moveCardInBoard`（`src/main/db/cardDrag.ts`），一个事务写源列表、目标列表和 `move`。三次独立写在崩溃时会留下既不在源列表也不在目标列表的卡片。
+
+- 同列表只重排：不写 `move`、不盖 `completedTime`。
+- 目标列表是 `doneList` 时盖 `completedTime`，移出保留原值。
+- 两个列表必须同板；只有一方能解析到看板时（旧数据）放行，避免拖不动。
+- 渲染层先乐观更新，成功后用事务返回的行整体覆盖；失败重新拉取并 toast，不做反向拼接。
+- `resolveDragIndexes` 由 reducer 与 thunk 共用：搜索过滤下的可见索引只换算一次。`toIndex` 是「移除后插入位置」，越界收敛到 `[0, length]`。
+
+## 按天管理、未挂卡面板与选择器
+
+**按天管理**（`History/SessionDayEditor.tsx`）从日期条上的「管理」打开：草稿 + 保存，删除是标记（行灰化 + 删除线，可取消）。改项目会清空该行卡片；批量设置卡片要求选中记录同属一个项目。有未保存改动时关闭要 `feedback.confirm`。保存成功后 History 与 Timer 一起刷新。
+
+**看板页「未挂卡的番茄」**（`Board/UnassignedPanel.tsx`）复用同一套骨架与命令，去掉项目列与项目筛选。数据来自 `listUnassignedSessions({ boardId, limit })`：用 `cards.session_ids` 建集合、查 `sessions WHERE board_id`、做差集；总数单独返回，列表默认前 200 条（上限 500）。**`boardId` 必须进 `findHistory` 的字段列表**：它在最后会用内存匹配器再过一遍投影后的文档，没选中的查询字段会让所有行被过滤掉。
+
+**选择器**：项目、卡片、列表都是弹窗而不是下拉（要承载搜索、排序与隐藏标记）。宽高走 `components/dialogLayout.ts` 的共享常量（`DAY_EDITOR_WIDTH` / `DIALOG_BODY_HEIGHT` / `DIALOG_BODY_MAX_HEIGHT`）——它们与按天弹窗只隔一次点击，尺寸不同会被读成窗口在跳。测试不要断言像素：jsdom 没有布局，写死 `860px` 只会钉住今天的设计。
+
+桑基图是全屏覆盖层（层序在 `components/layers.ts` 的 `LAYER` 里定，高于 `AppModal`）。Esc 用 document 捕获阶段处理并 `stopPropagation`，否则一次 Esc 既关图、又落到 rc-dialog 上触发弹窗的未保存确认。
+
+## 检查与修复数据
+
+设置 → 系统 → 数据管理 →「检查并修复数据」。**扫描与修复是两次独立调用**（`scanDataIssues()` / `repairData(payload)`）：中间隔着弹窗，期间新结束的番茄可能已经挂到卡片上，用扫描时的旧快照去删就会误删。
+
+四组：
+
+- 卡片，分「来自已删除的看板 / 列表」（被孤儿列表引用，默认勾选）与「不属于任何列表」（默认不勾，主要靠恢复）；
+- 列表：没有任何 `board.lists` 引用的列表，默认勾选；
+- 移动记录：`cardId` 或两个端点列表已不存在，按当前状态显示、按处理后的存活集合 `$nin` 删除；
+- 悬空引用：`board.lists` / `list.cards` / `card.sessionIds` 里的死 id 与重复 id，按 owner 聚合，重复出现合并成 `id ×N`。
+
+约束：
+
+- 「被引用」只算**处理后仍存活**的列表；孤儿列表里的卡片不算引用。
+- 不复用 `deleteKanbanItems`：它的级联是「删列表必删卡」，而这里删孤儿列表不能连带删掉同时被有效列表引用的卡片。
+- 删卡要从所有列表移除它，删列表要从所有看板移除它，否则当场制造一条新的悬空引用。
+- `moves` 表没有 `_id`，清理条件只能用 `cardId` / 端点列表的 `$nin` 存活集合。
+- 修复只移除引用，不删卡片、列表或会话；删除不动看板汇总。
+- 恢复走 `moveCardToBoard`（会话的 `boardId` 要一起迁），不要往 `list.cards` 里塞 id。
+- 「处理」一律弹确认窗口，只给分类计数；每组最多渲染 50 条，全选与处理始终作用于全部。
+
+扫描只读需要的列（`idsSync` / `findFieldsSync`），原因见 `data.md`：2 万条会话上 `findSync` 一次约 1 秒，表现是点一下卡住、转圈和弹窗一起迟到。
+
+## 已知取舍
+
+- 删除不可恢复，没有回收站。
+- 删看板让历史变 `Unknown`，这正是隐藏存在的理由。
+- 存量多卡引用会让卡片时长虚高；看板汇总按会话，不受影响。
+- 旧版导入不是事务（先清表再并发插入），中途崩溃会留下「卡片有 `sessionIds`、会话表却是空的」；现在的导入与番茄落库都是单事务，见 `diagnostics.md` 与 `session.md`。

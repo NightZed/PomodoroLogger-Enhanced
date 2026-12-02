@@ -16,14 +16,26 @@ import { AntdIcon as Icon } from '../antdIcon';
 import { useI18n } from '../../i18n';
 
 /**
- * Delete and the visibility toggle share the bottom row of the form. Hiding is
- * a draft exactly like the name and the description: the button flips right
- * away, but only Save writes `hidden`, so Cancel keeps the board as it was.
+ * Neither of these buttons closes this dialog, so they stay in the form
+ * instead of sharing the footer with Delete and Save. The visibility toggle is
+ * a draft -- it flips right away but only Save writes `hidden` -- while the
+ * distracting-apps dialog saves on its own.
  */
 const ActionRow = styled.div`
     display: flex;
     align-items: center;
     gap: 8px;
+`;
+
+/**
+ * Delete and Save both close the dialog, so they share the footer: delete on
+ * the far left, Save on the far right, which keeps the destructive action away
+ * from the button that confirms the form.
+ */
+const FooterRow = styled.div`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
 `;
 
 interface FormProps {
@@ -168,10 +180,31 @@ export const EditKanbanForm = (props: FormProps) => {
             title={
                 isCreating ? t('kanban.boardEditor.createTitle') : t('kanban.boardEditor.editTitle')
             }
-            okText={isCreating ? t('kanban.boardEditor.create') : t('common.save')}
+            // Custom footer: delete and Save are the two actions that close
+            // the dialog, so they share this row. The visibility toggle and
+            // the distracting-app settings are drafts and stay in the form.
+            footer={
+                isCreating ? (
+                    <Button type="primary" onClick={() => form.submit()}>
+                        {t('kanban.boardEditor.create')}
+                    </Button>
+                ) : (
+                    <FooterRow>
+                        <Button
+                            type="primary"
+                            danger
+                            icon={<Icon type={'delete'} />}
+                            onClick={onDeleteClick}
+                        >
+                            {t('common.delete')}
+                        </Button>
+                        <Button type="primary" onClick={() => form.submit()}>
+                            {t('common.save')}
+                        </Button>
+                    </FooterRow>
+                )
+            }
             onCancel={onCancel}
-            cancelButtonProps={{ style: { display: 'none' } }}
-            onOk={() => form.submit()}
             style={{ minWidth: 300 }}
             width={'60vw'}
             getContainer={getPopupContainer}
@@ -255,35 +288,25 @@ export const EditKanbanForm = (props: FormProps) => {
                         />
                     }
                     {!isCreating ? (
-                        <>
-                            <Form.Item>
-                                <ActionRow>
+                        <Form.Item>
+                            <ActionRow>
+                                {/* The label names the action, so it flips with
+                                    the pending value: a visible board offers
+                                    "hide", a hidden one offers "show". The
+                                    explicit `aria-label` keeps the icon's own
+                                    name ("eye-invisible") out of it. */}
+                                <Hint label={t('kanban.boardEditor.hiddenHint')}>
                                     <Button
-                                        type="primary"
-                                        danger
-                                        icon={<Icon type={'delete'} />}
-                                        onClick={onDeleteClick}
+                                        icon={<Icon type={hidden ? 'eye' : 'eye-invisible'} />}
+                                        aria-label={visibilityLabel}
+                                        onClick={() => setHidden((value) => !value)}
                                     >
-                                        {t('common.delete')}
+                                        {visibilityLabel}
                                     </Button>
-                                    {/* The label names the action, so it flips with
-                                        the pending value: a visible board offers
-                                        "hide", a hidden one offers "show". The
-                                        explicit `aria-label` keeps the icon's own
-                                        name ("eye-invisible") out of it. */}
-                                    <Hint label={t('kanban.boardEditor.hiddenHint')}>
-                                        <Button
-                                            icon={<Icon type={hidden ? 'eye' : 'eye-invisible'} />}
-                                            aria-label={visibilityLabel}
-                                            onClick={() => setHidden((value) => !value)}
-                                        >
-                                            {visibilityLabel}
-                                        </Button>
-                                    </Hint>
-                                </ActionRow>
-                            </Form.Item>
-                            <DistractingListModalButton boardId={boardId} />
-                        </>
+                                </Hint>
+                                <DistractingListModalButton boardId={boardId} />
+                            </ActionRow>
+                        </Form.Item>
                     ) : undefined}
                 </Form>
             </EditorContainer>

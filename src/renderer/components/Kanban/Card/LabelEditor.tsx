@@ -40,6 +40,10 @@ const LabelCloud = styled.div`
  * ellipsis keep long names from blowing up a cloud row; the cross lives in
  * its own flex child so it stays visible regardless of the name length.
  *
+ * Size follows the card face's `.card-label` (0.85em / 1.5 / 1px 0.6em /
+ * max-width 110px): the three pill locations must read as the same component,
+ * so none of them defines its own metrics.
+ *
  * Colours are inline (`style` from labelPalette): the fill is the label colour
  * tinted onto the editor surface and the text is the same hue
  * darkened/lightened to 4.5:1. There is no outline — a 1px same-hue edge on
@@ -49,11 +53,11 @@ const LabelChip = styled.span`
     display: inline-flex;
     align-items: stretch;
     border-radius: 1em;
-    font-size: 0.9em;
-    line-height: 1.7;
+    font-size: 0.85em;
+    line-height: 1.5;
     box-sizing: border-box;
     white-space: nowrap;
-    max-width: 160px;
+    max-width: 110px;
     overflow: hidden;
     cursor: pointer;
     user-select: none;
@@ -69,13 +73,15 @@ const LabelChip = styled.span`
  * 4.5:1 the palette just computed. The same applies to the cross segment below,
  * whose old 0.3 black wash read as a heavy grey block on the light tint.
  *
- * The name's right padding is deliberately tight (0.35em): together with the
- * cross's own 0.15em left padding it leaves only ~6px between text and cross
- * -- the old 0.7em/0.5em pair read as a gap that was far too wide.
+ * The name's left padding (0.6em) and the cross's right padding (0.6em) match
+ * the card face's horizontal padding, so the text starts and the pill ends at
+ * the same inset. The name's right padding stays tight (0.35em): together with
+ * the cross's own 0.15em left padding it leaves only ~6px between text and
+ * cross -- the old 0.7em/0.5em pair read as a gap that was far too wide.
  */
 const ChipName = styled.span`
     min-width: 0;
-    padding: 2px 0.35em 2px 0.7em;
+    padding: 1px 0.35em 1px 0.6em;
     overflow: hidden;
     text-overflow: ellipsis;
     transition: filter 0.15s ease;
@@ -96,7 +102,7 @@ const ChipRemove = styled.span`
     flex: none;
     display: inline-flex;
     align-items: center;
-    padding: 2px 0.6em 2px 0.15em;
+    padding: 1px 0.6em 1px 0.15em;
     opacity: 0.75;
     transition:
         background-color 0.15s ease,
@@ -192,6 +198,9 @@ const SuggestionChip = styled.span`
     border-radius: 1em;
     padding: 1px 0.6em;
     font-size: 0.85em;
+    /* Explicit, not inherited from antd's option row (1.6): same metric as
+       the card face pill. */
+    line-height: 1.5;
     box-sizing: border-box;
     margin-right: 0;
     white-space: nowrap;

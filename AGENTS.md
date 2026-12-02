@@ -94,14 +94,16 @@ Electron 桌面应用（番茄钟 + 看板 + 桌面活动追踪 + 统计）。
 
 ## Shell
 
-本地命令一律在 **PowerShell 7（`pwsh`）** 里跑——构建、测试、打包、进程检查都一样。
-从 bash/CI 拷来的片段必须翻译：
+进程与性能相关的命令（查进程树、看内存、查端口、结束进程）用 **PowerShell 7（`pwsh`）**：`ps -W` 不报告内存和 CPU，`tasklist` 的输出又依赖控制台代码页。
+其余命令——构建、测试、打包、git、grep——哪个方便用哪个。
+
+在 pwsh 里执行从 bash/CI 拷来的片段，必须翻译：
 
 - 环境变量写成 `$env:NAME = '...'`，不是 `NAME=x cmd` 前缀。
 - `$PWD` 在双引号内会展开（`"$PWD/.local/prod-run"`）；路径里用正斜杠没问题。
 - 如果执行策略拦住 `pnpm.ps1`，就调用 `pnpm.cmd`。
 
-进程/内存检查放这里而不是 bash：`ps -W` 不报告内存和 CPU，`tasklist` 的输出又依赖控制台代码页。
+中文输出只在 pwsh 的管道里乱码：本机 `[Console]::OutputEncoding` 是 cp936，PowerShell 会把原生命令的 UTF-8 字节按 GBK 解码（`会话` → `浼氳瘽`），不接管道直接跑却没这个问题。需要管道的改用 bash（字节透传，不会错位），或在同一条命令里先设 `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)`。
 
 ```powershell
 # 查看会话/进程树。CommandLine 过滤只用来缩小查看范围——不要拿它决定杀谁，见下。

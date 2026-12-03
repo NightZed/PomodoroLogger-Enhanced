@@ -88,4 +88,4 @@ patch 在值未变化时跳过 setState。用 `git apply` 更新 patch 后要跑
 ### 两个容易踩的命令行细节
 
 - `pnpm pack` 是内置命令，**不会**执行 `scripts.pack`；要用 `pnpm run pack`。
-- pnpm store 位于仓库之外（全局配置，本机在 `E:\pnpm-store`），并且必须和检出目录在同一个盘，否则 pnpm 会静默地复制而不是硬链接。
+- pnpm store 默认在仓库之外的全局位置，必须和检出目录在同一个盘，否则 pnpm 会静默地复制而不是硬链接。用 `pnpm store path` 查当前位置。

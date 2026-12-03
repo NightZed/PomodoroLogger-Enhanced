@@ -1,0 +1,43 @@
+name: Dependabot auto-merge
+
+# 让 minor / patch 的 Dependabot PR 在 `test` 通过后自动合并，major 留给人工。
+# .github/dependabot.yml 已经把 minor+patch 并成 `minor-and-patch` 一个 PR，
+# 提交前缀是 chore，所以 squash 合并后的记录不会触发 semantic-release。
+#
+# 用 pull_request_target 而不是 pull_request：Dependabot 触发的 pull_request
+# workflow 拿到的是只读 GITHUB_TOKEN，`gh pr merge` 无法开启 auto-merge。
+# pull_request_target 运行的是 base 分支上的这份定义、token 可写；本文件
+# 不 checkout 也不执行 PR 里的任何代码，因此没有 pwn-request 风险。
+#
+# 仓库侧的前置条件（只能在网页设置，写不进本文件）：
+#   * Settings -> General -> Pull Requests -> 勾选 Allow auto-merge
+#   * master 上把 `test` 设为 required check（branch protection 或 ruleset）。
+#     没有 required check 时，--auto 会立即合并，等于不等 CI —— 最容易踩空的一步。
+#   * 本文件必须先合进 master 才生效：pull_request_target 取的是 base 分支版本。
+
+on: pull_request_target
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v3
+
+      # update-type 是「本 PR 涉及的最高 semver 级别」：分组的 minor-and-patch
+      # PR 返回 semver-minor，独立的 patch / security PR 返回 semver-patch，
+      # 含 major 的 PR 返回 semver-major（不匹配，留给人工审）。
+      - name: Enable auto-merge for minor and patch updates
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"

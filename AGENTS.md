@@ -71,7 +71,6 @@ Electron 桌面应用（番茄钟 + 看板 + 桌面活动追踪 + 统计）。
 
 - 不要加依赖 TS 编译器 API 的 loader（这里没有 ts-loader / ts-jest）。
 - 永远不要手动改 `package.json` 版本号或打 tag。
-- 提交信息用简体中文，类型与 scope 小写。
 - 提交前跑 `pnpm typecheck && pnpm lint`，约 11 秒。
 - 提交里有新增/改动的测试时，先按 `docs/testing.md` 复核一遍：属于常量、契约或 DOM 结构的，要能说清它算契约还是代理断言，说不清就按代理断言处理。
 
@@ -220,7 +219,7 @@ pnpm run dist-win # 或 dist-mac / dist-linux / dist-all（每个都是独立脚
 
 - 需求有歧义或关键信息缺失时，**先追问、后动手**：不确定要改什么就提问澄清，弄清楚需求之前不要开始改代码；基于猜测写出的代码返工成本高于一次提问。
 - 提交信息必须符合 Conventional Commits（commitlint）；类型决定 semantic-release 的版本号。
-- **提交信息优先用简体中文**：`type` 和 `scope` 保持英文小写（`fix(timer): 应用时长与会话总时长保持一致`）。AI 助手写的提交一律用中文，外部贡献者用英文也接受。commit 历史与 changelog 是给中文使用者读的，混入英文正文会让检索和复盘都变差。
+- `type` 和 `scope` 保持英文小写（`fix(timer): …`）。
   Husky + lint-staged 会对暂存文件跑 prettier 和 `eslint --fix`。
 - 撤销未推送的提交要重写，而不是 revert：`git reset --soft <base>`（工作可丢弃时用 `git reset --hard`），然后重新提交想要的改动。
   `revert:` 不是 semantic-release 认识的类型，所以 revert 提交会往 changelog 里加一条发版根本不需要的记录，而被它抵消的那条又会留下来，描述一个已经不再发布的功能。

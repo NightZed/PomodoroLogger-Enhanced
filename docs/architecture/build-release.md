@@ -47,6 +47,20 @@ arm64 的 `get-windows` 没有上游预编译，`@electron/rebuild` 会走 node-
 
 本地预览下一个版本：设好 `GH_TOKEN`（仓库读权限即可，GitHub 插件在 dry-run 下也会验证身份）后跑 `pnpm release --dry-run`。
 
+### Dependabot 自动合并
+
+`.github/workflows/dependabot-auto-merge.yml` 在 Dependabot PR 上跑 `gh pr merge --auto --squash`，只放行 `update-type` 为 `semver-minor` / `semver-patch` 的 PR（分组的 `minor-and-patch` PR 报最高级别），major 留给人工。提交前缀是 `chore`，squash 后的记录不触发 semantic-release。
+
+用 `pull_request_target` 而不是 `pull_request`：Dependabot 触发的 `pull_request` workflow 拿到的 `GITHUB_TOKEN` 是只读的，`gh pr merge` 无法开启 auto-merge。代价是该 workflow **不能** checkout 或执行 PR 里的代码，否则就是 pwn-request。
+
+三处设置不在仓库里，换人、重建仓库或新增类似 workflow 时要重新确认：
+
+- **Settings → General → Pull Requests → Allow auto-merge**：关掉后 `--auto` 直接报错。
+- **Ruleset `master-required-checks`**：在 `~DEFAULT_BRANCH` 上要求 `test` 通过，并给 `RepositoryRole` admin 配 `bypass_mode: always`。ruleset 的 `required_status_checks` 约束**所有** push，没有这层绕过时本地直推 master 会被 `GH013` 拒绝——这点和旧版 branch protection（只拦合并）相反。
+- **Settings → Actions → Policies**：public 仓库从 2026-12-02 起默认阻止 `pull_request_target`，必须有一条 policy 显式放行，否则 workflow 是 `startup_failure`（0 个 job、没有日志，只看得到 REST 上的 `conclusion`）。当前策略只 include 这一个 workflow 路径、只 allow `pull_request_target`；它是 allowlist，新增第二个 `pull_request_target` workflow 或给现有文件加触发器时都要同步改。
+
+`--auto` 在 required check 已经满足时会**立即合并**，不会真的等待。要强制「基于最新 master 重跑」，把 ruleset 的 `strict_required_status_checks_policy` 设为 `true`。
+
 ## pnpm 与依赖安装
 
 pnpm 11，版本钉在 `packageManager`。

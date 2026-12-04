@@ -105,6 +105,7 @@ describe('Kanban page', () => {
                 sortDirection: 'asc',
                 searchReg: undefined,
                 searchRegex: false,
+                unassignedRevision: 0,
             },
             isFocusingOnChosenBoard: true,
             isTimerRunning: true,

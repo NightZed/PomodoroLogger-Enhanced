@@ -250,7 +250,7 @@ export const Kanban: FunctionComponent<Props> = React.memo(
             total: unassignedTotal,
             reload: reloadUnassigned,
             loadRecord: loadUnassignedRecord,
-        } = useUnassignedSessions(props.kanban.chosenBoardId);
+        } = useUnassignedSessions(props.kanban.chosenBoardId, props.kanban.unassignedRevision);
         React.useEffect(() => {
             if (unassignedOpen) {
                 void reloadUnassigned();

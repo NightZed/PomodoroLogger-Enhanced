@@ -82,6 +82,7 @@ const makeStore = (boards: any, kanban: any, minimize = false) =>
                     searchRegex: false,
                     chosenBoardId: undefined,
                     editCard: { isEditing: false, listId: '' },
+                    unassignedRevision: 0,
                     ...kanban,
                 },
             },
@@ -123,6 +124,7 @@ const makeProps = (overrides: any = {}) => {
             sortDirection: 'asc',
             searchReg: undefined,
             searchRegex: false,
+            unassignedRevision: 0,
         },
         chosenRecord: undefined,
         currentTab: 'kanban',
@@ -187,6 +189,7 @@ export const openBoard = () =>
             sortDirection: 'asc',
             searchReg: undefined,
             searchRegex: false,
+            unassignedRevision: 0,
         },
     });
 

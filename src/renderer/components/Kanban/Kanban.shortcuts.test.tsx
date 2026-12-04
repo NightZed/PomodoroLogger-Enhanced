@@ -93,6 +93,7 @@ describe('Kanban page shortcuts and search', () => {
                 sortDirection: 'asc',
                 searchReg: undefined,
                 searchRegex: false,
+                unassignedRevision: 0,
             },
         });
 
@@ -110,6 +111,7 @@ describe('Kanban page shortcuts and search', () => {
                 sortDirection: 'asc',
                 searchReg: '(',
                 searchRegex: true,
+                unassignedRevision: 0,
             },
         });
 

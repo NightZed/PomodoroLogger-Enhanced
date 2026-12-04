@@ -2,6 +2,11 @@
 import { createAction, createReducer } from '@reduxjs/toolkit';
 import { actions as boardActions } from './Board/action';
 import { actions as timerActions } from '../Timer/action';
+import { applyKanbanDeletion } from './deletion';
+import { applyFinishedSession } from './finishedSession';
+import { applySessionEditsResult } from './sessionEdits';
+import { applyKanbanSnapshot } from './snapshot';
+import { applyDataRepair } from './dataRepair';
 import { Dispatch } from 'redux';
 import dbs from '../../dbs';
 import { AsyncDB } from '../../../utils/dbHelper';
@@ -26,6 +31,14 @@ export interface KanbanState {
     /** Whether `searchReg` is a regular expression instead of literal text. */
     searchRegex: boolean;
     configuringBoardId?: string;
+    /**
+     * Bumped by every write that can move a session between a card and none:
+     * a delete cascade, a finished pomodoro, a session edit, a snapshot reload
+     * or a data repair. The header's unassigned count re-reads on this value;
+     * the card tree alone cannot signal it, since editing a title touches the
+     * same slices without moving a session.
+     */
+    unassignedRevision: number;
 }
 
 const defaultState: KanbanState = {
@@ -33,6 +46,7 @@ const defaultState: KanbanState = {
     searchRegex: false,
     sortedBy: 'recent',
     sortDirection: 'asc',
+    unassignedRevision: 0,
     editCard: {
         isEditing: false,
         listId: '',
@@ -109,6 +123,12 @@ export const actions = {
     },
 };
 
+/** One bump for every write that can move a session between a card and none. */
+const bumpUnassignedRevision = (state: KanbanState): KanbanState => ({
+    ...state,
+    unassignedRevision: state.unassignedRevision + 1,
+});
+
 export type KanbanActionTypes = { [key in keyof typeof actions]: (typeof actions)[key] };
 export const reducer = createReducer<KanbanState>(defaultState, (builder) => {
     builder
@@ -152,5 +172,14 @@ export const reducer = createReducer<KanbanState>(defaultState, (builder) => {
         .addCase(setIsSearching, (state, { payload }) => ({
             ...state,
             isSearching: payload,
-        }));
+        }))
+        .addCase(applyKanbanDeletion, bumpUnassignedRevision)
+        // A pomodoro credited to a card leaves the unassigned list untouched;
+        // only the card-less ones need the (whole-table) count re-read.
+        .addCase(applyFinishedSession, (state, { payload }) =>
+            payload.card === undefined ? bumpUnassignedRevision(state) : state
+        )
+        .addCase(applySessionEditsResult, bumpUnassignedRevision)
+        .addCase(applyKanbanSnapshot, bumpUnassignedRevision)
+        .addCase(applyDataRepair, bumpUnassignedRevision);
 });

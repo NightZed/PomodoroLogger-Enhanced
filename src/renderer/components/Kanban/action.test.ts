@@ -1,4 +1,6 @@
 import { actions, reducer, KanbanState } from './action';
+import { applyKanbanDeletion } from './deletion';
+import { applyFinishedSession } from './finishedSession';
 import { Dispatch } from 'redux';
 import dbs from '../../dbs';
 import { AsyncDB } from '../../../utils/dbHelper';
@@ -71,5 +73,49 @@ describe('kanban sort preference', () => {
         await settingDB.insert({ name: 'setting', sortDirection: 'illegal-direction' });
         await actions.fetchSortState()(dispatch);
         expect(state.sortDirection).toBe('asc');
+    });
+});
+
+/**
+ * The header's unassigned count re-reads on this value, so the writes that
+ * move a session between a card and none are a contract: a delete cascade and
+ * a card-less pomodoro bump it, a pomodoro credited to a card does not (its
+ * sessions never entered the unassigned list).
+ */
+describe('unassigned revision', () => {
+    const fresh = () => reducer(undefined as any, { type: '@@INIT' });
+    const session = { _id: 's1' } as any;
+
+    it('bumps when a delete cascade takes sessions back', () => {
+        const before = fresh();
+        const after = reducer(
+            before,
+            applyKanbanDeletion({
+                cards: ['c1'],
+                lists: [],
+                boards: [],
+                updatedLists: {},
+                updatedBoards: {},
+            })
+        );
+
+        expect(after.unassignedRevision).toBe(before.unassignedRevision + 1);
+    });
+
+    it('bumps when a card-less pomodoro is written', () => {
+        const before = fresh();
+        const after = reducer(before, applyFinishedSession({ session }));
+
+        expect(after.unassignedRevision).toBe(before.unassignedRevision + 1);
+    });
+
+    it('keeps the revision when the pomodoro was credited to a card', () => {
+        const before = fresh();
+        const after = reducer(
+            before,
+            applyFinishedSession({ session, card: { _id: 'c1' } as any })
+        );
+
+        expect(after.unassignedRevision).toBe(before.unassignedRevision);
     });
 });

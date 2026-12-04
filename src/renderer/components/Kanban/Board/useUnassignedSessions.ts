@@ -21,8 +21,17 @@ export interface UnassignedSessionsState {
  * Kept outside the panel so the board header's count and the panel's list come
  * from the same read, and so the panel itself stays a plain presentational
  * component (easy to test without a store or a live IPC bridge).
+ *
+ * `revision` is the store's `kanban.unassignedRevision`: deleting a card or a
+ * list gives its sessions back to this list, and no slice of the card tree
+ * tells the read that (a title edit changes the same slices). Bumping the
+ * revision is what turns "the count is stale until the panel is opened" into
+ * an immediate update.
  */
-export const useUnassignedSessions = (boardId?: string): UnassignedSessionsState => {
+export const useUnassignedSessions = (
+    boardId: string | undefined,
+    revision: number
+): UnassignedSessionsState => {
     const [rows, setRows] = React.useState<UnassignedSessionSummary[]>([]);
     const [total, setTotal] = React.useState(0);
 
@@ -50,7 +59,7 @@ export const useUnassignedSessions = (boardId?: string): UnassignedSessionsState
 
     React.useEffect(() => {
         void reload();
-    }, [reload]);
+    }, [reload, revision]);
 
     return { rows, total, reload, loadRecord };
 };

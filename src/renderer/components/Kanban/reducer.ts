@@ -37,6 +37,7 @@ export const uiStateNames: EqualKey[] = [
             'searchReg',
             'searchRegex',
             'configuringBoardId',
+            'unassignedRevision',
         ],
     },
 ];

@@ -83,7 +83,7 @@ const List = styled.div`
  */
 const Row = styled.div<{ $deleted: boolean }>`
     display: grid;
-    grid-template-columns: 28px 24px 92px 64px minmax(0, 1fr) 72px;
+    grid-template-columns: 28px 24px 132px 64px minmax(0, 1fr) 72px;
     align-items: center;
     gap: 8px;
     padding: 6px 4px;
@@ -137,10 +137,13 @@ const Empty = styled.div`
 
 const pad = (value: number): string => (value < 10 ? `0${value}` : String(value));
 
-/** Day and time: the list spans several days, unlike the History day editor. */
+/**
+ * Year, day and time: the list spans several days, and the oldest rows can be
+ * from a previous year, so a bare `MM-DD` would be ambiguous.
+ */
 const dayTimeLabel = (timestamp: number): string => {
     const date = new Date(timestamp);
-    return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
         date.getHours()
     )}:${pad(date.getMinutes())}`;
 };
@@ -365,6 +368,7 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
                                                 ]}
                                                 showNum={false}
                                                 inline
+                                                startTimeLabel={dayTimeLabel}
                                                 chooseRecord={() => {
                                                     void openSankey(row._id);
                                                 }}

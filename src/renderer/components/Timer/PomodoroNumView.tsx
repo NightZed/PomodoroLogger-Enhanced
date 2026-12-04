@@ -108,6 +108,12 @@ interface Props {
     compact?: boolean;
     /** Lifts every dot's hint above a full-window layer (the session mask). */
     hintZIndex?: number;
+    /**
+     * Names a dot's start time in its hint. `HH:mm` by default; the board's
+     * unassigned panel passes a version with the date, because that list
+     * spans days and years.
+     */
+    startTimeLabel?: (startTime: number) => string;
 }
 
 interface State {
@@ -135,6 +141,7 @@ interface DotProps {
     transform?: { x: number; y: number };
     chooseRecord?: (record: PomodoroRecord) => void;
     hintZIndex?: number;
+    startTimeLabel: (startTime: number) => string;
 }
 
 /**
@@ -155,11 +162,12 @@ const Dot = React.memo(function Dot(props: DotProps) {
         transform,
         chooseRecord,
         hintZIndex,
+        startTimeLabel,
     } = props;
     const Svg: React.ComponentType<any> = chase ? ChaseDot : isNew ? AnimeSvgDot : SvgDot;
     const chooseThis = chooseRecord ? () => chooseRecord(v) : undefined;
     const label =
-        (isNew ? '[New]' : getTime(v.startTime)) +
+        (isNew ? '[New]' : startTimeLabel(v.startTime)) +
         (v.efficiency != null ? ` Efficiency: ${Math.round(v.efficiency * 100)}%` : '');
     return (
         <Hint kind="live" label={label} zIndex={hintZIndex}>
@@ -238,6 +246,7 @@ export class PomodoroNumView extends React.PureComponent<Props> {
             tick,
             chooseRecord,
             hintZIndex,
+            startTimeLabel = getTime,
         } = this.props;
         const { transform } = this.state;
         const n = pomodoros.length;
@@ -252,6 +261,7 @@ export class PomodoroNumView extends React.PureComponent<Props> {
             idPrefix: this.key,
             chooseRecord,
             hintZIndex,
+            startTimeLabel,
         };
         const dots = pomodoros.map((v, index) => (
             <Dot

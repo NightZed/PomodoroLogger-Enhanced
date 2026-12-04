@@ -1,0 +1,9 @@
+# 测试规范待修复
+
+按 `docs/testing.md` 的判据，碰到的存量测试需要修复。修完后把条目移进
+`docs/testing-cleanup.md` 的「已清理」。
+
+## 待修复
+
+- `src/renderer/components/Kanban/Board/UnassignedPanel.test.tsx`：mock 了应用内部模块（`../../feedback`、`../CardPicker`、`../../Timer/PomodoroNumView`），并有多处 `toHaveBeenCalledTimes` / `not.toHaveBeenCalled` 断言。（2026-12-05 修改该文件时发现）
+- `src/renderer/components/Kanban/Kanban.test.tsx`：`fetches boards, shows the overview and toggles its sort direction` 断言 `actions.fetchBoards` 的调用次数。（2026-12-05 修改该文件时发现）

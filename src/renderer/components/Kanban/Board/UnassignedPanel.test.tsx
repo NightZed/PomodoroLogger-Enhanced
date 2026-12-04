@@ -99,11 +99,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('UnassignedPanel', () => {
-    it('lists each session with its day, time and length', () => {
+    it('lists each session with its year, day, time and length', () => {
         const view = renderPanel();
 
-        expect(view.getByText('11-11 09:00')).toBeTruthy();
-        expect(view.getByText('11-11 10:00')).toBeTruthy();
+        expect(view.getByText('2026-11-11 09:00')).toBeTruthy();
+        expect(view.getByText('2026-11-11 10:00')).toBeTruthy();
         expect(view.getAllByText('0.50h')).toHaveLength(2);
         expect(view.getAllByRole('button', { name: 'No card' })).toHaveLength(2);
     });

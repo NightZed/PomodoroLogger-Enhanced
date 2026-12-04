@@ -130,7 +130,7 @@
             "oneClick": false,
             "allowToChangeInstallationDirectory": true,
             "buildUniversalInstaller": false,
-            "differentialPackage": false
+            "differentialPackage": "store-asar"
         },
         "linux": {
             "target": [

@@ -15,10 +15,20 @@ Babel 8（`babel-loader`）负责 webpack 和 Jest 里的全部转译。这里**
 - runtime 静态链接 FUSE，产物不依赖宿主机的 `libfuse2`。
 - electron-builder 会把全局 `compression: "maximum"` 映射成 zstd 而非 xz，因为旧 FUSE2 runtime（含 appimage.github.io 校验用的那个）只能挂载 zlib/zstd 镜像。
 - 删掉这个字段会退回 legacy FUSE2 工具集，产物重新依赖 `libfuse2`，且 `maximum` 下 mksquashfs 会用 xz，导致这些环境报 `Squashfs image uses xz compression, this version supports only zlib, zstd`。
+- 差分更新无需额外配置：`AppImage` target 构建后会把 blockmap 追加到产物尾部（`appendBlockmap`），随 `--publish` 一起上传。
 
 ## Windows
 
-**差分当前关闭**（`nsis.differentialPackage: false`），快速开发阶段优先控制安装包体积。开启时用 `"store-asar"`：`app.asar` 在 7z 里以 Store 方式存放，实测安装包从 93.8 MB 涨到 112.4 MB（+19%），换来改一行代码只下载零点几个百分点。
+**差分更新开启**：`nsis.differentialPackage: "store-asar"`。`app.asar` 在 7z 里以 Store 方式存放，改一行代码只下载零点几个百分点。代价是安装包变大——`app.asar` 不压缩原样入库，本机实测（electron-builder 26.18，`--win --x64`，同一份代码）：
+
+| `differentialPackage` | 安装包     | `.blockmap` |
+| --------------------- | ---------- | ----------- |
+| `false`               | 95.34 MiB  | 不生成      |
+| `"store-asar"`        | 113.23 MiB | 133 KiB     |
+
+体积 +18.8%。不要退回 `false`：那会连 `.blockmap` 一起不生成，差分整条链路失效。
+
+macOS 的 `zip` 与 Linux 的 `AppImage` 各自在对应一节说明；`deb` / `rpm` 不支持差分。
 
 **arm64 由 CI 单独构建**：`--win --arm64`，`win.target` 不写 arch（写了会让本地 `pnpm run dist-win` 也同时触发 arm64 编译）。两个架构各用一条更新通道：CI 分两步构建，x64 生成 `latest.yml`，arm64 用 `--config.publish.channel=latest-arm64` 生成 `latest-arm64.yml`；`src/main/AutoUpdater.ts` 按 `process.arch` 选 channel。
 
@@ -29,6 +39,8 @@ arm64 的 `get-windows` 没有上游预编译，`@electron/rebuild` 会走 node-
 ## macOS
 
 `artifactName` 写死成 `Pomodoro-Logger-Enhanced-`，不要用 `${productName}`：它展开后带空格，上传时 zip 与 blockmap 会分别被改成 `-` 和 `.`（`Pomodoro-Logger-Enhanced-*.zip` 对不上 `Pomodoro.Logger.Enhanced-*.zip.blockmap`），而 updater 拼的是 `<zip>.blockmap`，404 后差分退化成全量下载。
+
+差分只认 `zip`：`ArchiveTarget` 对 mac 的 zip 固定生成 `.blockmap`（构造时 `isWriteUpdateInfo = true`），无需配置。`dmg` 也会生成 `.dmg.blockmap`（`DmgTarget` 的 `writeUpdateInfo` 默认开启），但 `MacUpdater` 只按 `latest-mac.yml` 里的 zip 下载，dmg 的块映射不参与更新；它不影响发布，只是多一个上传文件。
 
 ## CI 与发版
 

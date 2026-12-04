@@ -730,7 +730,8 @@ export const zh: CatalogShape<typeof en> = {
             backgroundOpacityHint: '只影响窗口背景，文字保持自身不透明度。',
             wallpaper: '背景壁纸',
             wallpaperOpacity: '壁纸不透明度',
-            calendarBaseColor: '日历基础色',
+            calendarBaseColor: '日历热力色',
+            calendarBaseColorHint: '决定日历格子的颜色；当天完成的番茄越多，颜色越深。',
         },
         notification: {
             screenshot: '截图',

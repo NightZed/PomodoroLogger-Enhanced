@@ -1221,3 +1221,52 @@ describe('notification sounds', () => {
         expect(p.setDesktopNotification).toHaveBeenCalledWith(false);
     });
 });
+
+/**
+ * The calendar colour uses the same antd panel as the kanban labels. The
+ * observable contract is the commit: one write after the drag ends. The old
+ * native input committed on every `input` event, which meant one full settings
+ * row rewrite per pointer event while the system dialog was being dragged.
+ */
+describe('calendar colour', () => {
+    const openAppearance = () => {
+        const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+        fireEvent.click(within(nav).getByRole('button', { name: /Appearance/ }));
+    };
+
+    const openPanel = async () => {
+        fireEvent.click(
+            screen.getByRole('button', { name: t('settings.appearance.calendarBaseColor') })
+        );
+        // The hex field is the panel's only text box and the control a keyboard
+        // user lands on, so waiting for it is the observable "panel is open".
+        // Do not reach for `.ant-color-picker-inner`: class names are antd's
+        // internals, not this page's behaviour.
+        return screen.findByRole('textbox');
+    };
+
+    it('commits the picked colour once, on release', async () => {
+        const p = props();
+        render(<Setting {...p} />);
+        openAppearance();
+
+        const hex = (await openPanel()) as HTMLInputElement;
+        // Opening the swatch must land on the value, not at the end of <body>.
+        expect(document.activeElement).toBe(hex);
+        fireEvent.change(hex, { target: { value: 'ABCDEF' } });
+        fireEvent.blur(hex);
+
+        expect(p.setCalendarBaseColor).toHaveBeenCalledTimes(1);
+        expect(p.setCalendarBaseColor).toHaveBeenCalledWith('#abcdef');
+    });
+
+    it('restores the factory colour from the reset button', () => {
+        const p = props();
+        render(<Setting {...p} />);
+        openAppearance();
+
+        fireEvent.click(screen.getByRole('button', { name: t('common.reset') }));
+
+        expect(p.setCalendarBaseColor).toHaveBeenCalledWith('#aceebb');
+    });
+});

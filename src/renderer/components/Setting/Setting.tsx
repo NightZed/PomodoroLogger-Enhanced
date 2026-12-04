@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { TimerActionTypes, TimerState } from '../Timer/action';
 import styled from 'styled-components';
 import { GithubOutlined } from '@ant-design/icons';
-import { Button } from 'antd';
+import { Button, ColorPicker } from 'antd';
 import { deleteAllUserData } from '../../monitor/sessionManager';
 import { feedback, FEEDBACK_MESSAGES } from '../feedback';
 import { DistractingListModalButton } from './DistractingList';
@@ -50,6 +50,7 @@ import {
 import { isScreenshotAvailable } from '../../screenshotSupport';
 import { playSound, soundName } from '../../sound';
 import { t, useI18n } from '../../i18n';
+import { getPopupContainer } from '../popupLayer';
 import type { LanguagePreference, PlainMessageKey } from '../../../shared/i18n';
 import type { LogLevel } from '../../../shared/log';
 
@@ -89,24 +90,39 @@ const Pane = styled.div`
 const formatMinutes = (value: number) => `${value} min`;
 const formatPercent = (value: number) => `${value}%`;
 
-const ColorInput = styled.input`
+/**
+ * Round swatch that opens the shared antd colour panel.
+ *
+ * A real `<button>` rather than antd's default trigger element: the default is
+ * a plain div with no accessible name, and the row's title is not tied to it.
+ * This keeps the keyboard path (Enter/Space) and the screen-reader label.
+ */
+const ColorSwatch = styled.button<{ $color: string }>`
     width: 26px;
     height: 26px;
     padding: 0;
     border: 1px solid var(--pl-border);
     border-radius: 50%;
-    background: none;
+    background-color: ${(props) => props.$color};
+    background-image: none;
     cursor: pointer;
-    overflow: hidden;
-
-    &::-webkit-color-swatch-wrapper {
-        padding: 0;
-    }
-    &::-webkit-color-swatch {
-        border: none;
-        border-radius: 50%;
-    }
 `;
+
+/**
+ * Hands the focus to the panel's value field when it opens.
+ *
+ * antd's popover does not move focus into its content, and the panel lives at
+ * the end of <body>, so a keyboard user opening the swatch would otherwise have
+ * to tab through the rest of the page to reach the hex field. Same reason as
+ * the kanban label panel.
+ */
+const AutoFocusPanel: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const ref = React.useRef<HTMLDivElement>(null);
+    React.useEffect(() => {
+        ref.current?.querySelector('input')?.focus();
+    }, []);
+    return <div ref={ref}>{children}</div>;
+};
 
 const ShortcutRow = styled.div`
     ${rowSeparator}
@@ -1511,18 +1527,35 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                     <Card>
                                         <SettingsRow
                                             title={t('settings.appearance.calendarBaseColor')}
+                                            description={t(
+                                                'settings.appearance.calendarBaseColorHint'
+                                            )}
                                             control={
                                                 <>
-                                                    <ColorInput
-                                                        type="color"
+                                                    <ColorPicker
                                                         value={props.calendarBaseColor}
-                                                        aria-label={t(
-                                                            'settings.appearance.calendarBaseColor'
-                                                        )}
-                                                        onChange={(e) =>
-                                                            setCalendarColor(e.target.value)
+                                                        format="hex"
+                                                        disabledAlpha
+                                                        disabledFormat
+                                                        destroyOnHidden
+                                                        getPopupContainer={getPopupContainer}
+                                                        onChangeComplete={(value) =>
+                                                            setCalendarColor(
+                                                                value.toHexString().toLowerCase()
+                                                            )
                                                         }
-                                                    />
+                                                        panelRender={(panel) => (
+                                                            <AutoFocusPanel>{panel}</AutoFocusPanel>
+                                                        )}
+                                                    >
+                                                        <ColorSwatch
+                                                            type="button"
+                                                            $color={props.calendarBaseColor}
+                                                            aria-label={t(
+                                                                'settings.appearance.calendarBaseColor'
+                                                            )}
+                                                        />
+                                                    </ColorPicker>
                                                     <Button
                                                         size="small"
                                                         onClick={resetCalendarColor}

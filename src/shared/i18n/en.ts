@@ -792,7 +792,9 @@ export const en = {
                 'Affects the window background only; text keeps its own opacity.',
             wallpaper: 'Background Wallpaper',
             wallpaperOpacity: 'Wallpaper Opacity',
-            calendarBaseColor: 'Calendar Base Color',
+            calendarBaseColor: 'Calendar Heatmap Color',
+            calendarBaseColorHint:
+                'Sets the color of the calendar cells; busier days are drawn darker.',
         },
         notification: {
             screenshot: 'Screenshot',

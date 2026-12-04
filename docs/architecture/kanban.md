@@ -200,7 +200,7 @@ dnd 的落位动画期间卡片会在指针下方移动约 0.1s，浏览器会�
 - 编辑面板必须挂在标签编辑 Popover 内部（复用 `getNestedPopupContainer`），否则点击面板会被外层 rc-trigger 判成 outside click，把整个标签编辑关掉。Esc 在面板包装层 `stopPropagation` 后关闭，并把焦点还给打开它的圆点。
 - 当前选中槽被改色或清空时，待保存色由 effect 跟着变（`newSlot` / `editSlot` 的不变式），否则保存会写回旧 hex；选中槽被清空时槽位回到 `null`，不会再高亮。不要在 effect 里置 `colorTouched` / `editColorTouched`：启动加载和全局重置不是用户显式选色，误标会让建议标签的自动配色失效。
 - 不要换回原生 `<input type="color">`：它只能唤起系统取色器，面板里还要再点一次才看到选色器，而用户要的是「打开面板就能选色 + 重置」。
-
+- 拖动性能是上游实现决定的，**已实测并接受，不要再尝试优化**。`@rc-component/color-picker` 每个 `mousemove` 都重渲染整块面板，`updateOffset` 每次调两次 `getBoundingClientRect`，handle 用 `left/top` 定位，每次移动都要重绘色板。最小窗口实测：60Hz 拖动约 34%（renderer 9.5 + gpu 24.7），250Hz 约 49%；缩窗口、开硬件加速、生产构建都不改变。`3.2.2` 仍未缓存 rect 或合并事件。CSS 的 `contain` / `will-change` 只能影响 paint 面积，消除不了每个事件的 React 重渲染；真要降只能换成自建面板并把指针事件合并到 20-30fps。
 
 ## 编辑器打开时的焦点
 

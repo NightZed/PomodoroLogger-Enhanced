@@ -82,6 +82,19 @@ describe('Kanban page', () => {
         expect(actions.setChosenBoardId).toHaveBeenCalledWith(undefined);
     });
 
+    // Regression: the header button used to be disabled at 0, so a board with
+    // no waiting sessions could not open the panel (and its hint never showed).
+    it('opens the unassigned panel even when the count is 0', async () => {
+        openBoard();
+
+        const trigger = screen.getByRole('button', { name: 'Unassigned (0)' });
+        expect((trigger as HTMLButtonElement).disabled).toBe(false);
+
+        fireEvent.click(trigger);
+
+        expect(await screen.findByText('Nothing is waiting for a card')).toBeTruthy();
+    });
+
     it('pauses a running focus session', async () => {
         const paused = renderKanban({
             minimize: true,

@@ -613,7 +613,6 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                                                 alignItems: 'center',
                                                 gap: 6,
                                             }}
-                                            disabled={unassignedTotal === 0}
                                             aria-label={t(
                                                 'kanban.unassigned.button',
                                                 unassignedTotal

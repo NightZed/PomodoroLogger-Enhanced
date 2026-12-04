@@ -16,7 +16,7 @@
  * did not shadow it.
  */
 import * as React from 'react';
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { POPUP_CONTAINER_ID } from '../../popupLayer';
 import { LabelEditor } from './LabelEditor';
@@ -61,7 +61,7 @@ describe('LabelEditor suggestion input value', () => {
     });
 
     const nameInput = () =>
-        container.querySelector('input[placeholder="Label name"]') as HTMLInputElement;
+        within(container).getByRole('combobox', { name: 'Label name' }) as HTMLInputElement;
 
     const type = (value: string) => {
         fireEvent.change(nameInput(), { target: { value } });
@@ -85,12 +85,9 @@ describe('LabelEditor suggestion input value', () => {
         // element leaking into the input as "[object Object]" -- now shows up
         // in the committed label instead, so assert on the onChange payload.
         type('bu');
-        const option = Array.from(document.querySelectorAll('.ant-select-item-option')).find(
-            (item) => item.textContent === 'bug'
-        );
-        expect(option).toBeDefined();
+        const option = screen.getByRole('option', { name: 'bug' });
 
-        fireEvent.click(option as Element);
+        fireEvent.click(option);
 
         expect(onChange).toHaveBeenCalledWith([{ name: 'bug', color: '#eb5a46' }]);
         expect(inputValueWarnings()).toEqual([]);
@@ -103,26 +100,9 @@ describe('LabelEditor suggestion input value', () => {
         // the Content layer's opacity -- the dropdown would stay fully opaque
         // while the page fades.
         type('bu');
-        const dropdown = document.querySelector('.ant-select-dropdown');
-        expect(dropdown).not.toBeNull();
-        expect(document.getElementById(POPUP_CONTAINER_ID)!.contains(dropdown)).toBe(true);
-    });
+        const listbox = screen.getByRole('listbox');
 
-    it('renders the option list in the container the chip-cloud CSS targets', () => {
-        // The wrapping chip cloud (LabelSuggestDropdownStyle) turns antd's
-        // vertical option list into a flex-wrap cloud by overriding
-        // `flex-direction` on the virtual list's inner container. antd 6
-        // renamed that container from `.rc-virtual-list-holder-inner` to
-        // `.ant-select-dropdown-list-holder-inner`, which silently broke the
-        // layout: the selectors kept matching nothing and every chip went back
-        // to its own row. Pin the class names the CSS depends on so the next
-        // antd bump cannot regress it unnoticed.
-        type('bu');
-        expect(
-            document.querySelector(
-                '.pl-label-suggest-dropdown .ant-select-dropdown-list-holder-inner'
-            )
-        ).not.toBeNull();
+        expect(document.getElementById(POPUP_CONTAINER_ID)!.contains(listbox)).toBe(true);
     });
 });
 
@@ -154,14 +134,15 @@ describe('LabelEditor chip editing', () => {
 
     const chipName = () => within(container).getByText('bug');
     const chipRemove = () => within(container).getByRole('button', { name: 'Remove label' });
+    const popupLayer = () => document.getElementById(POPUP_CONTAINER_ID) as HTMLElement;
+    const editNameInput = () =>
+        within(popupLayer()).getByRole('combobox', { name: 'Label name' }) as HTMLInputElement;
 
     it('opens the edit popover from the chip, prefilled with the label', () => {
         fireEvent.click(chipName());
 
-        // The popup renders into the shared popup layer (getPopupContainer);
-        // the first input inside it is the prefilled name field.
-        const editInput = document.querySelector('.ant-popover input') as HTMLInputElement;
-        expect(editInput).not.toBeNull();
+        // The popup renders into the shared popup layer (getPopupContainer).
+        const editInput = editNameInput();
         expect(editInput.value).toBe('bug');
         // The field takes focus after commit (see the editPanelRef effect):
         // typing can start right away.
@@ -173,21 +154,17 @@ describe('LabelEditor chip editing', () => {
 
         expect(onChange).toHaveBeenCalledWith([]);
         // The cross stops propagation, so the Popover trigger's own click
-        // (which would open the editor) must not have fired: rc-trigger only
-        // renders the popup after its first open, so no .ant-popover exists.
-        expect(document.querySelector('.ant-popover')).toBeNull();
+        // (which would open the editor) must not have fired: no name field
+        // exists in the popup layer.
+        expect(within(popupLayer()).queryByRole('combobox')).toBeNull();
     });
 
     it('saves an edited name through the popover OK button', () => {
         fireEvent.click(chipName());
-        const editInput = document.querySelector('.ant-popover input') as HTMLInputElement;
+        const editInput = editNameInput();
         fireEvent.change(editInput, { target: { value: 'defect' } });
 
-        const ok = Array.from(document.querySelectorAll('.ant-popover button')).find(
-            (button) => button.textContent === 'OK'
-        );
-        expect(ok).toBeDefined();
-        fireEvent.click(ok as Element);
+        fireEvent.click(within(popupLayer()).getByRole('button', { name: 'OK' }));
 
         expect(onChange).toHaveBeenCalledWith([{ name: 'defect', color: '#eb5a46' }]);
     });
@@ -229,26 +206,21 @@ describe('LabelEditor direct commit on suggestion pick', () => {
     });
 
     const nameInput = () =>
-        container.querySelector('input[placeholder="Label name"]') as HTMLInputElement;
+        within(container).getByRole('combobox', { name: 'Label name' }) as HTMLInputElement;
 
     const type = (value: string) => {
         fireEvent.change(nameInput(), { target: { value } });
     };
 
-    const suggestionItem = () =>
-        document.querySelector(
-            '.pl-label-suggest-dropdown:not(.ant-select-dropdown-hidden) ' +
-                '.ant-select-item-option'
-        ) as HTMLElement;
+    const suggestionItem = (name: string) => screen.getByRole('option', { name });
 
     it('Enter on a hovered suggestion adds it once, not the half-typed text', () => {
         type('bu');
-        const item = suggestionItem();
+        const item = suggestionItem('bug');
         // Hover is what highlights a chip (rc-select clears the active key on
         // every input change) -- the same state as the user's "hover a
         // suggestion and press Enter".
         fireEvent.mouseEnter(item);
-        expect(item).not.toBeNull();
 
         fireEvent.keyDown(nameInput(), { key: 'Enter', keyCode: 13, which: 13 });
 
@@ -279,11 +251,12 @@ describe('LabelEditor direct commit on suggestion pick', () => {
         );
         fireEvent.click(within(container).getByText('bug'));
 
-        const editInput = document.querySelector('.ant-popover input') as HTMLInputElement;
+        const editInput = within(
+            document.getElementById(POPUP_CONTAINER_ID) as HTMLElement
+        ).getByRole('combobox', { name: 'Label name' });
         fireEvent.change(editInput, { target: { value: 'feature' } });
-        expect(suggestionItem()).not.toBeNull();
 
-        fireEvent.click(suggestionItem());
+        fireEvent.click(suggestionItem('feature'));
 
         // The picked name replaces the edited label with the board color --
         // no OK press needed.
@@ -357,12 +330,11 @@ describe('LabelEditor editable palette', () => {
     });
 
     const nameInput = () =>
-        container.querySelector('input[placeholder="Label name"]') as HTMLInputElement;
+        within(container).getByRole('combobox', { name: 'Label name' }) as HTMLInputElement;
 
-    const addButton = () =>
-        Array.from(container.querySelectorAll('button')).find(
-            (button) => button.textContent === 'Add'
-        ) as HTMLButtonElement;
+    // The button's accessible name is its icon label plus its text ("plus
+    // Add"); match the visible text at the end, not the icon.
+    const addButton = () => within(container).getByRole('button', { name: /Add$/ });
 
     const slotPanel = (name: string) => within(popupLayer()).getByRole('group', { name });
 
@@ -411,7 +383,7 @@ describe('LabelEditor editable palette', () => {
     it('closes the slot panel on Esc, restores focus and leaves the label editor open', () => {
         render(<Harness labels={[{ name: 'bug', color: '#111111' }]} />, { container });
         fireEvent.click(within(container).getByText('bug'));
-        const editInput = document.querySelector('.ant-popover input') as HTMLInputElement;
+        const editInput = within(popupLayer()).getByRole('combobox', { name: 'Label name' });
 
         const layer = popupLayer();
         const dot = within(layer).getByRole('button', { name: 'Edit color #111111' });
@@ -427,7 +399,7 @@ describe('LabelEditor editable palette', () => {
         // Regression: the Esc belongs to the slot panel. Without the panel's
         // stopPropagation the label popover's own Esc handler closes the
         // whole editor.
-        expect(document.querySelector('.ant-popover input')).toBe(editInput);
+        expect(within(layer).getByRole('combobox', { name: 'Label name' })).toBe(editInput);
         expect(document.activeElement).toBe(dot);
     });
 

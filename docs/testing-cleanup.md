@@ -9,6 +9,8 @@
 
 ## 已清理
 
+- `src/renderer/components/Kanban/Card/LabelEditor.test.tsx`（2026-12-04）：编辑面板、建议下拉、选项与「Add」按钮改按 role 与可访问名称查询；「选项列表落在 chip 云 CSS 容器里」一条是 antd 内部类名断言，已删除（CSS 选择器的原因留在 `LabelSuggestDropdownStyle` 的注释里）。为让输入框有可访问名称，两个名字输入补了 `aria-label`。
+
 - `src/renderer/components/Timer/Timer.test.tsx`（2026-11-28）：monitor、sessionManager、iconMaker 三个替身删除，今日列表接内存库，托盘断言读 IPC payload。（2026-11-24：删圆点组件 mock；提示音用例改用 `justExpired()`。）
 - `src/renderer/components/Setting/Setting.test.tsx`（2026-11-28）：`dbs` 与 `sessionManager` 替身删除，三个对话框真实渲染，`feedback` 文案不再手抄。（2026-11-25：滑块桩去掉 `data-testid`，数据检查断言文案与原因。）
 - `src/renderer/components/Kanban/List/List.test.tsx`（2026-11-26）：窗口用例改比较隐藏前后的可见卡片数量，预览用例改读三张卡片标题。

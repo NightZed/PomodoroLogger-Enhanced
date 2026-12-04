@@ -1020,7 +1020,10 @@ export const LabelEditor: FC<Props> = ({
                                     onChange={(value: any) => setEditName(value)}
                                     showSearch={{ filterOption: false }}
                                 >
-                                    <Input onPressEnter={onEditNamePressEnter} />
+                                    <Input
+                                        aria-label={t('kanban.labelEditor.namePlaceholder')}
+                                        onPressEnter={onEditNamePressEnter}
+                                    />
                                 </AutoComplete>
                                 <EditColorRow>
                                     <ColorGroupLabel>
@@ -1088,6 +1091,7 @@ export const LabelEditor: FC<Props> = ({
                 >
                     <Input
                         placeholder={t('kanban.labelEditor.namePlaceholder')}
+                        aria-label={t('kanban.labelEditor.namePlaceholder')}
                         onPressEnter={onNewNamePressEnter}
                     />
                 </AutoComplete>

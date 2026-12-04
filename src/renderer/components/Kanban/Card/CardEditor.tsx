@@ -4,6 +4,7 @@ import { unstable_batchedUpdates } from 'react-dom';
 import styled from 'styled-components';
 import { actions, CardActionTypes } from './action';
 import { actions as kanbanActions } from '../action';
+import { actions as timerActions, TimerActionTypes } from '../../Timer/action';
 import { RootState } from '../../../reducers';
 import { genMapDispatchToProp, matchParent } from '../../../utils';
 import { Button, Col, DatePicker, Form, Input, InputNumber, Row, Tabs } from 'antd';
@@ -127,13 +128,14 @@ const formatEstimate = (
     return String(value);
 };
 
-interface Props extends CardActionTypes {
+interface Props extends CardActionTypes, Pick<TimerActionTypes, 'setLabelColors'> {
     visible: boolean;
     onCancel?: () => void;
     card?: Card;
     listId: string;
     // whether the list being edited is the done list of its board
     isInDoneList: boolean;
+    labelColors: string[];
     labelSuggestions?: { name: string; color: string }[];
     boardCards?: { _id: string; labels?: CardLabel[] }[];
 }
@@ -162,6 +164,8 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         onCancel,
         listId,
         labelSuggestions,
+        labelColors,
+        setLabelColors,
         boardCards,
         isInDoneList,
         deleteCard,
@@ -1078,6 +1082,8 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                             labels={cardLabels}
                             onChange={setCardLabels}
                             suggestions={labelSuggestions}
+                            palette={labelColors}
+                            onPaletteChange={setLabelColors}
                         />
                     </Form.Item>
                 </Form>
@@ -1126,11 +1132,13 @@ interface CardEditorStateProps {
     isInDoneList: boolean;
     card?: Card;
     visible: boolean;
+    labelColors: string[];
     labelSuggestions: { name: string; color: string }[];
 }
 
 type CardEditorInputs = Pick<RootState['kanban'], 'boards' | 'lists' | 'cards'> & {
     editCard: RootState['kanban']['kanban']['editCard'];
+    labelColors: string[];
 };
 
 // The editor walks the whole board to build its label suggestions. Doing that
@@ -1143,6 +1151,7 @@ let lastCardEditorProps: CardEditorStateProps | undefined;
 const mapCardEditorState = (state: RootState): CardEditorStateProps => {
     const { boards, lists, cards, kanban } = state.kanban;
     const { editCard } = kanban;
+    const { labelColors } = state.timer;
 
     if (
         lastCardEditorInputs !== undefined &&
@@ -1150,6 +1159,7 @@ const mapCardEditorState = (state: RootState): CardEditorStateProps => {
         lastCardEditorInputs.lists === lists &&
         lastCardEditorInputs.cards === cards &&
         lastCardEditorInputs.editCard === editCard &&
+        lastCardEditorInputs.labelColors === labelColors &&
         lastCardEditorProps !== undefined
     ) {
         return lastCardEditorProps;
@@ -1187,18 +1197,20 @@ const mapCardEditorState = (state: RootState): CardEditorStateProps => {
         isInDoneList: boardId !== undefined && boards[boardId].doneList === listId,
         card: _id === undefined ? undefined : cards[_id],
         visible: isEditing,
+        labelColors,
         labelSuggestions: suggestions,
     };
 
-    lastCardEditorInputs = { boards, lists, cards, editCard };
+    lastCardEditorInputs = { boards, lists, cards, editCard, labelColors };
     lastCardEditorProps = result;
     return result;
 };
 
 export const CardInDetail = connect(
     mapCardEditorState,
-    genMapDispatchToProp<CardActionTypes>({
+    genMapDispatchToProp<CardActionTypes & Pick<TimerActionTypes, 'setLabelColors'>>({
         ...actions,
+        setLabelColors: timerActions.setLabelColors,
         // Close the editor but KEEP `_id`/`listId`: the dialog is force-rendered,
         // so it stays mounted for the whole fade-out and keeps rendering this
         // card. Clearing the id here made `card` undefined in the very first

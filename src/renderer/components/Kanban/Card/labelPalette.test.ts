@@ -1,5 +1,5 @@
 import { dayTokens, nightTokens } from '../../../theme/tokens';
-import { LABEL_COLORS, labelPalette } from './labelPalette';
+import { LABEL_COLORS, labelPalette, normalizeLabelColors } from './labelPalette';
 
 const DAY_SURFACE = dayTokens.bgElevated;
 const NIGHT_SURFACE = nightTokens.bgElevated;
@@ -121,5 +121,53 @@ describe('kanban/labelPalette', () => {
         // pill borrows the surrounding text colour instead.
         expect(style.backgroundColor).toBe('transparent');
         expect(style.color).toBe('inherit');
+    });
+});
+
+describe('kanban/normalizeLabelColors', () => {
+    it('returns a fresh factory palette for a value that is not an array', () => {
+        const colors = normalizeLabelColors('not-an-array');
+
+        expect(colors).toEqual(LABEL_COLORS);
+        // A shared array would let a caller mutate the factory defaults.
+        expect(colors).not.toBe(LABEL_COLORS);
+    });
+
+    it('fills missing slots from the factory palette at the same index', () => {
+        // Appending defaults instead would shift every later slot when an
+        // older or hand-edited settings row is shorter than ten.
+        const colors = normalizeLabelColors(['#112233', '#445566']);
+
+        expect(colors.slice(0, 2)).toEqual(['#112233', '#445566']);
+        expect(colors.slice(2)).toEqual(LABEL_COLORS.slice(2));
+        expect(colors).toHaveLength(LABEL_COLORS.length);
+    });
+
+    it('truncates slots beyond the palette size', () => {
+        expect(normalizeLabelColors(new Array(14).fill('#112233'))).toHaveLength(
+            LABEL_COLORS.length
+        );
+    });
+
+    it('expands short hex and lowercases long hex', () => {
+        expect(normalizeLabelColors(['#ABC'])[0]).toBe('#aabbcc');
+        expect(normalizeLabelColors(['#ABCDEF'])[0]).toBe('#abcdef');
+    });
+
+    it('replaces unparsable values with the factory colour at that slot', () => {
+        const colors = normalizeLabelColors(['rgba(1, 2, 3, 1)', '#12345678', '']);
+
+        expect({ slot0: colors[0], slot1: colors[1], slot2: colors[2] }).toEqual({
+            slot0: LABEL_COLORS[0],
+            slot1: LABEL_COLORS[1],
+            slot2: LABEL_COLORS[2],
+        });
+    });
+
+    it('keeps duplicate colours, because a slot is a position', () => {
+        const colors = normalizeLabelColors(['#112233', '#112233']);
+
+        expect(colors[0]).toBe('#112233');
+        expect(colors[1]).toBe('#112233');
     });
 });

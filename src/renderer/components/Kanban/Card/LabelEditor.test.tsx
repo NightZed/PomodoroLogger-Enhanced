@@ -20,6 +20,7 @@ import { cleanup, fireEvent, render, within } from '@testing-library/react';
 
 import { POPUP_CONTAINER_ID } from '../../popupLayer';
 import { LabelEditor } from './LabelEditor';
+import { LABEL_COLORS } from './labelPalette';
 
 describe('LabelEditor suggestion input value', () => {
     let container: HTMLDivElement;
@@ -288,5 +289,211 @@ describe('LabelEditor direct commit on suggestion pick', () => {
         // no OK press needed.
         expect(onChange).toHaveBeenCalledTimes(1);
         expect(onChange).toHaveBeenCalledWith([{ name: 'feature', color: '#61bd4f' }]);
+    });
+});
+
+/**
+ * The ten dots are an editable, shared palette: a first click selects a slot's
+ * colour, a second click on that same dot opens the slot's colour panel. The
+ * panel is controlled by the settings store in production, so the harness
+ * feeds `onPaletteChange` back in -- asserting only that the callback fired
+ * would miss whether the panel's own change actually reached the label.
+ */
+describe('LabelEditor editable palette', () => {
+    const PALETTE = [
+        '#111111',
+        '#222222',
+        '#333333',
+        '#444444',
+        '#555555',
+        '#666666',
+        '#777777',
+        '#888888',
+        '#999999',
+        '#aaaaaa',
+    ];
+
+    let container: HTMLDivElement;
+    let onChange: jest.Mock;
+    let onPaletteChange: jest.Mock;
+
+    const popupLayer = () => document.getElementById(POPUP_CONTAINER_ID) as HTMLElement;
+
+    const Harness: React.FC<{ labels?: { name: string; color: string }[] }> = ({ labels = [] }) => {
+        const [palette, setPalette] = React.useState(PALETTE);
+        return (
+            <LabelEditor
+                labels={labels}
+                onChange={onChange}
+                suggestions={[]}
+                palette={palette}
+                onPaletteChange={(next) => {
+                    onPaletteChange(next);
+                    setPalette(next);
+                }}
+            />
+        );
+    };
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        const layer = document.createElement('div');
+        layer.id = POPUP_CONTAINER_ID;
+        document.body.appendChild(layer);
+        onChange = jest.fn();
+        onPaletteChange = jest.fn();
+    });
+
+    afterEach(() => {
+        cleanup();
+        container.remove();
+        document.body.innerHTML = '';
+    });
+
+    const nameInput = () =>
+        container.querySelector('input[placeholder="Label name"]') as HTMLInputElement;
+
+    const addButton = () =>
+        Array.from(container.querySelectorAll('button')).find(
+            (button) => button.textContent === 'Add'
+        ) as HTMLButtonElement;
+
+    const slotPanel = (name: string) => within(popupLayer()).getByRole('group', { name });
+
+    it('selects a colour on the first click without opening the slot panel', () => {
+        render(<Harness />, { container });
+
+        fireEvent.click(within(container).getByRole('button', { name: 'Use color #222222' }));
+
+        expect(within(popupLayer()).queryByRole('group')).toBeNull();
+        fireEvent.change(nameInput(), { target: { value: 'bug' } });
+        fireEvent.click(addButton());
+
+        expect(onChange).toHaveBeenCalledWith([{ name: 'bug', color: '#222222' }]);
+    });
+
+    it('opens the slot panel when the selected dot is clicked again', () => {
+        render(<Harness />, { container });
+
+        fireEvent.click(within(container).getByRole('button', { name: 'Use color #222222' }));
+        fireEvent.click(within(container).getByRole('button', { name: 'Edit color #222222' }));
+
+        const panel = slotPanel('Color slot 2');
+        const input = within(panel).getByDisplayValue('222222') as HTMLInputElement;
+        expect(input.value).toBe('222222');
+        expect(document.activeElement).toBe(input);
+    });
+
+    it('selects and then opens the panel with the keyboard', () => {
+        render(<Harness />, { container });
+        const dot = within(container).getByRole('button', { name: 'Use color #222222' });
+
+        // pressable() forwards Enter/Space to click(). Selecting the slot wraps
+        // the dot in a Hint, which remounts it, so the focus has to be moved to
+        // the new node before the second keypress can open the panel.
+        fireEvent.keyDown(dot, { key: 'Enter', keyCode: 13 });
+
+        const selected = within(container).getByRole('button', { name: 'Edit color #222222' });
+        expect(document.activeElement).toBe(selected);
+
+        fireEvent.keyDown(selected, { key: 'Enter', keyCode: 13 });
+
+        expect(slotPanel('Color slot 2')).toBeTruthy();
+    });
+
+    it('closes the slot panel on Esc, restores focus and leaves the label editor open', () => {
+        render(<Harness labels={[{ name: 'bug', color: '#111111' }]} />, { container });
+        fireEvent.click(within(container).getByText('bug'));
+        const editInput = document.querySelector('.ant-popover input') as HTMLInputElement;
+
+        const layer = popupLayer();
+        const dot = within(layer).getByRole('button', { name: 'Edit color #111111' });
+        fireEvent.click(dot);
+
+        const panel = slotPanel('Color slot 1');
+        const colorInput = within(panel).getByDisplayValue('111111') as HTMLInputElement;
+        expect(document.activeElement).toBe(colorInput);
+
+        fireEvent.keyDown(colorInput, { key: 'Escape', keyCode: 27 });
+
+        expect(within(layer).queryByRole('group')).toBeNull();
+        // Regression: the Esc belongs to the slot panel. Without the panel's
+        // stopPropagation the label popover's own Esc handler closes the
+        // whole editor.
+        expect(document.querySelector('.ant-popover input')).toBe(editInput);
+        expect(document.activeElement).toBe(dot);
+    });
+
+    it('saves the edited slot colour instead of the previous hex', () => {
+        render(<Harness />, { container });
+
+        const dot = within(container).getByRole('button', { name: 'Use color #222222' });
+        fireEvent.click(dot);
+        fireEvent.click(within(container).getByRole('button', { name: 'Edit color #222222' }));
+
+        const panel = slotPanel('Color slot 2');
+        const hex = within(panel).getByDisplayValue('222222') as HTMLInputElement;
+        fireEvent.change(hex, { target: { value: 'abcdef' } });
+        fireEvent.blur(hex);
+
+        fireEvent.change(nameInput(), { target: { value: 'bug' } });
+        fireEvent.click(addButton());
+
+        expect(onChange).toHaveBeenCalledWith([{ name: 'bug', color: '#abcdef' }]);
+    });
+
+    it('resets only the slot being edited', () => {
+        render(<Harness />, { container });
+
+        fireEvent.click(within(container).getByRole('button', { name: 'Use color #222222' }));
+        fireEvent.click(within(container).getByRole('button', { name: 'Edit color #222222' }));
+
+        const panel = slotPanel('Color slot 2');
+        const hex = within(panel).getByDisplayValue('222222') as HTMLInputElement;
+        fireEvent.change(hex, { target: { value: 'abcdef' } });
+        fireEvent.blur(hex);
+        fireEvent.click(within(panel).getByRole('button', { name: 'Reset' }));
+
+        const last = onPaletteChange.mock.calls[onPaletteChange.mock.calls.length - 1][0];
+        expect({ slot0: last[0], slot1: last[1], slot2: last[2] }).toEqual({
+            slot0: '#111111',
+            slot1: LABEL_COLORS[1],
+            slot2: '#333333',
+        });
+    });
+
+    it('keeps the pending colour when a different slot changes', () => {
+        const { rerender } = render(
+            <LabelEditor
+                labels={[]}
+                onChange={onChange}
+                suggestions={[]}
+                palette={PALETTE}
+                onPaletteChange={onPaletteChange}
+            />,
+            { container }
+        );
+
+        fireEvent.click(within(container).getByRole('button', { name: 'Use color #222222' }));
+        expect(onChange).not.toHaveBeenCalled();
+
+        const next = PALETTE.slice();
+        next[5] = '#abcdef';
+        rerender(
+            <LabelEditor
+                labels={[]}
+                onChange={onChange}
+                suggestions={[]}
+                palette={next}
+                onPaletteChange={onPaletteChange}
+            />
+        );
+
+        fireEvent.change(nameInput(), { target: { value: 'bug' } });
+        fireEvent.click(addButton());
+
+        // A palette change never rewrites existing labels by itself.
+        expect(onChange).toHaveBeenCalledWith([{ name: 'bug', color: '#222222' }]);
     });
 });

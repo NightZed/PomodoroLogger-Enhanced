@@ -188,6 +188,19 @@ dnd 的落位动画期间卡片会在指针下方移动约 0.1s，浏览器会�
 - 悬停用 `brightness(0.94)` 变暗而不是变亮：胶囊现在是浅底深字，提亮会把刚算出的 4.5:1 又压回去。
 - 不要退回「原色填充 + 白字」：白字在 `#f2d600` 上只有 1.5:1，在 `#51e898` 上 1.6:1，这正是这层要修的问题。
 
+## 可编辑调色板
+
+标签编辑器里的 10 个颜色圆点是一个全局调色板，不是固定的 `LABEL_COLORS`。
+
+- 值存在 `Setting.labelColors`（`Timer/action.ts`），默认值来自 `createDefaultSettings()` 的 `[...LABEL_COLORS]`，落盘在 `settings` 表，跨看板共享。`LABEL_COLORS` 只是出厂默认，不要再让组件直接读它当色板。
+- 槽位身份是**位置**，不是颜色：两个槽可以同色，选中态和 React `key` 都按索引，不按 hex。`normalizeLabelColors()` 逐槽归一：非法值回落到同索引的出厂色，长度不足逐槽补齐（从头追加会让槽位整体错位），超长截断。
+- 标签仍然存 hex：改色位**不追溯**已有标签，也不改标签的存储模型。要改某张卡片上的标签颜色，打开它选另一个槽即可；保存时走既有的「同板同名标签颜色同步」（`CardEditor.tsx`）。
+- 交互：点未选中的圆点 = 选该槽的颜色；点已选中的圆点 = 打开该槽的编辑面板。面板就是 antd `ColorPicker`（`format="hex"`、`disabledAlpha`、`disabledFormat`），重置按钮通过 `panelRender` 挂在同一块表面上，所以选色和重置在同一个面板里，不需要再点一次色块。`aria-pressed` 与随状态切换的 `aria-label` 表达选中态，Enter/Space 走 `pressable()`。
+- 编辑面板必须挂在标签编辑 Popover 内部（复用 `getNestedPopupContainer`），否则点击面板会被外层 rc-trigger 判成 outside click，把整个标签编辑关掉。Esc 在面板包装层 `stopPropagation` 后关闭，并把焦点还给打开它的圆点。
+- 当前选中槽被改色或重置时，待保存色由 effect 跟着变（`newSlot` / `editSlot` 的不变式），否则保存会写回旧 hex。不要在 effect 里置 `colorTouched` / `editColorTouched`：启动加载和全局重置不是用户显式选色，误标会让建议标签的自动配色失效。
+- 不要换回原生 `<input type="color">`：它只能唤起系统取色器，面板里还要再点一次才看到选色器，而用户要的是「打开面板就能选色 + 重置」。
+
+
 ## 编辑器打开时的焦点
 
 卡片编辑器和看板编辑器都 `forceRender`：关闭时字段已经挂载，所以输入框的 `autoFocus` 只在首次挂载时生效，打开时不会触发。rc-dialog 也不会帮忙——打开的那次提交里 wrap 仍是 `display: none`（它在自己的 passive effect 里晚一帧才清除），当帧调用 `.focus()` 是空操作。两个编辑器因此都在面板可见后聚焦：先试一次，没拿到焦点就 `requestAnimationFrame` 重试，最多 8 帧。

@@ -16,6 +16,7 @@ import {
     TimerState,
 } from './action';
 import { getFocusStartWarning, getFocusStartWarningIfEnabled } from './focusStartWarning';
+import { LABEL_COLORS } from '../Kanban/Card/labelPalette';
 import { t } from '../../i18n';
 import { generateRandomName } from '../../utils';
 import { getAllSession } from '../../monitor/sessionManager';
@@ -795,5 +796,101 @@ describe('getFocusStartWarningIfEnabled', () => {
 
     it('offers an opt-out check box label', () => {
         expect(t('timer.warning.dontRemindAgain')).toMatch(/don't remind/i);
+    });
+});
+
+describe('label palette setting', () => {
+    const run = () => {
+        let state: TimerState = { ...defaultState };
+        const dispatch = ((action: any) => {
+            state = reducer(state, action);
+        }) as unknown as Dispatch;
+        return { state: () => state, dispatch };
+    };
+
+    it('normalizes the palette before storing and dispatching it', async () => {
+        const { state, dispatch } = run();
+
+        await actions.setLabelColors(['#FFF', 'not-a-colour'])(dispatch);
+
+        expect({ slot0: state().labelColors[0], slot1: state().labelColors[1] }).toEqual({
+            slot0: '#ffffff',
+            slot1: LABEL_COLORS[1],
+        });
+        const stored = await dbs.settingDB.findOne({ name: 'setting' });
+        expect(stored.labelColors).toEqual(state().labelColors);
+    });
+
+    it('reads the palette back after a restart', async () => {
+        const { dispatch } = run();
+        await actions.setLabelColors(['#112233', '#445566'])(dispatch);
+
+        let reloaded: TimerState = { ...defaultState };
+        const reloadDispatch = ((action: any) => {
+            reloaded = reducer(reloaded, action);
+        }) as unknown as Dispatch;
+        await actions.fetchSettings()(reloadDispatch);
+
+        expect(reloaded.labelColors.slice(0, 2)).toEqual(['#112233', '#445566']);
+    });
+
+    // Regression: an install from before the palette existed has no
+    // `labelColors` row. `fetchSettings` must leave the value it was given
+    // alone, or every launch would wipe the user's palette back to factory.
+    it('keeps the current palette when the stored row has no labelColors', async () => {
+        await dbs.settingDB.update(
+            { name: 'setting' },
+            { $unset: { labelColors: true } },
+            { upsert: true }
+        );
+
+        const current = ['#123456', ...LABEL_COLORS.slice(1)];
+        let state: TimerState = { ...defaultState, labelColors: current };
+        const dispatch = ((action: any) => {
+            state = reducer(state, action);
+        }) as unknown as Dispatch;
+        await actions.fetchSettings()(dispatch);
+
+        expect(state.labelColors).toEqual(current);
+    });
+
+    it('normalizes a hand-edited palette when reading it back', async () => {
+        await dbs.settingDB.update(
+            { name: 'setting' },
+            { $set: { labelColors: ['#ABC', 'rgba(1, 2, 3, 1)'] } },
+            { upsert: true }
+        );
+
+        let state: TimerState = { ...defaultState };
+        const dispatch = ((action: any) => {
+            state = reducer(state, action);
+        }) as unknown as Dispatch;
+        await actions.fetchSettings()(dispatch);
+
+        expect({
+            slot0: state.labelColors[0],
+            slot1: state.labelColors[1],
+            length: state.labelColors.length,
+        }).toEqual({
+            slot0: '#aabbcc',
+            slot1: LABEL_COLORS[1],
+            length: LABEL_COLORS.length,
+        });
+    });
+
+    it('restores the factory palette on reset', async () => {
+        const mainProcess = stubMainProcessSettingsApi();
+        const dispatch = (() => undefined) as unknown as Dispatch;
+        try {
+            await actions.setLabelColors(['#112233', ...LABEL_COLORS.slice(1)])(dispatch);
+            await actions.resetSettings()(dispatch, () => ({
+                timer: { ...defaultState, compact: false },
+            }));
+
+            const stored = await dbs.settingDB.findOne({ name: 'setting' });
+            expect(stored.labelColors).toEqual(LABEL_COLORS);
+        } finally {
+            mainProcess.restore();
+        }
     });
 });

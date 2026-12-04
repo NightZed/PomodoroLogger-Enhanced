@@ -375,6 +375,10 @@ export const zh: CatalogShape<typeof en> = {
             color: '颜色：',
             remove: '删除标签',
             namePlaceholder: '标签名称',
+            selectColor: (color: string) => `使用颜色 ${color}`,
+            editColor: (color: string) => `编辑颜色 ${color}`,
+            editColorHint: '再次点击可编辑这个色位',
+            colorSlot: (index: number) => `色位 ${index}`,
         },
         brief: {
             accuracy: '预估准确度',
@@ -689,11 +693,11 @@ export const zh: CatalogShape<typeof en> = {
         },
         reset: {
             group: '重置',
-            hint: '所有设置恢复为出厂值。自定义主题、壁纸、分心应用列表与自定义提示音会被清除；会话与看板数据不受影响。',
+            hint: '所有设置恢复为出厂值。自定义主题、壁纸、分心应用列表、标签调色板与自定义提示音会被清除；会话与看板数据不受影响。',
             button: '恢复默认设置',
             confirmTitle: '恢复所有默认设置？',
             confirmContent:
-                '自定义主题、壁纸、分心应用列表以及自定义提示音都会被清除。' +
+                '自定义主题、壁纸、分心应用列表、标签调色板以及自定义提示音都会被清除。' +
                 '会话与看板数据不受影响。此操作无法撤销。',
             done: '设置已恢复默认值。',
         },

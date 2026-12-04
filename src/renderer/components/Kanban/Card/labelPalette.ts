@@ -28,6 +28,11 @@ const LABEL_TINT_ALPHA = 0.25;
 /** WCAG AA for normal text. Kept private: the test asserts the 4.5 standard, not this constant. */
 const LABEL_TEXT_MIN_CONTRAST = 4.5;
 
+/**
+ * Factory defaults for the ten editable slots of the label palette. The user
+ * can replace any slot in the label editor; this array is the fallback for a
+ * fresh install, a missing settings key and the per-slot reset.
+ */
 export const LABEL_COLORS = [
     '#61bd4f',
     '#f2d600',
@@ -189,4 +194,29 @@ export function createLabelPalette(surface: string): (color: string) => LabelPal
         cache.set(color, style);
         return style;
     };
+}
+
+/**
+ * Canonical form of the editable palette stored in the settings table.
+ *
+ * Slot identity is the position, not the colour: the same colour may occupy
+ * two slots, and duplicate colours are therefore kept. A slot whose stored
+ * value is missing or unparsable falls back to the factory colour at that
+ * same index — appending defaults instead would shift every later slot when
+ * an older or hand-edited settings row is shorter than ten.
+ *
+ * Returns a fresh array on every call, so the store, the settings row and a
+ * reset never share one (same reason as `distractingList`).
+ */
+export function normalizeLabelColors(value: unknown): string[] {
+    const source = Array.isArray(value) ? value : [];
+    return LABEL_COLORS.map((fallback, index) => {
+        const candidate = source[index];
+        if (typeof candidate !== 'string') {
+            return fallback;
+        }
+
+        const parsed = parseHexColor(candidate);
+        return parsed ? toHex(parsed) : fallback;
+    });
 }

@@ -399,6 +399,10 @@ export const en = {
             color: 'Color:',
             remove: 'Remove label',
             namePlaceholder: 'Label name',
+            selectColor: (color: string) => `Use color ${color}`,
+            editColor: (color: string) => `Edit color ${color}`,
+            editColorHint: 'Click again to edit this color',
+            colorSlot: (index: number) => `Color slot ${index}`,
         },
         brief: {
             accuracy: 'Estimate accuracy',
@@ -746,12 +750,13 @@ export const en = {
         },
         reset: {
             group: 'Reset',
-            hint: 'Puts every setting back to its factory value. Custom themes, the wallpaper, the distracting app list and custom reminder sounds are cleared; sessions and boards are kept.',
+            hint: 'Puts every setting back to its factory value. Custom themes, the wallpaper, the distracting app list, the label palette and custom reminder sounds are cleared; sessions and boards are kept.',
             button: 'Reset All Settings',
             confirmTitle: 'Reset all settings?',
             confirmContent:
-                'Custom themes, the wallpaper, the distracting app list and every custom reminder ' +
-                'sound will be cleared. Sessions and boards are kept. This cannot be undone.',
+                'Custom themes, the wallpaper, the distracting app list, the label palette and ' +
+                'every custom reminder sound will be cleared. Sessions and boards are kept. ' +
+                'This cannot be undone.',
             done: 'Settings restored to their defaults.',
         },
         timer: {

@@ -1104,7 +1104,7 @@ export const LabelEditor: FC<Props> = ({
                     Add
                 </Button>
                 <ColorGroup>
-                    <ColorGroupLabel>Color:</ColorGroupLabel>
+                    <ColorGroupLabel>{t('kanban.labelEditor.color')}</ColorGroupLabel>
                     <ColorDots
                         colors={colors}
                         row="new"

@@ -190,13 +190,13 @@ export interface Setting {
     wallpaperOpacity: number;
     distractingList: DistractingRow[];
     /**
-     * The ten editable slots of the kanban label palette, shared by every
-     * board. A slot is identified by its position, not by its colour: changing
-     * a slot never rewrites labels that already store the old hex, so a card's
-     * existing labels keep the colour they were given. `LABEL_COLORS` holds the
-     * factory values used for a fresh install and for the per-slot reset.
+     * The fifteen slots of the kanban label palette, shared by every board.
+     * The first ten hold the factory colours; the last five start empty and
+     * hold a colour once the user fills them. A slot is identified by its
+     * position, not by its colour: changing a slot never rewrites labels that
+     * already store the old hex, and clearing a slot does not touch them.
      */
-    labelColors: string[];
+    labelColors: Array<string | null>;
     calendarBaseColor: string;
     /** Id of the active theme, see `theme/tokens.ts`. */
     themeId: string;
@@ -371,7 +371,7 @@ export const setChosenRecord = createAction(
     (record?: PomodoroRecord) => ({ payload: { record } })
 );
 export const setDistractingList = createAction<DistractingRow[]>('[Setting]SET_DISTRACTING_LIST');
-export const setLabelColors = createAction<string[]>('[Setting]SET_LABEL_COLORS');
+export const setLabelColors = createAction<Array<string | null>>('[Setting]SET_LABEL_COLORS');
 export const extendCurrentSession = createAction<number>('[Timer]EXTEND_CURRENT_SESSION');
 export const setLongBreakDuration = createAction(
     '[Timer]SET_LONG_BREAK',
@@ -619,7 +619,7 @@ export const actions = {
      * store and the settings row receive the normalized array, so a value read
      * back after a restart is the same one the components rendered.
      */
-    setLabelColors: (labelColors: string[]) => async (dispatch: Dispatch) => {
+    setLabelColors: (labelColors: Array<string | null>) => async (dispatch: Dispatch) => {
         const next = normalizeLabelColors(labelColors);
         dispatch(setLabelColors(next));
         await settingDB.update(

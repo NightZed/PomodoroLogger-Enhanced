@@ -125,28 +125,30 @@ describe('kanban/labelPalette', () => {
 });
 
 describe('kanban/normalizeLabelColors', () => {
+    const EMPTY_SLOTS = [null, null, null, null, null];
+    const DEFAULT_PALETTE = [...LABEL_COLORS, ...EMPTY_SLOTS];
+
     it('returns a fresh factory palette for a value that is not an array', () => {
         const colors = normalizeLabelColors('not-an-array');
 
-        expect(colors).toEqual(LABEL_COLORS);
+        expect(colors).toEqual(DEFAULT_PALETTE);
         // A shared array would let a caller mutate the factory defaults.
-        expect(colors).not.toBe(LABEL_COLORS);
+        expect(colors).not.toBe(DEFAULT_PALETTE);
     });
 
     it('fills missing slots from the factory palette at the same index', () => {
         // Appending defaults instead would shift every later slot when an
-        // older or hand-edited settings row is shorter than ten.
+        // older or hand-edited settings row is shorter than the full palette.
         const colors = normalizeLabelColors(['#112233', '#445566']);
 
         expect(colors.slice(0, 2)).toEqual(['#112233', '#445566']);
-        expect(colors.slice(2)).toEqual(LABEL_COLORS.slice(2));
-        expect(colors).toHaveLength(LABEL_COLORS.length);
+        expect(colors.slice(2, LABEL_COLORS.length)).toEqual(LABEL_COLORS.slice(2));
+        expect(colors.slice(LABEL_COLORS.length)).toEqual(EMPTY_SLOTS);
+        expect(colors).toHaveLength(15);
     });
 
     it('truncates slots beyond the palette size', () => {
-        expect(normalizeLabelColors(new Array(14).fill('#112233'))).toHaveLength(
-            LABEL_COLORS.length
-        );
+        expect(normalizeLabelColors(new Array(20).fill('#112233'))).toHaveLength(15);
     });
 
     it('expands short hex and lowercases long hex', () => {
@@ -154,13 +156,19 @@ describe('kanban/normalizeLabelColors', () => {
         expect(normalizeLabelColors(['#ABCDEF'])[0]).toBe('#abcdef');
     });
 
-    it('replaces unparsable values with the factory colour at that slot', () => {
+    it('replaces unparsable default slots with factory colours and leaves extra slots empty', () => {
         const colors = normalizeLabelColors(['rgba(1, 2, 3, 1)', '#12345678', '']);
 
-        expect({ slot0: colors[0], slot1: colors[1], slot2: colors[2] }).toEqual({
+        expect({
+            slot0: colors[0],
+            slot1: colors[1],
+            slot2: colors[2],
+            slot10: colors[10],
+        }).toEqual({
             slot0: LABEL_COLORS[0],
             slot1: LABEL_COLORS[1],
             slot2: LABEL_COLORS[2],
+            slot10: null,
         });
     });
 
@@ -169,5 +177,18 @@ describe('kanban/normalizeLabelColors', () => {
 
         expect(colors[0]).toBe('#112233');
         expect(colors[1]).toBe('#112233');
+    });
+
+    it('keeps a filled extra slot and leaves the rest empty', () => {
+        const colors = normalizeLabelColors([...LABEL_COLORS, '#abcdef']);
+
+        expect(colors[10]).toBe('#abcdef');
+        expect(colors[11]).toBeNull();
+    });
+
+    it('keeps a stored empty slot empty', () => {
+        const colors = normalizeLabelColors([...LABEL_COLORS, null]);
+
+        expect(colors[10]).toBeNull();
     });
 });

@@ -16,7 +16,7 @@ import {
     TimerState,
 } from './action';
 import { getFocusStartWarning, getFocusStartWarningIfEnabled } from './focusStartWarning';
-import { LABEL_COLORS } from '../Kanban/Card/labelPalette';
+import { LABEL_COLORS, LABEL_COLOR_SLOTS } from '../Kanban/Card/labelPalette';
 import { t } from '../../i18n';
 import { generateRandomName } from '../../utils';
 import { getAllSession } from '../../monitor/sessionManager';
@@ -874,7 +874,7 @@ describe('label palette setting', () => {
         }).toEqual({
             slot0: '#aabbcc',
             slot1: LABEL_COLORS[1],
-            length: LABEL_COLORS.length,
+            length: LABEL_COLOR_SLOTS,
         });
     });
 
@@ -888,7 +888,7 @@ describe('label palette setting', () => {
             }));
 
             const stored = await dbs.settingDB.findOne({ name: 'setting' });
-            expect(stored.labelColors).toEqual(LABEL_COLORS);
+            expect(stored.labelColors).toEqual([...LABEL_COLORS, null, null, null, null, null]);
         } finally {
             mainProcess.restore();
         }

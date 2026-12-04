@@ -135,7 +135,7 @@ interface Props extends CardActionTypes, Pick<TimerActionTypes, 'setLabelColors'
     listId: string;
     // whether the list being edited is the done list of its board
     isInDoneList: boolean;
-    labelColors: string[];
+    labelColors: Array<string | null>;
     labelSuggestions?: { name: string; color: string }[];
     boardCards?: { _id: string; labels?: CardLabel[] }[];
 }
@@ -1132,13 +1132,13 @@ interface CardEditorStateProps {
     isInDoneList: boolean;
     card?: Card;
     visible: boolean;
-    labelColors: string[];
+    labelColors: Array<string | null>;
     labelSuggestions: { name: string; color: string }[];
 }
 
 type CardEditorInputs = Pick<RootState['kanban'], 'boards' | 'lists' | 'cards'> & {
     editCard: RootState['kanban']['kanban']['editCard'];
-    labelColors: string[];
+    labelColors: Array<string | null>;
 };
 
 // The editor walks the whole board to build its label suggestions. Doing that

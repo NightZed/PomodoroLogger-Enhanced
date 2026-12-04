@@ -377,8 +377,11 @@ export const zh: CatalogShape<typeof en> = {
             namePlaceholder: '标签名称',
             selectColor: (color: string) => `使用颜色 ${color}`,
             editColor: (color: string) => `编辑颜色 ${color}`,
-            editColorHint: '再次点击可编辑这个色位',
+            editColorHint: '再次点击进行编辑',
             colorSlot: (index: number) => `色位 ${index}`,
+            restoreDefault: '恢复默认',
+            clearColor: '清空颜色',
+            addColor: (index: number) => `添加颜色 ${index}`,
         },
         brief: {
             accuracy: '预估准确度',

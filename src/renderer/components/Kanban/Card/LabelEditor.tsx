@@ -130,9 +130,40 @@ const ColorDot = styled.span<{ $color: string; $selected: boolean }>`
     box-sizing: border-box;
 `;
 
+/**
+ * An empty slot: a dashed ring with a plus. It is not a colour, so it never
+ * takes the selected state; clicking it opens the picker straight away.
+ */
+const EmptyDot = styled.span`
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    box-sizing: border-box;
+    margin-right: 4px;
+    border: 1px dashed var(--pl-text-tertiary);
+    border-radius: 50%;
+    color: var(--pl-text-tertiary);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+        border-color: var(--pl-text);
+        color: var(--pl-text);
+    }
+`;
+
 const ColorGroup = styled.div`
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    row-gap: 4px;
+    /* Let the row shrink and wrap the fifteen dots instead of pushing the
+       name field and the Add button out of the modal. */
+    min-width: 0;
     margin-left: 8px;
     padding-left: 8px;
     border-left: 1px solid rgba(0, 0, 0, 0.1);
@@ -219,9 +250,9 @@ type ColorRow = 'new' | 'edit';
  * whose colour is not in the palette (an older card, or a suggestion that kept
  * its own hex) has no slot at all and therefore no highlighted dot.
  */
-const slotForColor = (colors: string[], color: string): number | null => {
+const slotForColor = (colors: Array<string | null>, color: string): number | null => {
     const normalized = color.trim().toLowerCase();
-    const index = colors.findIndex((candidate) => candidate === normalized);
+    const index = colors.findIndex((candidate) => candidate !== null && candidate === normalized);
     return index === -1 ? null : index;
 };
 
@@ -235,11 +266,11 @@ const slotForColor = (colors: string[], color: string): number | null => {
  */
 const SlotPanel: FC<{
     label: string;
+    resetLabel: string;
     onReset: () => void;
     onClose: () => void;
     children: React.ReactNode;
-}> = ({ label, onReset, onClose, children }) => {
-    const { t } = useI18n();
+}> = ({ label, resetLabel, onReset, onClose, children }) => {
     const ref = React.useRef<HTMLDivElement>(null);
     React.useEffect(() => {
         // The picker's first input is the hex field; focusing it puts a
@@ -262,7 +293,7 @@ const SlotPanel: FC<{
             {children}
             <SlotActions>
                 <Button size="small" onClick={onReset}>
-                    {t('common.reset')}
+                    {resetLabel}
                 </Button>
             </SlotActions>
         </div>
@@ -270,14 +301,14 @@ const SlotPanel: FC<{
 };
 
 interface ColorDotsProps {
-    colors: string[];
+    colors: Array<string | null>;
     row: ColorRow;
     selectedSlot: number | null;
     editingSlot: { row: ColorRow; index: number } | null;
-    onActivate: (row: ColorRow, index: number, event: React.MouseEvent<HTMLElement>) => void;
+    onActivate: (row: ColorRow, index: number) => void;
     onSlotColorChange: (row: ColorRow, index: number, color: string) => void;
     onSlotReset: (row: ColorRow, index: number) => void;
-    onSlotClose: (row: ColorRow, index: number, restoreFocus: boolean) => void;
+    onSlotClose: (row: ColorRow, index: number) => void;
     popupContainer: (triggerNode?: HTMLElement) => HTMLElement;
 }
 
@@ -309,6 +340,10 @@ const ColorDots: FC<ColorDotsProps> = ({
     // the Hint wrapper, which remounts the dot; the effect below hands the
     // focus to the new node so the second Enter/Space still lands on it.
     const focusSlotRef = React.useRef<number | null>(null);
+    // Index of the dot a just-closed panel should return the focus to. A
+    // filled extra slot and an empty one are different DOM nodes, so the node
+    // that opened the panel may be gone by the time it closes.
+    const pendingFocusRef = React.useRef<number | null>(null);
 
     React.useEffect(() => {
         if (focusSlotRef.current === null) {
@@ -319,12 +354,39 @@ const ColorDots: FC<ColorDotsProps> = ({
         target?.focus();
     }, [selectedSlot]);
 
+    React.useEffect(() => {
+        if (editingSlot !== null) {
+            return;
+        }
+        const index = pendingFocusRef.current;
+        if (index === null) {
+            return;
+        }
+        pendingFocusRef.current = null;
+        dotRefs.current[index]?.focus();
+    }, [editingSlot]);
+
     return (
         <>
             {colors.map((color, index) => {
-                const selected = selectedSlot === index;
+                const empty = color === null;
+                const selected = !empty && selectedSlot === index;
                 const open = editingSlot?.row === row && editingSlot.index === index;
-                const dot = (
+                const dot = empty ? (
+                    <EmptyDot
+                        ref={(element) => {
+                            dotRefs.current[index] = element;
+                        }}
+                        aria-label={t('kanban.labelEditor.addColor', index + 1)}
+                        {...pressable()}
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            onActivate(row, index);
+                        }}
+                    >
+                        +
+                    </EmptyDot>
+                ) : (
                     <ColorDot
                         ref={(element) => {
                             dotRefs.current[index] = element;
@@ -348,7 +410,7 @@ const ColorDots: FC<ColorDotsProps> = ({
                             // Opening is entirely state-driven; outside clicks
                             // still close through the popup.
                             event.stopPropagation();
-                            onActivate(row, index, event);
+                            onActivate(row, index);
                         }}
                     />
                 );
@@ -356,7 +418,7 @@ const ColorDots: FC<ColorDotsProps> = ({
                 return (
                     <ColorPicker
                         key={index}
-                        value={color}
+                        value={color ?? LABEL_COLORS[0]}
                         open={open}
                         trigger="click"
                         format="hex"
@@ -372,7 +434,7 @@ const ColorDots: FC<ColorDotsProps> = ({
                         // selects a colour without also opening its panel.
                         onOpenChange={(next) => {
                             if (!next) {
-                                onSlotClose(row, index, false);
+                                onSlotClose(row, index);
                             }
                         }}
                         getPopupContainer={popupContainer}
@@ -382,8 +444,26 @@ const ColorDots: FC<ColorDotsProps> = ({
                         panelRender={(panel) => (
                             <SlotPanel
                                 label={t('kanban.labelEditor.colorSlot', index + 1)}
-                                onReset={() => onSlotReset(row, index)}
-                                onClose={() => onSlotClose(row, index, true)}
+                                resetLabel={
+                                    index < LABEL_COLORS.length
+                                        ? t('kanban.labelEditor.restoreDefault')
+                                        : t('kanban.labelEditor.clearColor')
+                                }
+                                onReset={() => {
+                                    onSlotReset(row, index);
+                                    // An extra slot has no factory colour to go
+                                    // back to; clearing it leaves nothing to
+                                    // edit, so close the panel and return the
+                                    // focus to the now-empty slot.
+                                    if (index >= LABEL_COLORS.length) {
+                                        pendingFocusRef.current = index;
+                                        onSlotClose(row, index);
+                                    }
+                                }}
+                                onClose={() => {
+                                    pendingFocusRef.current = index;
+                                    onSlotClose(row, index);
+                                }}
                             >
                                 {panel}
                             </SlotPanel>
@@ -564,8 +644,8 @@ interface Props {
     onChange: (labels: CardLabel[]) => void;
     suggestions?: { name: string; color: string }[];
     /** The editable ten-slot palette; defaults to the factory colours. */
-    palette?: string[];
-    onPaletteChange?: (colors: string[]) => void;
+    palette?: Array<string | null>;
+    onPaletteChange?: (colors: Array<string | null>) => void;
 }
 
 export const LabelEditor: FC<Props> = ({
@@ -581,20 +661,18 @@ export const LabelEditor: FC<Props> = ({
     // or short stored palette from producing undefined dots in the editor.
     const colors = React.useMemo(() => normalizeLabelColors(palette), [palette]);
     const [newName, setNewName] = useState('');
-    const [newColor, setNewColor] = useState(colors[0]);
+    const [newColor, setNewColor] = useState(colors[0] ?? LABEL_COLORS[0]);
     const [newSlot, setNewSlot] = useState<number | null>(0);
     const [editingIndex, setEditingIndex] = useState<number | undefined>(undefined);
     // Monotonic open counter: keys the edit panel so every open remounts it
     // (rc-trigger caches the popup subtree after the first open).
     const [editSession, setEditSession] = useState(0);
     const [editName, setEditName] = useState('');
-    const [editColor, setEditColor] = useState(colors[0]);
+    const [editColor, setEditColor] = useState(colors[0] ?? LABEL_COLORS[0]);
     const [editSlot, setEditSlot] = useState<number | null>(0);
     // Which palette slot's colour panel is open. Only one can be open at a
     // time, across both rows.
     const [editingSlot, setEditingSlot] = useState<{ row: ColorRow; index: number } | null>(null);
-    // The dot that opened the colour panel, so Esc can hand the focus back.
-    const returnFocusRef = React.useRef<HTMLElement | null>(null);
     // Explicit palette clicks should win over the auto-matched suggestion color.
     // One flag per row: the "new label" row and the "edit label" row otherwise
     // suppress each other's auto-color sync (WYSIWYG bug).
@@ -633,6 +711,12 @@ export const LabelEditor: FC<Props> = ({
             return;
         }
         const next = colors[newSlot];
+        if (next === null) {
+            // The selected extra slot was cleared; there is no colour left to
+            // carry over as the pending choice.
+            setNewSlot(null);
+            return;
+        }
         if (next !== undefined && next !== newColor) {
             setNewColor(next);
         }
@@ -643,13 +727,26 @@ export const LabelEditor: FC<Props> = ({
             return;
         }
         const next = colors[editSlot];
+        if (next === null) {
+            setEditSlot(null);
+            return;
+        }
         if (next !== undefined && next !== editColor) {
             setEditColor(next);
         }
     }, [colors, editSlot, editColor]);
 
     /** First click selects the slot; clicking the selected dot opens its panel. */
-    const activateDot = (row: ColorRow, index: number, event: React.MouseEvent<HTMLElement>) => {
+    const activateDot = (row: ColorRow, index: number) => {
+        const color = colors[index];
+
+        // An empty slot has no colour to select: the click belongs to the
+        // picker, so open it directly.
+        if (color === null) {
+            setEditingSlot({ row, index });
+            return;
+        }
+
         if (editingSlot?.row === row && editingSlot.index === index) {
             setEditingSlot(null);
             return;
@@ -659,18 +756,17 @@ export const LabelEditor: FC<Props> = ({
         if (selectedSlot !== index) {
             if (row === 'new') {
                 setNewSlot(index);
-                setNewColor(colors[index]);
+                setNewColor(color);
                 setColorTouched(true);
             } else {
                 setEditSlot(index);
-                setEditColor(colors[index]);
+                setEditColor(color);
                 setEditColorTouched(true);
             }
             setEditingSlot(null);
             return;
         }
 
-        returnFocusRef.current = event.currentTarget;
         setEditingSlot({ row, index });
     };
 
@@ -688,17 +784,16 @@ export const LabelEditor: FC<Props> = ({
             return;
         }
         const next = colors.slice();
-        next[index] = LABEL_COLORS[index] ?? next[index];
+        // Default slots go back to their factory colour; the extra five have
+        // no factory colour and go back to empty.
+        next[index] = index < LABEL_COLORS.length ? LABEL_COLORS[index] : null;
         onPaletteChange(next);
     };
 
-    const closeSlot = (row: ColorRow, index: number, restoreFocus: boolean) => {
+    const closeSlot = (row: ColorRow, index: number) => {
         setEditingSlot((current) =>
             current && current.row === row && current.index === index ? null : current
         );
-        if (restoreFocus) {
-            returnFocusRef.current?.focus();
-        }
     };
 
     // Keep the palette highlight in sync with the color that will actually be
@@ -735,7 +830,7 @@ export const LabelEditor: FC<Props> = ({
         const color = colorOverride !== undefined ? colorOverride : newColor;
         onChange([...labels, { name, color }]);
         setNewName('');
-        setNewColor(colors[0]);
+        setNewColor(colors[0] ?? LABEL_COLORS[0]);
         setNewSlot(0);
         setColorTouched(false);
     };

@@ -401,8 +401,11 @@ export const en = {
             namePlaceholder: 'Label name',
             selectColor: (color: string) => `Use color ${color}`,
             editColor: (color: string) => `Edit color ${color}`,
-            editColorHint: 'Click again to edit this color',
+            editColorHint: 'Click again to edit',
             colorSlot: (index: number) => `Color slot ${index}`,
+            restoreDefault: 'Restore default',
+            clearColor: 'Clear color',
+            addColor: (index: number) => `Add color ${index}`,
         },
         brief: {
             accuracy: 'Estimate accuracy',

@@ -29,9 +29,9 @@ const LABEL_TINT_ALPHA = 0.25;
 const LABEL_TEXT_MIN_CONTRAST = 4.5;
 
 /**
- * Factory defaults for the ten editable slots of the label palette. The user
- * can replace any slot in the label editor; this array is the fallback for a
- * fresh install, a missing settings key and the per-slot reset.
+ * Factory defaults for the ten default slots of the label palette. Slots
+ * beyond these ten start empty and can be filled by the user; this array is
+ * also the per-slot reset value for the first ten.
  */
 export const LABEL_COLORS = [
     '#61bd4f',
@@ -45,6 +45,9 @@ export const LABEL_COLORS = [
     '#f78eb3',
     '#344563',
 ];
+
+/** Ten default slots plus five that start empty. */
+export const LABEL_COLOR_SLOTS = 15;
 
 interface Rgb {
     r: number;
@@ -200,17 +203,22 @@ export function createLabelPalette(surface: string): (color: string) => LabelPal
  * Canonical form of the editable palette stored in the settings table.
  *
  * Slot identity is the position, not the colour: the same colour may occupy
- * two slots, and duplicate colours are therefore kept. A slot whose stored
- * value is missing or unparsable falls back to the factory colour at that
- * same index — appending defaults instead would shift every later slot when
- * an older or hand-edited settings row is shorter than ten.
+ * two slots, and duplicate colours are therefore kept. The first ten slots are
+ * the default palette and fall back to their factory colour; the last five
+ * start empty (`null`) and hold a colour only once the user fills them.
+ *
+ * A slot whose stored value is missing or unparsable falls back to the value
+ * for that same index — appending defaults instead would shift every later
+ * slot when an older or hand-edited settings row is shorter than the full
+ * palette.
  *
  * Returns a fresh array on every call, so the store, the settings row and a
  * reset never share one (same reason as `distractingList`).
  */
-export function normalizeLabelColors(value: unknown): string[] {
+export function normalizeLabelColors(value: unknown): Array<string | null> {
     const source = Array.isArray(value) ? value : [];
-    return LABEL_COLORS.map((fallback, index) => {
+    return Array.from({ length: LABEL_COLOR_SLOTS }, (_, index) => {
+        const fallback = index < LABEL_COLORS.length ? LABEL_COLORS[index] : null;
         const candidate = source[index];
         if (typeof candidate !== 'string') {
             return fallback;

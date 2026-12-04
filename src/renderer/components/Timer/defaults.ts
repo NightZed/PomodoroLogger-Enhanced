@@ -1,5 +1,5 @@
 import { DEFAULT_THEME_ID } from '../../theme/tokens';
-import { LABEL_COLORS } from '../Kanban/Card/labelPalette';
+import { normalizeLabelColors } from '../Kanban/Card/labelPalette';
 import type { DistractingRow, Setting } from './action';
 
 /**
@@ -73,9 +73,9 @@ export function createDefaultSettings(): Omit<Setting, NullableSettingKey | 'wal
         themeBackgroundOpacity: 1,
         wallpaperOpacity: 1,
         distractingList: DEFAULT_DISTRACTING_LIST.map((row) => ({ ...row })),
-        // The editable label palette. Each call returns its own array: the
-        // store, the settings row and a reset must not share one.
-        labelColors: [...LABEL_COLORS],
+        // Ten factory slots plus five empty ones. Each call returns its own
+        // array: the store, the settings row and a reset must not share one.
+        labelColors: normalizeLabelColors(undefined),
         calendarBaseColor: '#aceebb',
         // Light is the theme the app ships with; following the OS is on, so
         // `themeId` only decides what a system that reports neither light nor

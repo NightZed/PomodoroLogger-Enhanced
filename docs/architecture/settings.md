@@ -90,7 +90,7 @@ tooltip 已移除：实测它的弹层链占一次快速拖动主线程时间的
 
 - `defaultState` 展开它再加运行时字段（计时、窗口档位、当前页），所以新装、重置、`fetchSettings` 缺失时读到的都是同一组值。
 - 加字段时改这里，不要在两处各写一个字面量。
-- 标签调色板 `labelColors` 也在这份默认值里（10 个槽），所以「恢复默认设置」会把它一起恢复成 `LABEL_COLORS`。它是非可空数组，不要放进 `NULLABLE_SETTINGS`。
+- 标签调色板 `labelColors` 也在这份默认值里（15 个槽：10 个默认色 + 5 个空槽），所以「恢复默认设置」会把它一起恢复成出厂色并清空后 5 个槽。它是非可空数组，不要放进 `NULLABLE_SETTINGS`。
 
 可空设置（`screenShotInterval`、三条提示音路径、`wallpaperPath`、`customThemes`）**不在**返回对象里，由 `NULLABLE_SETTINGS` 列出；重置时用 `$unset` 清掉，**不要写 `undefined`**：`SettingsRepository.write` 会把每个值 `JSON.stringify` 后绑定进 SQL，`undefined` 绑定不上（better-sqlite3 直接抛错），而缺键才是「没有值」的表达。
 

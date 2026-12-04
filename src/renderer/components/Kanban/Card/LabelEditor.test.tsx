@@ -311,6 +311,11 @@ describe('LabelEditor editable palette', () => {
         '#888888',
         '#999999',
         '#aaaaaa',
+        null,
+        null,
+        null,
+        null,
+        null,
     ];
 
     let container: HTMLDivElement;
@@ -320,7 +325,7 @@ describe('LabelEditor editable palette', () => {
     const popupLayer = () => document.getElementById(POPUP_CONTAINER_ID) as HTMLElement;
 
     const Harness: React.FC<{ labels?: { name: string; color: string }[] }> = ({ labels = [] }) => {
-        const [palette, setPalette] = React.useState(PALETTE);
+        const [palette, setPalette] = React.useState<Array<string | null>>(PALETTE);
         return (
             <LabelEditor
                 labels={labels}
@@ -380,7 +385,7 @@ describe('LabelEditor editable palette', () => {
         fireEvent.click(within(container).getByRole('button', { name: 'Edit color #222222' }));
 
         const panel = slotPanel('Color slot 2');
-        const input = within(panel).getByDisplayValue('222222') as HTMLInputElement;
+        const input = within(panel).getByRole('textbox') as HTMLInputElement;
         expect(input.value).toBe('222222');
         expect(document.activeElement).toBe(input);
     });
@@ -389,9 +394,10 @@ describe('LabelEditor editable palette', () => {
         render(<Harness />, { container });
         const dot = within(container).getByRole('button', { name: 'Use color #222222' });
 
-        // pressable() forwards Enter/Space to click(). Selecting the slot wraps
-        // the dot in a Hint, which remounts it, so the focus has to be moved to
-        // the new node before the second keypress can open the panel.
+        // Regression: pressable() forwards Enter/Space to click(). Selecting
+        // the slot wraps the dot in a Hint, which remounts it, so the focus has
+        // to be moved to the new node before the second keypress can open the
+        // panel.
         fireEvent.keyDown(dot, { key: 'Enter', keyCode: 13 });
 
         const selected = within(container).getByRole('button', { name: 'Edit color #222222' });
@@ -412,7 +418,7 @@ describe('LabelEditor editable palette', () => {
         fireEvent.click(dot);
 
         const panel = slotPanel('Color slot 1');
-        const colorInput = within(panel).getByDisplayValue('111111') as HTMLInputElement;
+        const colorInput = within(panel).getByRole('textbox') as HTMLInputElement;
         expect(document.activeElement).toBe(colorInput);
 
         fireEvent.keyDown(colorInput, { key: 'Escape', keyCode: 27 });
@@ -433,7 +439,7 @@ describe('LabelEditor editable palette', () => {
         fireEvent.click(within(container).getByRole('button', { name: 'Edit color #222222' }));
 
         const panel = slotPanel('Color slot 2');
-        const hex = within(panel).getByDisplayValue('222222') as HTMLInputElement;
+        const hex = within(panel).getByRole('textbox') as HTMLInputElement;
         fireEvent.change(hex, { target: { value: 'abcdef' } });
         fireEvent.blur(hex);
 
@@ -450,10 +456,10 @@ describe('LabelEditor editable palette', () => {
         fireEvent.click(within(container).getByRole('button', { name: 'Edit color #222222' }));
 
         const panel = slotPanel('Color slot 2');
-        const hex = within(panel).getByDisplayValue('222222') as HTMLInputElement;
+        const hex = within(panel).getByRole('textbox') as HTMLInputElement;
         fireEvent.change(hex, { target: { value: 'abcdef' } });
         fireEvent.blur(hex);
-        fireEvent.click(within(panel).getByRole('button', { name: 'Reset' }));
+        fireEvent.click(within(panel).getByRole('button', { name: 'Restore default' }));
 
         const last = onPaletteChange.mock.calls[onPaletteChange.mock.calls.length - 1][0];
         expect({ slot0: last[0], slot1: last[1], slot2: last[2] }).toEqual({
@@ -461,6 +467,55 @@ describe('LabelEditor editable palette', () => {
             slot1: LABEL_COLORS[1],
             slot2: '#333333',
         });
+    });
+
+    it('opens the picker for an empty slot on the first click', () => {
+        render(<Harness />, { container });
+
+        fireEvent.click(within(container).getByRole('button', { name: 'Add color 11' }));
+
+        expect(slotPanel('Color slot 11')).toBeTruthy();
+    });
+
+    it('fills an empty slot and clears it back to empty', () => {
+        render(<Harness />, { container });
+
+        fireEvent.click(within(container).getByRole('button', { name: 'Add color 11' }));
+        const panel = slotPanel('Color slot 11');
+        const hex = within(panel).getByRole('textbox') as HTMLInputElement;
+        fireEvent.change(hex, { target: { value: 'abcdef' } });
+        fireEvent.blur(hex);
+
+        const filled = onPaletteChange.mock.calls[onPaletteChange.mock.calls.length - 1][0];
+        expect({ slot10: filled[10] }).toEqual({ slot10: '#abcdef' });
+
+        fireEvent.click(
+            within(slotPanel('Color slot 11')).getByRole('button', { name: 'Clear color' })
+        );
+
+        const cleared = onPaletteChange.mock.calls[onPaletteChange.mock.calls.length - 1][0];
+        expect({ slot10: cleared[10] }).toEqual({ slot10: null });
+        // Nothing is left to edit, so clearing closes the panel.
+        expect(within(popupLayer()).queryByRole('group')).toBeNull();
+    });
+
+    it('returns focus to the empty slot after clearing it', () => {
+        render(<Harness />, { container });
+
+        fireEvent.click(within(container).getByRole('button', { name: 'Add color 11' }));
+        const panel = slotPanel('Color slot 11');
+        const hex = within(panel).getByRole('textbox') as HTMLInputElement;
+        fireEvent.change(hex, { target: { value: 'abcdef' } });
+        fireEvent.blur(hex);
+        fireEvent.click(
+            within(slotPanel('Color slot 11')).getByRole('button', { name: 'Clear color' })
+        );
+
+        // Regression: clearing turns the filled dot back into an EmptyDot, so
+        // the node that opened the panel is gone. Returning focus to the old
+        // node silently dropped it to <body>; it has to follow the new one.
+        const empty = within(container).getByRole('button', { name: 'Add color 11' });
+        expect(document.activeElement).toBe(empty);
     });
 
     it('keeps the pending colour when a different slot changes', () => {

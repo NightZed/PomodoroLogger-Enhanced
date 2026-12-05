@@ -95,12 +95,15 @@ export const useCardSessions = (cardId: string | undefined, open: boolean): Card
     );
 
     const current = loadedFor === cardId ? sessions : [];
+    // `loadedFor` also covers the frame before the effect starts the request:
+    // the first paint is already "loading", so the empty text never flashes.
+    const firstPagePending = open && loadedFor !== cardId;
 
     return {
         sessions: current,
         total: loadedFor === cardId ? total : 0,
         hasMore: current.length < (loadedFor === cardId ? total : 0),
-        loading,
+        loading: loading || firstPagePending,
         loadMore,
         loadRecord,
     };

@@ -65,7 +65,7 @@ const CardSessionsDialogInner = (props: Props) => {
             wideTime
             emptyLabel={t('kanban.cardSessions.empty')}
             showFilters={false}
-            loading={loading}
+            initialLoading={loading}
             onClose={props.onClose}
         />
     );

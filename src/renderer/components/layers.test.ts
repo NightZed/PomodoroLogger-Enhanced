@@ -32,18 +32,18 @@ describe('LAYER', () => {
 
     // Regression: the mirrors used to be plain numbers inside each component,
     // so nothing noticed when antd moved its base -- the order above would then
-    // be chosen against a stale value. Only the base is mirrored here: the
-    // offsets each antd component adds are not, which is why `modal` is a value
-    // we pin on the dialogs (antd v6 would otherwise add its container offset
-    // and nesting levels) rather than the value antd computes.
-    it('mirrors the antd base the app layers are chosen against', () => {
+    // be chosen against a stale value. Only the base (+ the popup offset) is
+    // mirrored: `LAYER.modal` is a value we pin dialogs to, so it must not
+    // follow antd's container offset -- if it did, the pin would creep back
+    // above the chart.
+    it('mirrors the antd popup offset the app layers are chosen against', () => {
         const base = theme.getDesignToken().zIndexPopupBase;
 
         // Both sides are in the asserted value, so the diff names the one that
         // moved instead of only printing two numbers.
-        expect({ antd: base, layer: LAYER.modal }).toEqual({
-            antd: LAYER.modal,
-            layer: LAYER.modal,
+        expect({ antd: base + 50, layer: LAYER.popup }).toEqual({
+            antd: LAYER.popup,
+            layer: LAYER.popup,
         });
     });
 });

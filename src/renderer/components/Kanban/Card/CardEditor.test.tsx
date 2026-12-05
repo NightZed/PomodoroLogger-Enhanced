@@ -57,6 +57,7 @@ describe('CardEditor close', () => {
         await openCardEditor(store, 'card-1');
 
         // CARD has no sessions and no spent hours yet.
+        expect(screen.getByText('Actual Spent Time')).toBeTruthy();
         expect(screen.getByRole('img', { name: '0 Pomodoros' })).toBeTruthy();
         expect(screen.getByText('00h 00m')).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Manage pomodoros' })).toBeTruthy();

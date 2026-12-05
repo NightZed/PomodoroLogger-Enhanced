@@ -93,9 +93,10 @@ export interface SessionEditorProps {
      * draft rows there.
      */
     showFilters?: boolean;
-    /** A page is in flight; the empty text waits until it proves itself. */
-    loading?: boolean;
+    /** A first page is in flight; the empty text waits until it proves itself. */
+    initialLoading?: boolean;
     onClose: () => void;
+    /** Called after a successful transaction, before the dialog closes. */
     onSaved?: () => void;
 }
 
@@ -189,6 +190,17 @@ const Empty = styled.div`
     justify-content: center;
     padding: 24px;
     text-align: center;
+    font-size: 13px;
+    color: var(--pl-text-secondary);
+`;
+
+const LoadingState = styled.div`
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     font-size: 13px;
     color: var(--pl-text-secondary);
 `;
@@ -575,10 +587,13 @@ export const SessionEditor = (props: SessionEditorProps) => {
                     </Toolbar>
                     <List>
                         {visibleRows.length === 0 ? (
-                            props.loading ? (
-                                <Loading hideBackground />
+                            props.initialLoading ? (
+                                <LoadingState role="status">
+                                    <Loading hideBackground />
+                                    <span>{t('history.sessionEditor.loading')}</span>
+                                </LoadingState>
                             ) : (
-                                <Empty>
+                                <Empty role="status">
                                     {props.emptyLabel ?? t('history.sessionEditor.empty')}
                                 </Empty>
                             )

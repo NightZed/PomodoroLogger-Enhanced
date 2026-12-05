@@ -455,6 +455,7 @@ export const zh: CatalogShape<typeof en> = {
             empty: '这一天没有记录',
             loadMore: '加载更多',
             loadMoreRemaining: (count: number): string => `加载更多（还有 ${count} 条）`,
+            loading: '正在读取会话…',
         },
     },
 

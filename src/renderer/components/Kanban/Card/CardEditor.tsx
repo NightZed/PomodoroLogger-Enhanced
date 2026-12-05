@@ -772,9 +772,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
     return (
         <AppModal
             open={visible}
-            /* Pinned to the base layer so the Sankey chart (1050) and the
-               pickers opened from inside stay above it; without this antd v6
-               assigns the modal `base + 100` and the chart would sit under it. */
+            /* Pinned below the Sankey chart and the pickers; see LAYER.modal. */
             zIndex={LAYER.modal}
             title={
                 thisIsCreating

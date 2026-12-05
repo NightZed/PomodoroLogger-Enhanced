@@ -480,6 +480,7 @@ export const en = {
             empty: 'No records on this day',
             loadMore: 'Load more',
             loadMoreRemaining: (count: number): string => `Load more (${count} left)`,
+            loading: 'Loading sessions…',
         },
     },
 

@@ -7,10 +7,12 @@
  * creates and must not be collected here: putting them in the same table would
  * suggest an order they do not participate in.
  *
- * `modal`, `popup` and `notice` are mirrors of antd's seed tokens
- * (`zIndexPopupBase` plus the offsets antd's own styles add), not values we
- * choose. They are recorded so the layers around them are picked against
- * evidence; `layers.test.ts` is what notices when antd moves them.
+ * `popup` and `notice` mirror antd's computed values (`zIndexPopupBase` plus
+ * the offsets antd's own styles add), not values we choose; `layers.test.ts`
+ * is what notices when antd moves the base. `modal` is the base the app pins
+ * dialogs to on purpose: antd v6 otherwise assigns `base + 100` to a modal and
+ * another `+100` for each nesting level, which puts a dialog opened from
+ * another dialog above the Sankey chart and the pickers.
  *
  * The mask's placement is explained further in `docs/architecture/session.md`;
  * the popup container itself is in `popupLayer.ts`.

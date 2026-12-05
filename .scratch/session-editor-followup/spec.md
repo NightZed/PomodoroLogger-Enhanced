@@ -1,6 +1,6 @@
 # 会话管理收尾
 
-状态：进行中（2026-12-05）
+状态：体验修复已完成（2026-12-05）；「合并未挂卡面板」的重构待做。
 
 四提交审阅后的体验修复，以及把「未挂卡面板合并进通用列表」登记为后续重构。
 
@@ -43,9 +43,9 @@ antd v6 的 `useZIndex` 会给容器组件自动分配 z-index：
 
 打开弹窗时列表还没回来，`visibleRows.length === 0` 会先命中空态，显示「这张卡片还没有番茄钟会话」，加载完又消失。
 
-- `SessionEditor` 增加 `loading`；列表为空且 `loading` 时显示共享的 `Loading`（转圈），不显示空态文案；
-- `CardSessionsDialog` 把 hook 的 `loading` 传进去；
-- 空态只在「加载完成且确实没有会话」时出现。
+- `SessionEditor` 增加 `initialLoading`；列表为空且首屏请求在飞时显示共享的 `Loading`（转圈 + 「正在读取会话…」），不显示空态文案；
+- `CardSessionsDialog` 把 hook 的 `loading` 传进去（hook 在 `loadedFor` 不匹配时也算加载中，避免 effect 启动前闪一帧空态）；
+- 空态只在「请求结束且列表仍为空」时出现；请求失败同样落到空态（暂不区分错误）。
 
 ## 后续重构（本次不做）
 

@@ -7,3 +7,4 @@
 
 - `src/renderer/components/Kanban/Board/UnassignedPanel.test.tsx`：mock 了应用内部模块（`../../feedback`、`../CardPicker`、`../../Timer/PomodoroNumView`），并有多处 `toHaveBeenCalledTimes` / `not.toHaveBeenCalled` 断言。（2026-12-05 修改该文件时发现）
 - `src/renderer/components/Kanban/Kanban.test.tsx`：`fetches boards, shows the overview and toggles its sort direction` 断言 `actions.fetchBoards` 的调用次数。（2026-12-05 修改该文件时发现）
+- `src/renderer/components/SessionEditor/SessionEditor.test.tsx`：mock 了应用内部模块（`../feedback`、`../Kanban/CardPicker`、`../Kanban/ProjectPicker`、`../Timer/PomodoroNumView`），并有 `toHaveBeenCalledWith` 断言。（2026-12-05 修改该文件时发现）

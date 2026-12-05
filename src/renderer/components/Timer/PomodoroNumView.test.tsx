@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { PomodoroNumView } from './PomodoroNumView';
 import type { PomodoroRecord } from '../../monitor/type';
 
@@ -27,4 +27,15 @@ it('lets the caller name the dot with a fuller timestamp', () => {
     );
 
     expect(view.getByRole('img', { name: '2026-11-11 09:05' })).toBeTruthy();
+});
+
+it('hands the clicked dot to the caller', () => {
+    const chooseRecord = jest.fn();
+    const view = render(
+        <PomodoroNumView pomodoros={[record(start)]} chooseRecord={chooseRecord} />
+    );
+
+    fireEvent.click(view.getByRole('img', { name: '09:05' }));
+
+    expect(chooseRecord).toHaveBeenCalledWith(expect.objectContaining({ _id: 's1' }));
 });

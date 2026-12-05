@@ -1,28 +1,15 @@
 import * as React from 'react';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { SessionEditor } from './SessionEditor';
+import { renderSessionDialog } from './SessionEditor.testSupport';
 import type { SessionSummary } from '../../../shared/sessionEdits';
 
-jest.mock('../feedback', () => ({
-    ...jest.requireActual('../feedback'),
-    feedback: { confirm: jest.fn(), toast: jest.fn(), notice: jest.fn(), alert: jest.fn() },
-}));
-
-// The pickers are connected dialogs and not what these tests are about.
-jest.mock('../Kanban/CardPicker', () => ({ CardPicker: () => null }));
-jest.mock('../Kanban/ProjectPicker', () => ({ ProjectPicker: () => null }));
-
-// The dot is an SVG whose click target carries no accessible name; replacing it
-// keeps the test on the editor's wiring (which record it loads) instead of
-// reaching for a circle element.
-jest.mock('../Timer/PomodoroNumView', () => ({
-    PomodoroNumView: ({ pomodoros, chooseRecord }: any) => (
-        <button onClick={() => chooseRecord(pomodoros[0])}>Sankey {pomodoros[0]._id}</button>
-    ),
-}));
-
 const boards = {
-    b1: { _id: 'b1', name: 'Project A' },
+    b1: { _id: 'b1', name: 'Project A', lists: ['l1'], createdTime: 1 },
+} as any;
+
+const lists = {
+    l1: { _id: 'l1', title: 'Todo', cards: ['c1'] },
 } as any;
 
 const cards = {
@@ -35,9 +22,12 @@ const cards = {
     },
 } as any;
 
-const session = (id: string, startTime: number): SessionSummary => ({
+/** A fixed local time, so the dot's accessible name is stable on any machine. */
+const at = (hour: number): number => new Date(2026, 10, 11, hour, 0).getTime();
+
+const session = (id: string, hour: number): SessionSummary => ({
     _id: id,
-    startTime,
+    startTime: at(hour),
     spentTimeInHour: 0.5,
     boardId: 'b1',
 });
@@ -55,7 +45,7 @@ const renderEditor = (sessions: SessionSummary[], over: any = {}) => {
         onSaved: jest.fn(),
         ...over,
     };
-    const view = render(<SessionEditor {...props} />);
+    const view = renderSessionDialog(<SessionEditor {...props} />, { boards, lists, cards });
     return { ...view, props };
 };
 
@@ -64,7 +54,7 @@ afterEach(cleanup);
 // Regression: a "load more" page used to rebuild the draft from scratch, which
 // silently dropped checks, card picks and deletion marks made on earlier rows.
 it('keeps the draft when another page is appended', () => {
-    const view = renderEditor([session('s1', 1)], { hasMore: true, remaining: 1 });
+    const view = renderEditor([session('s1', 9)], { hasMore: true, remaining: 1 });
 
     fireEvent.click(view.getAllByRole('checkbox')[0]);
     expect((view.getAllByRole('checkbox')[0] as HTMLInputElement).checked).toBe(true);
@@ -72,7 +62,7 @@ it('keeps the draft when another page is appended', () => {
     view.rerender(
         <SessionEditor
             {...view.props}
-            sessions={[session('s1', 1), session('s2', 2)]}
+            sessions={[session('s1', 9), session('s2', 10)]}
             hasMore={false}
         />
     );
@@ -87,21 +77,23 @@ it('keeps the draft when another page is appended', () => {
 // another card kept the previous card's sessions in the list where they could
 // be edited or deleted.
 it('drops the previous rows when the list is replaced', () => {
-    const view = renderEditor([session('s1', 1)], { listKey: 'card-a' });
-    expect(view.getByRole('button', { name: 'Sankey s1' })).toBeTruthy();
+    const view = renderEditor([session('s1', 9)], { listKey: 'card-a' });
+    expect(view.getByRole('img', { name: '09:00' })).toBeTruthy();
 
-    view.rerender(<SessionEditor {...view.props} sessions={[session('s2', 2)]} listKey="card-b" />);
+    view.rerender(
+        <SessionEditor {...view.props} sessions={[session('s2', 10)]} listKey="card-b" />
+    );
 
-    expect(view.queryByRole('button', { name: 'Sankey s1' })).toBeNull();
-    expect(view.getByRole('button', { name: 'Sankey s2' })).toBeTruthy();
+    expect(view.queryByRole('img', { name: '09:00' })).toBeNull();
+    expect(view.getByRole('img', { name: '10:00' })).toBeTruthy();
 });
 
 it('hides the filter switch when the list is already scoped to one card', () => {
-    const scoped = renderEditor([session('s1', 1)], { showFilters: false });
+    const scoped = renderEditor([session('s1', 9)], { showFilters: false });
     expect(scoped.queryByText('All')).toBeNull();
     scoped.unmount();
 
-    const day = renderEditor([session('s1', 1)]);
+    const day = renderEditor([session('s1', 9)]);
     expect(day.getByText('All')).toBeTruthy();
 });
 
@@ -124,14 +116,46 @@ it('waits for the first page before showing the empty text', () => {
 });
 
 it('reads a full record when a row opens the Sankey overlay', async () => {
-    const loadRecord = jest.fn().mockResolvedValue({ _id: 's1', startTime: 1, apps: {} });
+    const loadRecord = jest.fn().mockResolvedValue({
+        _id: 's1',
+        startTime: at(9),
+        apps: {},
+    });
     const chooseRecord = jest.fn();
-    const view = renderEditor([session('s1', 1)], { loadRecord, chooseRecord });
+    const view = renderEditor([session('s1', 9)], { loadRecord, chooseRecord });
 
-    fireEvent.click(view.getByRole('button', { name: 'Sankey s1' }));
+    fireEvent.click(view.getByRole('img', { name: '09:00' }));
 
     await waitFor(() =>
         expect(chooseRecord).toHaveBeenCalledWith(expect.objectContaining({ _id: 's1' }))
     );
     expect(loadRecord).toHaveBeenCalledWith('s1');
+});
+
+// Regression: an id that no longer resolves used to leave the click with no
+// visible effect at all, which reads as "the dot is broken".
+it('reports a record that cannot be loaded', async () => {
+    const loadRecord = jest.fn().mockResolvedValue(undefined);
+    const chooseRecord = jest.fn();
+    const view = renderEditor([session('s1', 9)], { loadRecord, chooseRecord });
+
+    fireEvent.click(view.getByRole('img', { name: '09:00' }));
+
+    // A lost record is persistent news (the row keeps naming it), so it is a
+    // notice rather than a receipt that disappears in two seconds.
+    expect(await view.findByText('That session could not be loaded')).toBeTruthy();
+    expect(chooseRecord).not.toHaveBeenCalled();
+});
+
+// A card belongs to a board: without a project there is nothing to pick a card
+// from, so the card cell opens the project picker instead of an empty one.
+it('asks for a project first when a row has none', async () => {
+    // `s9` is counted by no card, so the card cell is the "No card" link.
+    const view = renderEditor([{ ...session('s9', 9), boardId: undefined }]);
+
+    fireEvent.click(view.getByRole('button', { name: 'No card' }));
+
+    await view.findByText('Choose a project');
+    // The card picker never opened: without a project there are no cards to offer.
+    expect(view.queryByText(/Choose a card/)).toBeNull();
 });

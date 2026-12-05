@@ -1,53 +1,12 @@
 import * as React from 'react';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ProjectlessSessionsPanel } from './ProjectlessSessionsPanel';
-import { feedback } from '../../feedback';
-
-jest.mock('../../feedback', () => ({
-    ...jest.requireActual('../../feedback'),
-    feedback: { confirm: jest.fn(), toast: jest.fn(), notice: jest.fn(), alert: jest.fn() },
-}));
-
-jest.mock('../CardPicker', () => ({
-    CardPicker: ({ open, onPick }: any) =>
-        open ? (
-            <>
-                <button onClick={() => onPick('c1')}>Pick Card One</button>
-                <button onClick={() => onPick(undefined)}>Pick no card</button>
-            </>
-        ) : null,
-}));
-
-jest.mock('../ProjectPicker', () => ({
-    ProjectPicker: ({ open, onPick }: any) =>
-        open ? (
-            <>
-                <button onClick={() => onPick('b2')}>Pick Project B</button>
-                <button onClick={() => onPick(undefined)}>Pick no project</button>
-            </>
-        ) : null,
-}));
-
-jest.mock('../../Timer/PomodoroNumView', () => ({
-    PomodoroNumView: ({ pomodoros, chooseRecord }: any) => (
-        <button onClick={() => chooseRecord(pomodoros[0])}>Sankey {pomodoros[0]._id}</button>
-    ),
-}));
-
-const cards = {
-    c1: {
-        _id: 'c1',
-        title: 'Card One',
-        content: '',
-        sessionIds: [],
-        spentTimeInHour: { estimated: 0, actual: 0 },
-    },
-};
+import { dialogTitled, renderSessionDialog } from '../../SessionEditor/SessionEditor.testSupport';
 
 const boards = {
-    b1: { _id: 'b1', name: 'Project A' },
-    b2: { _id: 'b2', name: 'Project B' },
-};
+    b1: { _id: 'b1', name: 'Project A', lists: [], createdTime: 1 },
+    b2: { _id: 'b2', name: 'Project B', lists: [], createdTime: 2 },
+} as any;
 
 const summary = (id: string, hour: number) => ({
     _id: id,
@@ -56,7 +15,7 @@ const summary = (id: string, hour: number) => ({
 });
 
 const applyEdits = jest.fn();
-const applySessionEdits = jest.fn();
+let applySessionEdits: jest.SpyInstance;
 const chooseRecord = jest.fn();
 
 const renderPanel = (
@@ -72,7 +31,7 @@ const renderPanel = (
     const loadRecord =
         over.loadRecord ??
         jest.fn().mockResolvedValue({ _id: 's1', startTime: Date.now(), apps: {} });
-    const view = render(
+    const view = renderSessionDialog(
         <ProjectlessSessionsPanel
             open
             onClose={over.onClose ?? jest.fn()}
@@ -84,40 +43,41 @@ const renderPanel = (
             loadingMore={false}
             onLoadMore={jest.fn()}
             applyEdits={applyEdits}
-            cards={cards}
-            boards={boards as any}
+            cards={{} as any}
+            boards={boards}
             loadRecord={loadRecord}
             chooseRecord={chooseRecord}
-        />
+        />,
+        { boards }
     );
     return { ...view, loadRecord };
 };
 
-/** Runs the last confirm dialog's OK action, so the transaction fires. */
-const acceptConfirm = async () => {
-    const options = (feedback.confirm as jest.Mock).mock.calls[0][0];
-    await act(async () => {
-        await options.onOk();
-    });
-};
-
+/** Clicks Save and accepts the confirmation dialog the user would see. */
 const save = async (view: ReturnType<typeof render>): Promise<void> => {
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
-    await acceptConfirm();
+    await screen.findAllByText('Apply these changes?');
+    await act(async () => {
+        fireEvent.click(
+            within(dialogTitled('Apply these changes?')).getByRole('button', { name: 'OK' })
+        );
+    });
 };
 
 beforeEach(() => {
     jest.clearAllMocks();
-    applySessionEdits.mockResolvedValue({
+    applySessionEdits = jest.spyOn(window.api as any, 'applySessionEdits').mockResolvedValue({
         deleted: [],
         sessions: [{ _id: 's1', boardId: 'b2' }],
         updatedCards: {},
         updatedBoards: {},
     });
-    (window as any).api = { ...(window as any).api, applySessionEdits };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+    applySessionEdits.mockRestore();
+    cleanup();
+});
 
 describe('ProjectlessSessionsPanel', () => {
     it('lists the sessions with their time and no project', () => {
@@ -132,7 +92,10 @@ describe('ProjectlessSessionsPanel', () => {
         const view = renderPanel();
 
         fireEvent.click(view.getAllByRole('button', { name: 'No project' })[0]);
-        fireEvent.click(view.getByRole('button', { name: 'Pick Project B' }));
+        await screen.findByText('Choose a project');
+        fireEvent.click(
+            within(dialogTitled('Choose a project')).getByRole('option', { name: 'Project B' })
+        );
 
         await save(view);
 

@@ -180,6 +180,10 @@ const Dot = React.memo(function Dot(props: DotProps) {
                 role="img"
                 aria-label={label}
                 viewBox="0 0 100 100"
+                /* On the root, not the circle: the circle fills the viewBox,
+                   and the element carrying the accessible name has to be the
+                   one that reacts to a click. */
+                onClick={chooseThis}
                 style={{
                     margin: '0 0.1rem',
                     // Transform only: the chase swaps `opacity` once a second,
@@ -216,7 +220,6 @@ const Dot = React.memo(function Dot(props: DotProps) {
                     cy={50}
                     color={color}
                     mask={`url(#musk${idPrefix + v._id})`}
-                    onClick={chooseThis}
                 />
             </Svg>
         </Hint>

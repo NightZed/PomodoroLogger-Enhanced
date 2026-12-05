@@ -12,6 +12,7 @@ import { ProjectPicker } from '../Kanban/ProjectPicker';
 import { useI18n } from '../../i18n';
 import { __DEV__ } from '../../../config';
 import { to2digits } from '../../utils';
+import { reportDataFailure } from '../../errorReporting';
 import { Loading } from '../utils/Loading';
 import { PomodoroNumView } from '../Timer/PomodoroNumView';
 import type { PomodoroRecord } from '../../monitor/type';
@@ -56,6 +57,15 @@ interface DraftDelta {
 const isEmptyDelta = (delta: DraftDelta): boolean =>
     delta.cardId === undefined && delta.boardId === undefined && !delta.deleted;
 
+/**
+ * The list, draft and save dialog shared by the History day editor, a card's
+ * sessions, a board's unassigned list and the overview's projectless list.
+ *
+ * Callers differ only in data, copy and a few presentation props
+ * (`showFilters`, `wideTime`, `initialLoading`). Before adding another boolean
+ * or callback for one caller, prefer a variant or a row-config object: a pile
+ * of flags on one component is what makes a shared dialog hard to reason about.
+ */
 export interface SessionEditorProps {
     open: boolean;
     /** Dialog title: a day for the History editor, a card name elsewhere. */
@@ -96,8 +106,6 @@ export interface SessionEditorProps {
     showFilters?: boolean;
     /** A first page is in flight; the empty text waits until it proves itself. */
     initialLoading?: boolean;
-    /** A summary's full record is gone; the caller decides how to report it. */
-    onRecordMissing?: (id: string) => void;
     onClose: () => void;
     /** Called after a successful transaction, before the dialog closes. */
     onSaved?: () => void;
@@ -345,7 +353,17 @@ export const SessionEditor = (props: SessionEditorProps) => {
         if (props.loadRecord !== undefined) {
             const record = await props.loadRecord(id);
             if (record === undefined) {
-                props.onRecordMissing?.(id);
+                // The row still names a session the table does not have: a
+                // data-integrity problem the user cannot act on, so it goes to
+                // data.log as well as to a notice rather than a toast.
+                reportDataFailure(
+                    'kanban.session-record-missing',
+                    new Error('session record not found'),
+                    // Which list the row belonged to: the dialog is shared, so
+                    // the scope alone would not say where the row came from.
+                    { _id: id, list: props.listKey },
+                    { notify: true, description: t('history.sessionEditor.recordMissing') }
+                );
                 return;
             }
             props.chooseRecord(record);

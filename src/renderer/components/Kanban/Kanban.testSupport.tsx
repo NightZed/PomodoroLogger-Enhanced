@@ -132,6 +132,8 @@ const makeProps = (overrides: any = {}) => {
         isTimerRunning: false,
         timerManager,
         ...actions,
+        /** The page dispatches a session-edit transaction's result. */
+        applyEdits: jest.fn(),
         ...overrides,
     };
     return { props, actions, timerManager };

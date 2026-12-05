@@ -316,18 +316,17 @@ export const zh: CatalogShape<typeof en> = {
             title: (board: string): string => `未挂卡的番茄 · ${board}`,
             empty: '没有等待挂卡的记录',
             loadFailed: '读取未挂卡的记录失败',
-            recordMissing: '无法读取这条记录',
         },
         projectless: {
             button: (count: number): string => `无项目会话 (${count})`,
             title: '无项目会话',
             empty: '没有无项目会话',
             loadFailed: '读取无项目会话失败',
-            recordMissing: '无法读取这条记录',
         },
         cardSessions: {
             title: (card: string): string => `番茄钟会话 · ${card}`,
             empty: '这张卡片还没有番茄钟会话',
+            loadFailed: '读取这张卡片的会话失败',
         },
         cardEditor: {
             createTitle: '新建卡片',
@@ -445,6 +444,7 @@ export const zh: CatalogShape<typeof en> = {
             loadMore: '加载更多',
             loadMoreRemaining: (count: number): string => `加载更多（还有 ${count} 条）`,
             loading: '正在读取会话…',
+            recordMissing: '无法读取这条记录',
         },
     },
 

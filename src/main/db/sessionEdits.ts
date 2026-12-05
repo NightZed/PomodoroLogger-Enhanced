@@ -12,7 +12,6 @@ import type {
     SessionEdit,
     SessionEditsResult,
     SessionSummary,
-    UnassignedSessionSummary,
     UnassignedSessionsQuery,
     UnassignedSessionsResult,
 } from '../../shared/sessionEdits';
@@ -311,10 +310,10 @@ export async function listUnassignedSessions(
     // selected would reject every row.
     const rows = await sessionsRepo.findHistory(
         query.boardId === undefined ? {} : { boardId: query.boardId },
-        ['startTime', 'spentTimeInHour', 'apps', 'boardId']
+        ['startTime', 'spentTimeInHour', 'efficiency', 'boardId']
     );
 
-    const unassigned: UnassignedSessionSummary[] = [];
+    const unassigned: SessionSummary[] = [];
     for (const row of rows) {
         if (assigned.has(row._id)) {
             continue;
@@ -323,7 +322,7 @@ export async function listUnassignedSessions(
             _id: row._id,
             startTime: row.startTime ?? 0,
             spentTimeInHour: row.spentTimeInHour ?? 0,
-            appCount: row.apps == null ? 0 : Object.keys(row.apps).length,
+            efficiency: row.efficiency,
             boardId: row.boardId,
         });
     }

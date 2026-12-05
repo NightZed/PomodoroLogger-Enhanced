@@ -55,7 +55,6 @@ const summary = (id: string, hour: number) => ({
     spentTimeInHour: 0.5,
 });
 
-const onSaved = jest.fn();
 const applyEdits = jest.fn();
 const applySessionEdits = jest.fn();
 const chooseRecord = jest.fn();
@@ -84,7 +83,6 @@ const renderPanel = (
             failed={over.failed ?? false}
             loadingMore={false}
             onLoadMore={jest.fn()}
-            onSaved={onSaved}
             applyEdits={applyEdits}
             cards={cards}
             boards={boards as any}

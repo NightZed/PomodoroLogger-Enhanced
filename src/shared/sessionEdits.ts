@@ -46,18 +46,9 @@ export interface UnassignedSessionsQuery {
     offset?: number;
 }
 
-export interface UnassignedSessionSummary {
-    _id: string;
-    startTime: number;
-    spentTimeInHour: number;
-    appCount: number;
-    /** The session's project; the editor needs it to diff a project change. */
-    boardId?: string;
-}
-
 export interface UnassignedSessionsResult {
     total: number;
-    sessions: UnassignedSessionSummary[];
+    sessions: SessionSummary[];
 }
 
 /** The fields a session list shows; the `apps` breakdown is read on demand. */
@@ -66,6 +57,7 @@ export interface SessionSummary {
     startTime: number;
     spentTimeInHour: number;
     efficiency?: number;
+    /** The session's project; the editor needs it to diff a project change. */
     boardId?: string;
 }
 

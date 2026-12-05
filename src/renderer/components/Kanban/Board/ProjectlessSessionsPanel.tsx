@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { SessionEditor } from '../../SessionEditor/SessionEditor';
 import { useI18n } from '../../../i18n';
-import { reportDataFailure } from '../../../errorReporting';
 import { formatDayTime } from '../../../utils';
 import type { PomodoroRecord } from '../../../monitor/type';
 import type { CardsState } from '../Card/action';
@@ -21,10 +20,8 @@ export interface ProjectlessSessionsPanelProps {
     failed: boolean;
     loadingMore: boolean;
     onLoadMore: () => void;
-    /** Re-reads the list after a successful save. */
-    onSaved: () => void;
     /** Copies the transaction's card/board state into the store. */
-    applyEdits?: (result: SessionEditsResult) => void;
+    applyEdits: (result: SessionEditsResult) => void;
     cards: CardsState;
     boards: KanbanBoardState;
     /** Reads one session with its app detail; the list rows are summaries. */
@@ -50,7 +47,7 @@ export const ProjectlessSessionsPanel = (props: ProjectlessSessionsPanelProps) =
             listKey="projectless"
             boards={props.boards}
             cards={props.cards}
-            applyEdits={props.applyEdits ?? (() => undefined)}
+            applyEdits={props.applyEdits}
             chooseRecord={props.chooseRecord}
             loadRecord={props.loadRecord}
             hasMore={props.hasMore}
@@ -65,15 +62,6 @@ export const ProjectlessSessionsPanel = (props: ProjectlessSessionsPanelProps) =
             showFilters={false}
             initialLoading={props.loading}
             onClose={props.onClose}
-            onSaved={props.onSaved}
-            onRecordMissing={(id) => {
-                reportDataFailure(
-                    'kanban.projectless-session-missing',
-                    new Error('session record not found'),
-                    { _id: id },
-                    { notify: true, description: t('kanban.projectless.recordMissing') }
-                );
-            }}
         />
     );
 };

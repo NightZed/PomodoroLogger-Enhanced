@@ -1,12 +1,11 @@
 import * as React from 'react';
 import { SessionEditor } from '../../SessionEditor/SessionEditor';
 import { useI18n } from '../../../i18n';
-import { reportDataFailure } from '../../../errorReporting';
 import { formatDayTime } from '../../../utils';
 import type { PomodoroRecord } from '../../../monitor/type';
 import type { CardsState } from '../Card/action';
 import type { KanbanBoardState } from '../Board/action';
-import type { SessionEditsResult, UnassignedSessionSummary } from '../../../../shared/sessionEdits';
+import type { SessionEditsResult, SessionSummary } from '../../../../shared/sessionEdits';
 
 export interface UnassignedPanelProps {
     boardId: string;
@@ -14,7 +13,7 @@ export interface UnassignedPanelProps {
     open: boolean;
     onClose: () => void;
     /** The page's unassigned list, read by `useUnassignedSessions`. */
-    rows: UnassignedSessionSummary[];
+    rows: SessionSummary[];
     total: number;
     hasMore: boolean;
     /** The first page is in flight; the empty text waits for it. */
@@ -23,10 +22,8 @@ export interface UnassignedPanelProps {
     failed: boolean;
     loadingMore: boolean;
     onLoadMore: () => void;
-    /** Re-reads the list after a successful save. */
-    onSaved: () => void;
     /** Copies the transaction's card/board state into the store. */
-    applyEdits?: (result: SessionEditsResult) => void;
+    applyEdits: (result: SessionEditsResult) => void;
     cards: CardsState;
     /** Names a row's project, and the choices in the project picker. */
     boards: KanbanBoardState;
@@ -55,7 +52,7 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
             listKey={props.boardId}
             boards={props.boards}
             cards={props.cards}
-            applyEdits={props.applyEdits ?? (() => undefined)}
+            applyEdits={props.applyEdits}
             chooseRecord={props.chooseRecord}
             loadRecord={props.loadRecord}
             hasMore={props.hasMore}
@@ -70,18 +67,6 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
             showFilters={false}
             initialLoading={props.loading}
             onClose={props.onClose}
-            onSaved={props.onSaved}
-            onRecordMissing={(id) => {
-                // The list still names the session but the table does not have
-                // it: a data-integrity problem the user cannot act on, so it
-                // goes to data.log as well as to a notice instead of a toast.
-                reportDataFailure(
-                    'kanban.session-record-missing',
-                    new Error('session record not found'),
-                    { _id: id },
-                    { notify: true, description: t('kanban.unassigned.recordMissing') }
-                );
-            }}
         />
     );
 };

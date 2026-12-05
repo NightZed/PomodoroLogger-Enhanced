@@ -38,17 +38,15 @@ interface Props extends CardSessionsDialogProps {
  */
 const CardSessionsDialogInner = (props: Props) => {
     const { t } = useI18n();
-    const { sessions, total, hasMore, loading, loadMore, loadRecord } = useCardSessions(
-        props.cardId,
-        props.open
-    );
+    const { rows, total, hasMore, loading, failed, loadingMore, loadMore, loadRecord } =
+        useCardSessions(props.cardId, props.open);
     const cardTitle = props.cardId === undefined ? '' : (props.cards[props.cardId]?.title ?? '');
 
     return (
         <SessionEditor
             open={props.open}
             title={t('kanban.cardSessions.title', cardTitle)}
-            sessions={sessions}
+            sessions={rows}
             listKey={props.cardId}
             boards={props.boards}
             cards={props.cards}
@@ -56,14 +54,16 @@ const CardSessionsDialogInner = (props: Props) => {
             chooseRecord={props.chooseRecord}
             loadRecord={loadRecord}
             hasMore={hasMore}
-            loadingMore={loading}
-            remaining={total - sessions.length}
+            loadingMore={loadingMore}
+            remaining={total - rows.length}
             onLoadMore={() => {
                 void loadMore();
             }}
             timeLabel={formatDayTime}
             wideTime
-            emptyLabel={t('kanban.cardSessions.empty')}
+            emptyLabel={
+                failed ? t('kanban.cardSessions.loadFailed') : t('kanban.cardSessions.empty')
+            }
             showFilters={false}
             initialLoading={loading}
             onClose={props.onClose}

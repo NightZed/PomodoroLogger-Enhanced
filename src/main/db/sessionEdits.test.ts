@@ -218,17 +218,17 @@ describe('listUnassignedSessions', () => {
         expect(result.sessions[0]._id).toBe('s3');
     });
 
-    it('counts the applications of each session', async () => {
+    it('carries the efficiency the dot colour reads', async () => {
         await repo('sessionDB').insert({
             _id: 's4',
             startTime: 4,
             spentTimeInHour: 0.5,
             boardId: 'b1',
-            apps: { Chrome: { appName: 'Chrome' }, Code: { appName: 'Code' } },
+            efficiency: 1,
         });
 
         const result = await listUnassignedSessions({ boardId: 'b1' });
-        expect(result.sessions[0]).toMatchObject({ _id: 's4', appCount: 2 });
+        expect(result.sessions[0]).toMatchObject({ _id: 's4', efficiency: 1 });
     });
 
     it('carries the board of each row', async () => {

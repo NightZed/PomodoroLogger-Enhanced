@@ -199,7 +199,7 @@ interface Props extends KanbanState, KanbanActionTypes, BoardActionTypes, TimerA
      */
     currentTab: tabType;
     /** Writes a session-edit transaction's card state back into the store. */
-    applyEdits?: (result: SessionEditsResult) => void;
+    applyEdits: (result: SessionEditsResult) => void;
 }
 
 export const Kanban: FunctionComponent<Props> = React.memo(
@@ -842,7 +842,6 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                         onLoadMore={() => {
                             void loadMoreUnassigned();
                         }}
-                        onSaved={reloadUnassigned}
                         applyEdits={props.applyEdits}
                         cards={props.cards}
                         boards={props.boards}
@@ -862,7 +861,6 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                     onLoadMore={() => {
                         void loadMoreProjectless();
                     }}
-                    onSaved={reloadProjectless}
                     applyEdits={props.applyEdits}
                     cards={props.cards}
                     boards={props.boards}

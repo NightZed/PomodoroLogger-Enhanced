@@ -64,11 +64,10 @@ const summary = (id: string, hour: number) => ({
     _id: id,
     startTime: new Date(2026, 10, 11, hour, 0).getTime(),
     spentTimeInHour: 0.5,
-    appCount: 3,
+    efficiency: 1,
     boardId: 'b1',
 });
 
-const onSaved = jest.fn();
 const applyEdits = jest.fn();
 const applySessionEdits = jest.fn();
 const chooseRecord = jest.fn();
@@ -106,7 +105,6 @@ const renderPanel = (
             failed={over.failed ?? false}
             loadingMore={false}
             onLoadMore={over.onLoadMore ?? jest.fn()}
-            onSaved={onSaved}
             applyEdits={applyEdits}
             cards={cards}
             boards={boards as any}
@@ -236,7 +234,6 @@ describe('UnassignedPanel', () => {
         await save(view);
 
         expect(onClose).toHaveBeenCalled();
-        expect(onSaved).toHaveBeenCalled();
     });
 
     it('loads another page from the end of the list', () => {

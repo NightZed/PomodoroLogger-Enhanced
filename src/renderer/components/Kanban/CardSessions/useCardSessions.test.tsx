@@ -20,7 +20,7 @@ const clearAll = () => {
 let latest: ReturnType<typeof useCardSessions>;
 const Probe = ({ cardId, open }: { cardId: string; open: boolean }) => {
     latest = useCardSessions(cardId, open);
-    return <span>{latest.sessions.length}</span>;
+    return <span>{latest.rows.length}</span>;
 };
 
 const seed = async (count: number) => {
@@ -44,6 +44,7 @@ const seed = async (count: number) => {
 
 beforeAll(() => loadDBs());
 beforeEach(clearAll);
+afterEach(() => jest.restoreAllMocks());
 afterAll(clearAll);
 
 it('loads the card sessions a page at a time', async () => {
@@ -84,4 +85,16 @@ it('clears the list when the dialog closes', async () => {
     view.rerender(<Probe cardId="c1" open={false} />);
 
     expect(await view.findByText('0')).toBeTruthy();
+});
+
+// Regression: the first page used to leave `loading` true forever when the
+// query failed, so the dialog spun instead of saying the read had failed.
+it('reports a failed first page instead of loading forever', async () => {
+    jest.spyOn(window.api as any, 'listCardSessions').mockRejectedValue(new Error('boom'));
+
+    render(<Probe cardId="c1" open />);
+    await act(async () => undefined);
+
+    expect(latest.loading).toBe(false);
+    expect(latest.failed).toBe(true);
 });

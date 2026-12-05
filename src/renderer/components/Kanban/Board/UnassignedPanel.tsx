@@ -5,13 +5,16 @@ import { AppModal } from '../../AppModal';
 import { DAY_EDITOR_WIDTH, DIALOG_BODY_MAX_HEIGHT } from '../../dialogLayout';
 import { CardPicker } from '../CardPicker';
 import { PickerFooter } from '../PickerFooter';
+import { ProjectPicker } from '../ProjectPicker';
 import { feedback } from '../../feedback';
 import { useI18n } from '../../../i18n';
 import { Hint } from '../../../../components/common/Hint/Hint';
 import { reportDataFailure } from '../../../errorReporting';
+import { formatDayTime } from '../../../utils';
 import { PomodoroNumView } from '../../Timer/PomodoroNumView';
 import type { PomodoroRecord } from '../../../monitor/type';
 import type { CardsState } from '../Card/action';
+import type { KanbanBoardState } from '../Board/action';
 import type { SessionEdit, SessionEditsResult } from '../../../../shared/sessionEdits';
 import type { UnassignedSessionSummary } from '../../../../shared/sessionEdits';
 
@@ -23,11 +26,16 @@ export interface UnassignedPanelProps {
     /** The page's unassigned list, read by `useUnassignedSessions`. */
     rows: UnassignedSessionSummary[];
     total: number;
+    hasMore: boolean;
+    loadingMore: boolean;
+    onLoadMore: () => void;
     /** Re-reads the list after a successful assignment. */
     onSaved: () => void;
     /** Copies the transaction's card state back into the store. */
     applyEdits?: (result: SessionEditsResult) => void;
     cards: CardsState;
+    /** Names a row's project, and the choices in the project picker. */
+    boards: KanbanBoardState;
     /** Reads one session with its app detail; the list rows are summaries. */
     loadRecord: (id: string) => Promise<PomodoroRecord | undefined>;
     /** Opens the fullscreen Sankey overlay for that session. */
@@ -37,6 +45,8 @@ export interface UnassignedPanelProps {
 /** What the dialog shows for one row until Save; absent means "unchanged". */
 interface DraftRow {
     cardId?: string;
+    /** `null` detaches the project; absent means "still the board's own". */
+    boardId?: string | null;
     deleted: boolean;
 }
 
@@ -83,7 +93,7 @@ const List = styled.div`
  */
 const Row = styled.div<{ $deleted: boolean }>`
     display: grid;
-    grid-template-columns: 28px 24px 132px 64px minmax(0, 1fr) 72px;
+    grid-template-columns: 28px 24px 132px 64px minmax(110px, 1fr) minmax(110px, 1fr) 72px;
     align-items: center;
     gap: 8px;
     padding: 6px 4px;
@@ -135,18 +145,12 @@ const Empty = styled.div`
     color: var(--pl-text-secondary);
 `;
 
-const pad = (value: number): string => (value < 10 ? `0${value}` : String(value));
-
-/**
- * Year, day and time: the list spans several days, and the oldest rows can be
- * from a previous year, so a bare `MM-DD` would be ambiguous.
- */
-const dayTimeLabel = (timestamp: number): string => {
-    const date = new Date(timestamp);
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
-        date.getHours()
-    )}:${pad(date.getMinutes())}`;
-};
+const LoadMore = styled.div`
+    display: flex;
+    flex: none;
+    justify-content: center;
+    padding: 10px 0;
+`;
 
 /**
  * The board's "unassigned pomodoros" dialog.
@@ -162,6 +166,7 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
     /** Card picks and deletion marks, applied only on Save. */
     const [draft, setDraft] = React.useState<Map<string, DraftRow>>(new Map());
     const [pickerFor, setPickerFor] = React.useState<string[] | undefined>(undefined);
+    const [projectPickerFor, setProjectPickerFor] = React.useState<string[] | undefined>(undefined);
     const [saving, setSaving] = React.useState(false);
 
     React.useEffect(() => {
@@ -173,9 +178,38 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
 
     const isDeleted = (id: string): boolean => draft.get(id)?.deleted === true;
     const cardIdOf = (id: string): string | undefined => draft.get(id)?.cardId;
+    /** The row's project: the board's own until the draft names another. */
+    const boardIdOf = (id: string): string | null => {
+        const picked = draft.get(id)?.boardId;
+        return picked !== undefined ? picked : props.boardId;
+    };
 
     const cardTitle = (cardId: string): string =>
         props.cards[cardId]?.title ?? t('kanban.unassigned.noCard');
+
+    const boardTitle = (boardId: string | null): string => {
+        if (boardId === null) {
+            return t('history.sessionEditor.noProjectValue');
+        }
+        return props.boards[boardId]?.name ?? t('history.sessionEditor.unknownProject');
+    };
+
+    const applyProject = (boardId?: string): void => {
+        if (projectPickerFor === undefined) {
+            return;
+        }
+        const next = boardId ?? null;
+        setDraft((current) => {
+            const result = new Map(current);
+            for (const id of projectPickerFor) {
+                const previous = result.get(id) ?? { deleted: false };
+                // A card cannot follow the session to another board.
+                result.set(id, { ...previous, boardId: next, cardId: undefined });
+            }
+            return result;
+        });
+        setProjectPickerFor(undefined);
+    };
 
     const toggle = (id: string): void => {
         setSelected((current) => {
@@ -283,8 +317,22 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
             if (row.deleted) {
                 edits.push({ _id: id, delete: true });
                 deletedCount += 1;
-            } else if (row.cardId !== undefined) {
-                edits.push({ _id: id, cardId: row.cardId });
+                continue;
+            }
+
+            const edit: SessionEdit = { _id: id };
+            let changed = false;
+            const targetBoard = boardIdOf(id);
+            if (targetBoard !== props.boardId) {
+                edit.boardId = targetBoard;
+                changed = true;
+            }
+            if (row.cardId !== undefined) {
+                edit.cardId = row.cardId;
+                changed = true;
+            }
+            if (changed) {
+                edits.push(edit);
             }
         }
         if (edits.length === 0) {
@@ -345,6 +393,13 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
                                 <Button
                                     size="small"
                                     disabled={selected.size === 0}
+                                    onClick={() => setProjectPickerFor(Array.from(selected))}
+                                >
+                                    {t('kanban.unassigned.batchProject')}
+                                </Button>
+                                <Button
+                                    size="small"
+                                    disabled={selected.size === 0}
                                     onClick={() => setPickerFor(Array.from(selected))}
                                 >
                                     {t('kanban.unassigned.assignTo')}
@@ -368,14 +423,28 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
                                                 ]}
                                                 showNum={false}
                                                 inline
-                                                startTimeLabel={dayTimeLabel}
+                                                startTimeLabel={formatDayTime}
                                                 chooseRecord={() => {
                                                     void openSankey(row._id);
                                                 }}
                                             />
                                         </DotCell>
-                                        <Cell>{dayTimeLabel(row.startTime)}</Cell>
+                                        <Cell>{formatDayTime(row.startTime)}</Cell>
                                         <Cell>{row.spentTimeInHour.toFixed(2)}h</Cell>
+                                        <Cell>
+                                            <Hint
+                                                kind="live"
+                                                label={boardTitle(boardIdOf(row._id))}
+                                            >
+                                                <LinkButton
+                                                    type="button"
+                                                    disabled={isDeleted(row._id)}
+                                                    onClick={() => setProjectPickerFor([row._id])}
+                                                >
+                                                    {boardTitle(boardIdOf(row._id))}
+                                                </LinkButton>
+                                            </Hint>
+                                        </Cell>
                                         <Cell>
                                             <Hint
                                                 kind="live"
@@ -408,10 +477,19 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
                                     </Row>
                                 ))}
                             </List>
-                            {props.total > props.rows.length ? (
-                                <PanelHint>
-                                    {t('kanban.unassigned.more', props.total - props.rows.length)}
-                                </PanelHint>
+                            {props.hasMore ? (
+                                <LoadMore>
+                                    <Button
+                                        size="small"
+                                        loading={props.loadingMore}
+                                        onClick={props.onLoadMore}
+                                    >
+                                        {t(
+                                            'history.sessionEditor.loadMoreRemaining',
+                                            props.total - props.rows.length
+                                        )}
+                                    </Button>
+                                </LoadMore>
                             ) : undefined}
                         </>
                     )}
@@ -425,7 +503,11 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
             </AppModal>
             <CardPicker
                 open={pickerFor !== undefined}
-                boardId={props.boardId}
+                boardId={
+                    pickerFor !== undefined && pickerFor.length === 1
+                        ? (boardIdOf(pickerFor[0]) ?? undefined)
+                        : props.boardId
+                }
                 value={
                     pickerFor !== undefined && pickerFor.length === 1
                         ? cardIdOf(pickerFor[0])
@@ -433,6 +515,16 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
                 }
                 onPick={applyCard}
                 onClose={() => setPickerFor(undefined)}
+            />
+            <ProjectPicker
+                open={projectPickerFor !== undefined}
+                value={
+                    projectPickerFor !== undefined && projectPickerFor.length === 1
+                        ? (boardIdOf(projectPickerFor[0]) ?? undefined)
+                        : undefined
+                }
+                onPick={applyProject}
+                onClose={() => setProjectPickerFor(undefined)}
             />
         </>
     );

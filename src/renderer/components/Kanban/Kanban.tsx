@@ -249,6 +249,9 @@ export const Kanban: FunctionComponent<Props> = React.memo(
             rows: unassignedRows,
             total: unassignedTotal,
             reload: reloadUnassigned,
+            loadMore: loadMoreUnassigned,
+            loadingMore: unassignedLoadingMore,
+            hasMore: unassignedHasMore,
             loadRecord: loadUnassignedRecord,
         } = useUnassignedSessions(props.kanban.chosenBoardId, props.kanban.unassignedRevision);
         React.useEffect(() => {
@@ -785,9 +788,15 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                         onClose={() => setUnassignedOpen(false)}
                         rows={unassignedRows}
                         total={unassignedTotal}
+                        hasMore={unassignedHasMore}
+                        loadingMore={unassignedLoadingMore}
+                        onLoadMore={() => {
+                            void loadMoreUnassigned();
+                        }}
                         onSaved={reloadUnassigned}
                         applyEdits={props.applyEdits}
                         cards={props.cards}
+                        boards={props.boards}
                         loadRecord={loadUnassignedRecord}
                         chooseRecord={props.setChosenRecord}
                     />

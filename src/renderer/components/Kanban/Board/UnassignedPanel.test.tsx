@@ -20,6 +20,18 @@ jest.mock('../CardPicker', () => ({
         ) : null,
 }));
 
+// Same shape as the card picker: the real one is a connected dialog, and the
+// panel's own draft logic is what this file pins down.
+jest.mock('../ProjectPicker', () => ({
+    ProjectPicker: ({ open, onPick }: any) =>
+        open ? (
+            <>
+                <button onClick={() => onPick('b2')}>Pick Project B</button>
+                <button onClick={() => onPick(undefined)}>Pick no project</button>
+            </>
+        ) : null,
+}));
+
 // The dot is an SVG whose click target carries no accessible name; replacing
 // it keeps the test on the panel's wiring (load the row, hand it to the
 // overlay) instead of reaching for a circle element.
@@ -51,10 +63,20 @@ const applyEdits = jest.fn();
 const applySessionEdits = jest.fn();
 const chooseRecord = jest.fn();
 
+const boards = {
+    b1: { _id: 'b1', name: 'Project A' },
+    b2: { _id: 'b2', name: 'Project B' },
+};
+
 const renderPanel = (
     rows = [summary('s1', 9), summary('s2', 10)],
     total = rows.length,
-    over: { onClose?: () => void; loadRecord?: jest.Mock } = {}
+    over: {
+        onClose?: () => void;
+        loadRecord?: jest.Mock;
+        hasMore?: boolean;
+        onLoadMore?: jest.Mock;
+    } = {}
 ) => {
     const loadRecord =
         over.loadRecord ??
@@ -67,9 +89,13 @@ const renderPanel = (
             onClose={over.onClose ?? jest.fn()}
             rows={rows}
             total={total}
+            hasMore={over.hasMore ?? false}
+            loadingMore={false}
+            onLoadMore={over.onLoadMore ?? jest.fn()}
             onSaved={onSaved}
             applyEdits={applyEdits}
             cards={cards}
+            boards={boards as any}
             loadRecord={loadRecord}
             chooseRecord={chooseRecord}
         />
@@ -106,6 +132,30 @@ describe('UnassignedPanel', () => {
         expect(view.getByText('2026-11-11 10:00')).toBeTruthy();
         expect(view.getAllByText('0.50h')).toHaveLength(2);
         expect(view.getAllByRole('button', { name: 'No card' })).toHaveLength(2);
+    });
+
+    it('names the project column and sends a project change with the save', async () => {
+        const view = renderPanel();
+
+        expect(view.getAllByRole('button', { name: 'Project A' })).toHaveLength(2);
+
+        fireEvent.click(view.getAllByRole('button', { name: 'Project A' })[0]);
+        fireEvent.click(view.getByRole('button', { name: 'Pick Project B' }));
+
+        fireEvent.click(view.getByRole('button', { name: 'Save' }));
+        await acceptConfirm();
+
+        // The card cannot follow the session to another board.
+        expect(applySessionEdits).toHaveBeenCalledWith([{ _id: 's1', boardId: 'b2' }]);
+    });
+
+    it('loads another page from the end of the list', () => {
+        const onLoadMore = jest.fn();
+        const view = renderPanel([summary('s1', 9)], 250, { hasMore: true, onLoadMore });
+
+        fireEvent.click(view.getByRole('button', { name: 'Load more (249 left)' }));
+
+        expect(onLoadMore).toHaveBeenCalled();
     });
 
     it('assigns the selected sessions to one card on save', async () => {

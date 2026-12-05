@@ -3,20 +3,27 @@ import { dbs } from '../../../dbs';
 import type { PomodoroRecord } from '../../../monitor/type';
 import type { UnassignedSessionSummary } from '../../../../shared/sessionEdits';
 
+/** One page of the unassigned list; "load more" appends the next one. */
+export const UNASSIGNED_PAGE_SIZE = 100;
+
 export interface UnassignedSessionsState {
     rows: UnassignedSessionSummary[];
     total: number;
+    /** Re-reads the first page, replacing what is on screen. */
     reload: () => Promise<void>;
+    loadMore: () => Promise<void>;
+    loadingMore: boolean;
+    hasMore: boolean;
     /**
      * One session with its app/title detail, for the Sankey chart. The list
-     * only carries a summary (that is what keeps 200 rows cheap), so the chart
+     * only carries a summary (that is what keeps a page cheap), so the chart
      * reads the row back by id when the user asks for it.
      */
     loadRecord: (id: string) => Promise<PomodoroRecord | undefined>;
 }
 
 /**
- * Reads the sessions of one board that no card counts.
+ * Reads the sessions of one board that no card counts, a page at a time.
  *
  * Kept outside the panel so the board header's count and the panel's list come
  * from the same read, and so the panel itself stays a plain presentational
@@ -34,22 +41,42 @@ export const useUnassignedSessions = (
 ): UnassignedSessionsState => {
     const [rows, setRows] = React.useState<UnassignedSessionSummary[]>([]);
     const [total, setTotal] = React.useState(0);
+    const [loadingMore, setLoadingMore] = React.useState(false);
 
-    const reload = React.useCallback(async () => {
-        if (boardId === undefined) {
-            setRows([]);
-            setTotal(0);
-            return;
-        }
+    const load = React.useCallback(
+        async (offset: number): Promise<void> => {
+            if (boardId === undefined) {
+                setRows([]);
+                setTotal(0);
+                return;
+            }
 
+            try {
+                const result = await window.api.listUnassignedSessions({
+                    boardId,
+                    offset,
+                    limit: UNASSIGNED_PAGE_SIZE,
+                });
+                setTotal(result.total);
+                setRows((current) =>
+                    offset === 0 ? result.sessions : current.concat(result.sessions)
+                );
+            } catch {
+                // A failed refresh is not a reason to blank the list on screen.
+            }
+        },
+        [boardId]
+    );
+
+    const reload = React.useCallback(() => load(0), [load]);
+    const loadMore = React.useCallback(async (): Promise<void> => {
+        setLoadingMore(true);
         try {
-            const result = await window.api.listUnassignedSessions({ boardId });
-            setRows(result.sessions);
-            setTotal(result.total);
-        } catch {
-            // A failed refresh is not a reason to blank the list on screen.
+            await load(rows.length);
+        } finally {
+            setLoadingMore(false);
         }
-    }, [boardId]);
+    }, [load, rows.length]);
 
     const loadRecord = React.useCallback(
         async (id: string): Promise<PomodoroRecord | undefined> =>
@@ -61,5 +88,13 @@ export const useUnassignedSessions = (
         void reload();
     }, [reload, revision]);
 
-    return { rows, total, reload, loadRecord };
+    return {
+        rows,
+        total,
+        reload,
+        loadMore,
+        loadingMore,
+        hasMore: rows.length < total,
+        loadRecord,
+    };
 };

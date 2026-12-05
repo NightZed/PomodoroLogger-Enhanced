@@ -96,6 +96,31 @@ it('drops the previous rows when the list is replaced', () => {
     expect(view.getByRole('button', { name: 'Sankey s2' })).toBeTruthy();
 });
 
+it('hides the filter switch when the list is already scoped to one card', () => {
+    const scoped = renderEditor([session('s1', 1)], { showFilters: false });
+    expect(scoped.queryByText('All')).toBeNull();
+
+    const day = renderEditor([session('s1', 1)]);
+    expect(day.getByText('All')).toBeTruthy();
+});
+
+// Regression: opening the card dialog showed "no sessions yet" while the first
+// page was still in flight, then it vanished.
+it('waits for the first page before showing the empty text', () => {
+    const loading = renderEditor([], { loading: true, emptyLabel: 'No sessions yet' });
+    expect(loading.queryByText('No sessions yet')).toBeNull();
+
+    loading.rerender(
+        <SessionEditor
+            {...loading.props}
+            sessions={[]}
+            loading={false}
+            emptyLabel="No sessions yet"
+        />
+    );
+    expect(loading.getByText('No sessions yet')).toBeTruthy();
+});
+
 it('reads a full record when a row opens the Sankey overlay', async () => {
     const loadRecord = jest.fn().mockResolvedValue({ _id: 's1', startTime: 1, apps: {} });
     const chooseRecord = jest.fn();

@@ -377,7 +377,7 @@ export const en = {
             estimateUnitPomodoro: 'pomodoros',
             estimateUnitHint: (current: string, next: string): string =>
                 `Estimated time unit: ${current}; click to switch to ${next}`,
-            actualSpentTime: 'Actual Spent Time In Hour',
+            actualSpentTime: 'Actual Spent Time',
             manageSessions: 'Manage pomodoros',
             completedTime: 'Completed Time',
             lastCompletedTime: 'Last Completed Time',

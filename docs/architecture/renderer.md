@@ -95,6 +95,8 @@ antd 的 `mouseEnterDelay` 也能做延迟，但 `Hint` 把它关掉了（`trigg
 
 全窗口浮层的层级走 `layers.ts`：`LAYER.tooltip`（1070）是默认值，会话结束遮罩（1100）内的提示必须传 `zIndex={LAYER.sessionMaskTooltip}`（1110），否则会被遮罩盖住。`PomodoroNumView` 为此有一个 `hintZIndex`。
 
+antd v6 会给 Modal 自动分配 `zIndexPopupBase + 100`，从另一个 Modal 里打开时再 +100。因此要压在桑基图（`fullscreenView`）和选择器（`picker`）下面的弹窗必须显式传 `zIndex={LAYER.modal}`——卡片编辑器、会话编辑器、未挂卡面板都这样做；漏传时从卡片编辑器打开的会话弹窗会盖住桑基图。
+
 ### 不该加的提示
 
 文字已经完整显示的元素不需要提示：图标旁就有页面名的标签栏（普通模式）、显示文件名的声音路径、名称就在按钮里的主题选择。提示只回答「这个图标是什么」，不重复屏幕上已有的文字。

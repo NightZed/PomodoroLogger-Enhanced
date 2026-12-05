@@ -6,10 +6,12 @@ import { DAY_EDITOR_WIDTH, DIALOG_BODY_MAX_HEIGHT } from '../dialogLayout';
 import { feedback } from '../feedback';
 import { CardPicker } from '../Kanban/CardPicker';
 import { PickerFooter } from '../Kanban/PickerFooter';
+import { LAYER } from '../layers';
 import { Hint } from '../../../components/common/Hint/Hint';
 import { ProjectPicker } from '../Kanban/ProjectPicker';
 import { useI18n } from '../../i18n';
 import { to2digits } from '../../utils';
+import { Loading } from '../utils/Loading';
 import { PomodoroNumView } from '../Timer/PomodoroNumView';
 import type { PomodoroRecord } from '../../monitor/type';
 import type { CardsState } from '../Kanban/Card/action';
@@ -85,8 +87,15 @@ export interface SessionEditorProps {
     wideTime?: boolean;
     /** Empty-list text; the day editor's "no records on this day" by default. */
     emptyLabel?: string;
+    /**
+     * Whether to show the all / no-card / no-project switch. A card's session
+     * list is already scoped to one card, so those two states only ever hold
+     * draft rows there.
+     */
+    showFilters?: boolean;
+    /** A page is in flight; the empty text waits until it proves itself. */
+    loading?: boolean;
     onClose: () => void;
-    /** Called after a successful transaction, before the dialog closes. */
     onSaved?: () => void;
 }
 
@@ -508,6 +517,10 @@ export const SessionEditor = (props: SessionEditorProps) => {
                 width={DAY_EDITOR_WIDTH}
                 title={props.title}
                 onCancel={requestClose}
+                /* Pinned to the base layer: antd v6 raises a modal opened from
+                   another modal (+100 per level), which would put this dialog
+                   above the Sankey chart (1050) and the pickers (1100). */
+                zIndex={LAYER.modal}
                 /* The button row belongs to the fixed-height body, not to
                    antd's footer: the pickers keep their buttons inside their
                    body, and only matching that structure keeps both dialogs
@@ -516,18 +529,23 @@ export const SessionEditor = (props: SessionEditorProps) => {
             >
                 <Body>
                     <Toolbar>
-                        <Segmented<Filter>
-                            value={filter}
-                            onChange={setFilter}
-                            options={[
-                                { label: t('history.sessionEditor.all'), value: 'all' },
-                                {
-                                    label: t('history.sessionEditor.unassigned'),
-                                    value: 'unassigned',
-                                },
-                                { label: t('history.sessionEditor.noProject'), value: 'noProject' },
-                            ]}
-                        />
+                        {props.showFilters === false ? undefined : (
+                            <Segmented<Filter>
+                                value={filter}
+                                onChange={setFilter}
+                                options={[
+                                    { label: t('history.sessionEditor.all'), value: 'all' },
+                                    {
+                                        label: t('history.sessionEditor.unassigned'),
+                                        value: 'unassigned',
+                                    },
+                                    {
+                                        label: t('history.sessionEditor.noProject'),
+                                        value: 'noProject',
+                                    },
+                                ]}
+                            />
+                        )}
                         <Button size="small" onClick={toggleSelectAll}>
                             {t('history.sessionEditor.selectAll')}
                         </Button>
@@ -557,7 +575,13 @@ export const SessionEditor = (props: SessionEditorProps) => {
                     </Toolbar>
                     <List>
                         {visibleRows.length === 0 ? (
-                            <Empty>{props.emptyLabel ?? t('history.sessionEditor.empty')}</Empty>
+                            props.loading ? (
+                                <Loading hideBackground />
+                            ) : (
+                                <Empty>
+                                    {props.emptyLabel ?? t('history.sessionEditor.empty')}
+                                </Empty>
+                            )
                         ) : (
                             visibleRows.map((row) => (
                                 <Row

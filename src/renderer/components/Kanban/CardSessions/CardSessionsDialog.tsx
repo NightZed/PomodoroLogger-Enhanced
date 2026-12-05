@@ -64,6 +64,8 @@ const CardSessionsDialogInner = (props: Props) => {
             timeLabel={formatDayTime}
             wideTime
             emptyLabel={t('kanban.cardSessions.empty')}
+            showFilters={false}
+            loading={loading}
             onClose={props.onClose}
         />
     );

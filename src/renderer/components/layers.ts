@@ -16,7 +16,13 @@
  * the popup container itself is in `popupLayer.ts`.
  */
 export const LAYER = {
-    /** antd Modal: the wrap and its backdrop. */
+    /**
+     * antd Modal's base. antd v6 assigns `zIndexPopupBase + 100` to a modal
+     * (and +100 more for each nesting level), so dialogs that must stay under
+     * `fullscreenView` / `picker` are pinned here explicitly: `CardEditor` and
+     * `SessionEditor` both pass `zIndex={LAYER.modal}`. Without the pin, a
+     * dialog opened from another dialog lands above the Sankey chart.
+     */
     modal: 1000,
     /**
      * antd popups, at their lowest: Select menus and Dropdown use

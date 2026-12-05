@@ -3,6 +3,7 @@ import { Button, Checkbox } from 'antd';
 import styled from 'styled-components';
 import { AppModal } from '../../AppModal';
 import { DAY_EDITOR_WIDTH, DIALOG_BODY_MAX_HEIGHT } from '../../dialogLayout';
+import { LAYER } from '../../layers';
 import { CardPicker } from '../CardPicker';
 import { PickerFooter } from '../PickerFooter';
 import { ProjectPicker } from '../ProjectPicker';
@@ -373,6 +374,9 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
                 title={t('kanban.unassigned.title', props.boardName)}
                 width={DAY_EDITOR_WIDTH}
                 open={props.open}
+                /* Pinned below the Sankey chart (1050) and the pickers (1100);
+                   antd v6 would otherwise place the modal at 1100. */
+                zIndex={LAYER.modal}
                 onCancel={requestClose}
                 /* Buttons live inside the fixed-height body, exactly as in the
                    day editor and the pickers. */

@@ -353,7 +353,7 @@ export const zh: CatalogShape<typeof en> = {
             estimateUnitPomodoro: '番茄',
             estimateUnitHint: (current: string, next: string): string =>
                 `预计用时单位：${current}，点击切换为${next}`,
-            actualSpentTime: '实际用时（小时）',
+            actualSpentTime: '实际用时',
             manageSessions: '管理番茄钟会话',
             completedTime: '完成时间',
             lastCompletedTime: '最近完成时间',

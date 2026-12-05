@@ -33,8 +33,9 @@ describe('LAYER', () => {
     // Regression: the mirrors used to be plain numbers inside each component,
     // so nothing noticed when antd moved its base -- the order above would then
     // be chosen against a stale value. Only the base is mirrored here: the
-    // offsets each antd component adds (Select +50, tooltip +70, notification
-    // +1000+50) are not, so a change to those will not fail this test.
+    // offsets each antd component adds are not, which is why `modal` is a value
+    // we pin on the dialogs (antd v6 would otherwise add its container offset
+    // and nesting levels) rather than the value antd computes.
     it('mirrors the antd base the app layers are chosen against', () => {
         const base = theme.getDesignToken().zIndexPopupBase;
 

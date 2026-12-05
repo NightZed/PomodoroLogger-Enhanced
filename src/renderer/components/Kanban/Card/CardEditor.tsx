@@ -23,6 +23,7 @@ import { findFormatBlock } from './selectionFormat';
 import { EditorContainer } from '../style/editorStyle';
 import { CreatedTime } from '../style/CreatedTime';
 import { formatTimeYmdHm } from '../../Visualization/Timeline';
+import { LAYER } from '../../layers';
 import { LabelEditor } from './LabelEditor';
 import { CardMoveDialog } from '../CardMoveDialog';
 import { CardSessionsDialog } from '../CardSessions/CardSessionsDialog';
@@ -771,6 +772,10 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
     return (
         <AppModal
             open={visible}
+            /* Pinned to the base layer so the Sankey chart (1050) and the
+               pickers opened from inside stay above it; without this antd v6
+               assigns the modal `base + 100` and the chart would sit under it. */
+            zIndex={LAYER.modal}
             title={
                 thisIsCreating
                     ? t('kanban.cardEditor.createTitle')

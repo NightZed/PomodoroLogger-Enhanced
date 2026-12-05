@@ -323,6 +323,7 @@ export const zh: CatalogShape<typeof en> = {
             delete: '删除',
             undoDelete: '撤销',
             assignTo: '批量设置卡片',
+            batchProject: '批量设置项目',
             save: '保存',
             cancel: '取消',
             nothingToSave: '没有改动',
@@ -334,6 +335,10 @@ export const zh: CatalogShape<typeof en> = {
                 `${changed} 条记录会被更新，${deleted} 条会被删除。删除不可撤销。`,
             saved: '已更新记录',
             saveFailed: (detail: string): string => '更新失败' + (detail ? `：${detail}` : ''),
+        },
+        cardSessions: {
+            title: (card: string): string => `番茄钟会话 · ${card}`,
+            empty: '这张卡片还没有番茄钟会话',
         },
         cardEditor: {
             createTitle: '新建卡片',
@@ -351,6 +356,7 @@ export const zh: CatalogShape<typeof en> = {
             actualTime: '实际用时（小时）',
             toggleActualTime: '编辑实际用时',
             actualSpentTime: '实际用时（小时）',
+            manageSessions: '管理番茄钟会话',
             completedTime: '完成时间',
             lastCompletedTime: '最近完成时间',
             completionPlaceholder: '完成时间',
@@ -448,6 +454,8 @@ export const zh: CatalogShape<typeof en> = {
             discardTitle: '放弃未保存的改动？',
             discardBody: '现在关闭会丢失还没保存的修改。',
             empty: '这一天没有记录',
+            loadMore: '加载更多',
+            loadMoreRemaining: (count: number): string => `加载更多（还有 ${count} 条）`,
         },
     },
 

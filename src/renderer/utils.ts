@@ -90,6 +90,21 @@ export function to2digits(num: number) {
     return Math.floor(num).toString();
 }
 
+/**
+ * `2026-11-11 09:00` -- local wall clock with the date.
+ *
+ * Session lists that span days (the unassigned panel, a card's history) need
+ * the year too: the oldest rows can be from a previous year, and a bare
+ * `MM-DD` would be ambiguous.
+ */
+export function formatDayTime(timestamp: number): string {
+    const date = new Date(timestamp);
+    return (
+        `${date.getFullYear()}-${to2digits(date.getMonth() + 1)}-${to2digits(date.getDate())} ` +
+        `${to2digits(date.getHours())}:${to2digits(date.getMinutes())}`
+    );
+}
+
 export function formatTime(timeInHour: number) {
     if (timeInHour >= 1e6) {
         return `${(timeInHour / 1e6).toFixed(2)}mh`;

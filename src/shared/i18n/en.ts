@@ -346,6 +346,7 @@ export const en = {
             delete: 'Delete',
             undoDelete: 'Undo',
             assignTo: 'Set card',
+            batchProject: 'Set project',
             save: 'Save',
             cancel: 'Cancel',
             nothingToSave: 'Nothing has changed',
@@ -358,6 +359,10 @@ export const en = {
             saved: 'Sessions updated',
             saveFailed: (detail: string): string =>
                 'Could not update sessions' + (detail ? `: ${detail}` : ''),
+        },
+        cardSessions: {
+            title: (card: string): string => `Pomodoros · ${card}`,
+            empty: 'No pomodoros on this card yet',
         },
         cardEditor: {
             createTitle: 'Create a new card',
@@ -375,6 +380,7 @@ export const en = {
             actualTime: 'Actual Time In Hour',
             toggleActualTime: 'Edit actual time',
             actualSpentTime: 'Actual Spent Time In Hour',
+            manageSessions: 'Manage pomodoros',
             completedTime: 'Completed Time',
             lastCompletedTime: 'Last Completed Time',
             completionPlaceholder: 'Completion time',
@@ -473,6 +479,8 @@ export const en = {
             discardTitle: 'Discard unsaved changes?',
             discardBody: 'Closing now loses the edits you have not saved.',
             empty: 'No records on this day',
+            loadMore: 'Load more',
+            loadMoreRemaining: (count: number): string => `Load more (${count} left)`,
         },
     },
 

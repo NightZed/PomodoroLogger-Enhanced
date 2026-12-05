@@ -341,6 +341,13 @@ export const en = {
             loadFailed: 'Could not load the unassigned sessions',
             recordMissing: 'That session could not be loaded',
         },
+        projectless: {
+            button: (count: number): string => `No project (${count})`,
+            title: 'Sessions without a project',
+            empty: 'No sessions without a project',
+            loadFailed: 'Could not load the sessions without a project',
+            recordMissing: 'That session could not be loaded',
+        },
         cardSessions: {
             title: (card: string): string => `Pomodoros · ${card}`,
             empty: 'No pomodoros on this card yet',

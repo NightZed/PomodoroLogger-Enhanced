@@ -39,6 +39,8 @@ import type {
 import type {
     CardSessionsQuery,
     CardSessionsResult,
+    ProjectlessSessionsQuery,
+    ProjectlessSessionsResult,
     SessionEdit,
     SessionEditsResult,
     UnassignedSessionsQuery,
@@ -115,6 +117,8 @@ const api: ExposedAPI = {
         invoke<UnassignedSessionsResult>(IpcEventName.ListUnassignedSessions, query),
     [IpcEventName.ListCardSessions]: (query: CardSessionsQuery) =>
         invoke<CardSessionsResult>(IpcEventName.ListCardSessions, query),
+    [IpcEventName.ListProjectlessSessions]: (query: ProjectlessSessionsQuery) =>
+        invoke<ProjectlessSessionsResult>(IpcEventName.ListProjectlessSessions, query),
     [IpcEventName.MoveCardToBoard]: (payload: MoveCardPayload) =>
         invoke<CardMoveResult>(IpcEventName.MoveCardToBoard, payload),
     [IpcEventName.MoveCardInBoard]: (payload: MoveCardInBoardPayload) =>

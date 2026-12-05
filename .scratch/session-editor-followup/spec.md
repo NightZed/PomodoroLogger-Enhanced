@@ -32,12 +32,9 @@ UI 层的合并已完成：未挂卡面板现在是 `SessionEditor` 的薄包装
   一个对象，不要继续加 flag。
 - `UnassignedSessionSummary` 与 `SessionSummary` 字段重复（前者多 `appCount`、
   少 `efficiency`），可复用后者。
-- `UnassignedPanel` 的 `applyEdits` 用空函数兜底，漏接时会「保存成功但不更新
-  store」；应改成必填，测试补一个 `jest.fn()`。
-
-## 无项目会话的管理
-
-生产环境已隐藏项目选择弹窗的「无项目」按钮，但无项目会话仍会从其它路径产生
-（旧版本、导入数据、计时没有选项目、删除当前看板）。历史页可以按天筛选并批量
-改项目，缺的是跨天的统一入口。下一步要给这些会话一个可管理的位置，再决定
-「无项目」这个状态是否保留。
+- `UnassignedPanel` 与 `ProjectlessSessionsPanel` 的 `applyEdits` 都用空函数兜底，
+  漏接时会「保存成功但不更新 store」；应改成必填，测试补一个 `jest.fn()`。
+- 三份分页 hook 结构接近但门控不同：卡片会话与未挂卡用 `loadedFor`，无项目用
+  `enabled` 加布尔 `loaded`。合并成 `usePagedSessions` 前先统一门控语义。
+- 保存后 `applyEdits` 的 revision bump 与 `onSaved` 各查一次首页；`applyEdits`
+  改成必填后可以删掉 `onSaved` 省这一次。

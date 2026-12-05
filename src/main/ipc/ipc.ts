@@ -76,6 +76,7 @@ import {
     assertTrayMenuItems,
     assertUnassignedSessionsQuery,
     assertCardSessionsQuery,
+    assertProjectlessSessionsQuery,
     assertOneOf,
 } from './validate';
 import type { Validator } from './validate';
@@ -85,7 +86,12 @@ import { moveCardInBoard } from '../db/cardDrag';
 import { repairData, scanDataIssues } from '../db/dataRepair';
 import { recalibrateSessionHours, scanSessionHours } from '../db/sessionHours';
 import { recordFinishedSession } from '../db/finishedSession';
-import { applySessionEdits, listCardSessions, listUnassignedSessions } from '../db/sessionEdits';
+import {
+    applySessionEdits,
+    listCardSessions,
+    listProjectlessSessions,
+    listUnassignedSessions,
+} from '../db/sessionEdits';
 import type { DeleteKanbanItemsPayload } from '../../shared/kanbanDeletion';
 import type { MoveCardPayload } from '../../shared/cardMove';
 import type { MoveCardInBoardPayload } from '../../shared/cardDrag';
@@ -95,6 +101,7 @@ import type { FinishedSessionPayload } from '../../shared/finishedSession';
 import type {
     SessionEdit,
     CardSessionsQuery,
+    ProjectlessSessionsQuery,
     UnassignedSessionsQuery,
 } from '../../shared/sessionEdits';
 
@@ -753,6 +760,11 @@ export function initialize() {
     handle(IpcEventName.ListCardSessions, (query: CardSessionsQuery) => listCardSessions(query), [
         assertCardSessionsQuery,
     ]);
+    handle(
+        IpcEventName.ListProjectlessSessions,
+        (query: ProjectlessSessionsQuery) => listProjectlessSessions(query),
+        [assertProjectlessSessionsQuery]
+    );
     handle(IpcEventName.MoveCardToBoard, (payload: MoveCardPayload) => moveCardToBoard(payload), [
         assertMoveCardPayload,
     ]);

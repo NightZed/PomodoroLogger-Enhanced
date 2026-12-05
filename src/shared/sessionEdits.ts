@@ -79,3 +79,14 @@ export interface CardSessionsResult {
     total: number;
     sessions: SessionSummary[];
 }
+
+/** Sessions whose `boardId` is missing or points at a board that is gone. */
+export interface ProjectlessSessionsQuery {
+    offset?: number;
+    limit?: number;
+}
+
+export interface ProjectlessSessionsResult {
+    total: number;
+    sessions: SessionSummary[];
+}

@@ -26,6 +26,8 @@ import type {
 import type {
     CardSessionsQuery,
     CardSessionsResult,
+    ProjectlessSessionsQuery,
+    ProjectlessSessionsResult,
     SessionEdit,
     SessionEditsResult,
     UnassignedSessionsQuery,
@@ -54,6 +56,8 @@ export enum IpcEventName {
     ListUnassignedSessions = 'listUnassignedSessions',
     /** Lists the sessions one card counts, newest first. */
     ListCardSessions = 'listCardSessions',
+    /** Lists sessions whose project is missing or no longer exists. */
+    ListProjectlessSessions = 'listProjectlessSessions',
     /** Moves one card to another list, migrating its sessions' project. */
     MoveCardToBoard = 'moveCardToBoard',
     /** Reorders / re-columns one card inside a board, in one transaction. */
@@ -383,6 +387,9 @@ export type ExposedAPI = {
         query: UnassignedSessionsQuery
     ): Promise<UnassignedSessionsResult>;
     [IpcEventName.ListCardSessions](query: CardSessionsQuery): Promise<CardSessionsResult>;
+    [IpcEventName.ListProjectlessSessions](
+        query: ProjectlessSessionsQuery
+    ): Promise<ProjectlessSessionsResult>;
     [IpcEventName.MoveCardToBoard](payload: MoveCardPayload): Promise<CardMoveResult>;
     [IpcEventName.MoveCardInBoard](payload: MoveCardInBoardPayload): Promise<CardMoveResult>;
     [IpcEventName.ScanDataIssues](): Promise<DataIssuesReport>;

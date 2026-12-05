@@ -24,6 +24,8 @@ import { EditKanbanForm } from './BoardEditor';
 import { PlayPauseButton } from './Board/PlayPauseButton';
 import { UnassignedPanel } from './Board/UnassignedPanel';
 import { useUnassignedSessions } from './Board/useUnassignedSessions';
+import { ProjectlessSessionsPanel } from './Board/ProjectlessSessionsPanel';
+import { useProjectlessSessions } from './Board/useProjectlessSessions';
 import { Search } from '../../../components/common/Search/Search';
 import { getBoardSearchTags } from './boardTags';
 import { compileCardSearch } from './search';
@@ -238,6 +240,7 @@ export const Kanban: FunctionComponent<Props> = React.memo(
         const [overviewKeyword, setOverviewKeyword] = useState('');
         const [editingBoardId, setEditingBoardId] = useState<string | undefined>('');
         const [unassignedOpen, setUnassignedOpen] = useState(false);
+        const [projectlessOpen, setProjectlessOpen] = useState(false);
         /**
          * Bumped when the page is left during a drag, so the board below is
          * remounted and dnd starts over with a clean context. See the effect.
@@ -256,11 +259,32 @@ export const Kanban: FunctionComponent<Props> = React.memo(
             hasMore: unassignedHasMore,
             loadRecord: loadUnassignedRecord,
         } = useUnassignedSessions(props.kanban.chosenBoardId, props.kanban.unassignedRevision);
+        // Sessions no board can show. Queried only on the overview: an open
+        // board has its own unassigned list.
+        const {
+            rows: projectlessRows,
+            total: projectlessTotal,
+            reload: reloadProjectless,
+            loadMore: loadMoreProjectless,
+            loading: projectlessLoading,
+            failed: projectlessFailed,
+            loadingMore: projectlessLoadingMore,
+            hasMore: projectlessHasMore,
+            loadRecord: loadProjectlessRecord,
+        } = useProjectlessSessions(
+            props.kanban.unassignedRevision,
+            props.kanban.chosenBoardId === undefined
+        );
         React.useEffect(() => {
             if (unassignedOpen) {
                 void reloadUnassigned();
             }
         }, [unassignedOpen, reloadUnassigned]);
+        React.useEffect(() => {
+            if (projectlessOpen) {
+                void reloadProjectless();
+            }
+        }, [projectlessOpen, reloadProjectless]);
         const hiddenBoardCount = React.useMemo(
             () => Object.values(props.boards).filter((board) => board.hidden).length,
             [props.boards]
@@ -730,6 +754,27 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                                         ]}
                                     />
                                 </HeaderSegmented>
+                                <Hint
+                                    kind="live"
+                                    label={t('kanban.projectless.button', projectlessTotal)}
+                                >
+                                    <Button
+                                        style={{
+                                            marginLeft: 4,
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 6,
+                                        }}
+                                        aria-label={t(
+                                            'kanban.projectless.button',
+                                            projectlessTotal
+                                        )}
+                                        onClick={() => setProjectlessOpen(true)}
+                                    >
+                                        <Icon type={'inbox'} />
+                                        {projectlessTotal}
+                                    </Button>
+                                </Hint>
                             </LabelButton>
                         )}
                     </div>
@@ -805,6 +850,25 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                         chooseRecord={props.setChosenRecord}
                     />
                 )}
+                <ProjectlessSessionsPanel
+                    open={projectlessOpen}
+                    onClose={() => setProjectlessOpen(false)}
+                    rows={projectlessRows}
+                    total={projectlessTotal}
+                    hasMore={projectlessHasMore}
+                    loading={projectlessLoading}
+                    failed={projectlessFailed}
+                    loadingMore={projectlessLoadingMore}
+                    onLoadMore={() => {
+                        void loadMoreProjectless();
+                    }}
+                    onSaved={reloadProjectless}
+                    applyEdits={props.applyEdits}
+                    cards={props.cards}
+                    boards={props.boards}
+                    loadRecord={loadProjectlessRecord}
+                    chooseRecord={props.setChosenRecord}
+                />
             </Layout>
         );
     },

@@ -70,4 +70,18 @@ describe('Kanban overview header', () => {
 
         expect(screen.getByText('No hidden boards')).toBeTruthy();
     });
+
+    it('opens the projectless session list from the overview', async () => {
+        // The shared mock keeps the query pending; this case needs the empty
+        // page to land so the dialog can leave its loading state.
+        jest.spyOn(window.api as any, 'listProjectlessSessions').mockResolvedValue({
+            total: 0,
+            sessions: [],
+        });
+        renderKanban();
+
+        fireEvent.click(screen.getByRole('button', { name: 'No project (0)' }));
+
+        expect(await screen.findByText('No sessions without a project')).toBeTruthy();
+    });
 });

@@ -7,6 +7,8 @@ import type {
     CardSessionsQuery,
     CardSessionsResult,
     EditedSession,
+    ProjectlessSessionsQuery,
+    ProjectlessSessionsResult,
     SessionEdit,
     SessionEditsResult,
     SessionSummary,
@@ -333,6 +335,59 @@ export async function listUnassignedSessions(
     const offset = Math.max(0, Math.trunc(query.offset ?? 0));
 
     return { total: unassigned.length, sessions: unassigned.slice(offset, offset + limit) };
+}
+
+/**
+ * Sessions with no project: `boardId` missing or pointing at a board that no
+ * longer exists. No board page can reach them, which is why the overview
+ * offers a separate list.
+ *
+ * A card-counted session is excluded even when its board is gone: the card is
+ * still the owner, and letting it be re-homed here would silently detach it.
+ */
+export async function listProjectlessSessions(
+    query: ProjectlessSessionsQuery = {}
+): Promise<ProjectlessSessionsResult> {
+    await loadDBs(['sessionDB', 'cardsDB', 'kanbanDB']);
+
+    const cardsRepo = DBs.cardsDB as unknown as SqliteRepository;
+    const boardsRepo = DBs.kanbanDB as unknown as SqliteRepository;
+    const sessionsRepo = DBs.sessionDB as unknown as SqliteRepository;
+
+    const assigned = new Set<string>();
+    for (const card of cardsRepo.findFieldsSync<{ sessionIds?: string[] }>({}, ['sessionIds'])) {
+        for (const sessionId of card.sessionIds ?? []) {
+            assigned.add(sessionId);
+        }
+    }
+
+    const boardIds = new Set(boardsRepo.idsSync());
+
+    const rows = await sessionsRepo.findHistory({}, [
+        'startTime',
+        'spentTimeInHour',
+        'efficiency',
+        'boardId',
+    ]);
+
+    const projectless = rows.filter(
+        (row) => !assigned.has(row._id) && (row.boardId === undefined || !boardIds.has(row.boardId))
+    );
+    projectless.sort((a, b) => (b.startTime ?? 0) - (a.startTime ?? 0));
+
+    const requested = query.limit ?? DEFAULT_CARD_SESSIONS_LIMIT;
+    const limit = Math.min(MAX_CARD_SESSIONS_LIMIT, Math.max(1, Math.trunc(requested)));
+    const offset = Math.max(0, Math.trunc(query.offset ?? 0));
+
+    const sessions: SessionSummary[] = projectless.slice(offset, offset + limit).map((row) => ({
+        _id: row._id,
+        startTime: row.startTime ?? 0,
+        spentTimeInHour: row.spentTimeInHour ?? 0,
+        efficiency: row.efficiency,
+        boardId: row.boardId ?? undefined,
+    }));
+
+    return { total: projectless.length, sessions };
 }
 
 /**

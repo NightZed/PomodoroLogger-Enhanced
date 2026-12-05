@@ -88,7 +88,11 @@ const MAP = {
     fullscreen: FullscreenOutlined,
     github: GithubOutlined,
     history: HistoryOutlined,
-    /** Sessions that no card counts: the "inbox" of a board. */
+    /**
+     * Managing pomodoro sessions: a card's sessions, a board's unassigned
+     * sessions and the overview's projectless list all use this icon. It reads
+     * as one action whose scope the dialog title names.
+     */
     inbox: InboxOutlined,
     'info-circle': InfoCircleOutlined,
     link: LinkOutlined,

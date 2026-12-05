@@ -318,6 +318,13 @@ export const zh: CatalogShape<typeof en> = {
             loadFailed: '读取未挂卡的记录失败',
             recordMissing: '无法读取这条记录',
         },
+        projectless: {
+            button: (count: number): string => `无项目会话 (${count})`,
+            title: '无项目会话',
+            empty: '没有无项目会话',
+            loadFailed: '读取无项目会话失败',
+            recordMissing: '无法读取这条记录',
+        },
         cardSessions: {
             title: (card: string): string => `番茄钟会话 · ${card}`,
             empty: '这张卡片还没有番茄钟会话',

@@ -12,6 +12,7 @@ import type { DataRepairPayload } from '../../shared/dataRepair';
 import type { RecalibrateSessionHoursOptions } from '../../shared/sessionHours';
 import type {
     CardSessionsQuery,
+    ProjectlessSessionsQuery,
     SessionEdit,
     UnassignedSessionsQuery,
 } from '../../shared/sessionEdits';
@@ -234,6 +235,36 @@ export function assertUnassignedSessionsQuery(value: unknown): UnassignedSession
     }
 
     return { boardId, limit, offset };
+}
+
+export function assertProjectlessSessionsQuery(value: unknown): ProjectlessSessionsQuery {
+    if (value === undefined || value === null) {
+        return {};
+    }
+
+    const query = assertPlainObject(value, 'listProjectlessSessions query');
+
+    let limit: number | undefined;
+    if (query.limit !== undefined) {
+        if (typeof query.limit !== 'number' || !Number.isFinite(query.limit) || query.limit < 1) {
+            throw new TypeError('listProjectlessSessions.limit must be a positive number');
+        }
+        limit = Math.trunc(query.limit);
+    }
+
+    let offset: number | undefined;
+    if (query.offset !== undefined) {
+        if (
+            typeof query.offset !== 'number' ||
+            !Number.isFinite(query.offset) ||
+            query.offset < 0
+        ) {
+            throw new TypeError('listProjectlessSessions.offset must be a non-negative number');
+        }
+        offset = Math.trunc(query.offset);
+    }
+
+    return { limit, offset };
 }
 
 export function assertCardSessionsQuery(value: unknown): CardSessionsQuery {

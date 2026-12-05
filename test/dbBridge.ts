@@ -14,12 +14,14 @@ import { recordFinishedSession } from '../src/main/db/finishedSession';
 import {
     applySessionEdits,
     listCardSessions,
+    listProjectlessSessions,
     listUnassignedSessions,
 } from '../src/main/db/sessionEdits';
 import type { DeleteKanbanItemsPayload } from '../src/shared/kanbanDeletion';
 import type { FinishedSessionPayload } from '../src/shared/finishedSession';
 import type {
     CardSessionsQuery,
+    ProjectlessSessionsQuery,
     SessionEdit,
     UnassignedSessionsQuery,
 } from '../src/shared/sessionEdits';
@@ -58,6 +60,7 @@ api.deleteKanbanItems = (payload: DeleteKanbanItemsPayload) => deleteKanbanItems
 api.applySessionEdits = (edits: SessionEdit[]) => applySessionEdits(edits);
 api.listUnassignedSessions = (query: UnassignedSessionsQuery) => listUnassignedSessions(query);
 api.listCardSessions = (query: CardSessionsQuery) => listCardSessions(query);
+api.listProjectlessSessions = (query: ProjectlessSessionsQuery) => listProjectlessSessions(query);
 
 /**
  * Dragging now writes through one transaction in the main process. Point the

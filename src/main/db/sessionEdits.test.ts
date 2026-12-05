@@ -1,5 +1,10 @@
 import { DBs, loadDBs, runInTransaction } from './index';
-import { applySessionEdits, listCardSessions, listUnassignedSessions } from './sessionEdits';
+import {
+    applySessionEdits,
+    listCardSessions,
+    listProjectlessSessions,
+    listUnassignedSessions,
+} from './sessionEdits';
 import type { Card, KanbanBoard, List } from '../../renderer/components/Kanban/type';
 
 const repo = (name: 'cardsDB' | 'listsDB' | 'kanbanDB' | 'moveDB' | 'sessionDB') =>
@@ -245,6 +250,56 @@ describe('listUnassignedSessions', () => {
         expect(first.sessions.map((session) => session._id)).toStrictEqual(['s3']);
         expect(second.total).toBe(2);
         expect(second.sessions.map((session) => session._id)).toStrictEqual(['s2']);
+    });
+});
+
+describe('listProjectlessSessions', () => {
+    beforeEach(async () => {
+        await loadDBs(['cardsDB', 'listsDB', 'kanbanDB', 'moveDB', 'sessionDB']);
+        clearAll();
+        await seed();
+    });
+
+    it('lists sessions whose board is missing or gone, newest first', async () => {
+        await repo('sessionDB').insert([
+            { _id: 'p1', startTime: 10, spentTimeInHour: 1 },
+            { _id: 'p2', startTime: 11, spentTimeInHour: 1, boardId: 'gone' },
+            { _id: 'p3', startTime: 12, spentTimeInHour: 1, boardId: 'b1' },
+        ]);
+
+        const result = await listProjectlessSessions();
+
+        expect(result.total).toBe(2);
+        expect(result.sessions.map((session) => session._id)).toStrictEqual(['p2', 'p1']);
+        expect(result.sessions[0].boardId).toBe('gone');
+    });
+
+    it('excludes a session a card still counts', async () => {
+        await repo('sessionDB').insert({
+            _id: 'p1',
+            startTime: 10,
+            spentTimeInHour: 1,
+            boardId: 'gone',
+        });
+        await repo('cardsDB').insert(card('c9', ['p1'], 1));
+
+        const result = await listProjectlessSessions();
+
+        expect(result.sessions.map((session) => session._id)).not.toContain('p1');
+    });
+
+    it('pages through the list with an offset', async () => {
+        await repo('sessionDB').insert([
+            { _id: 'p1', startTime: 10, spentTimeInHour: 1 },
+            { _id: 'p2', startTime: 11, spentTimeInHour: 1 },
+        ]);
+
+        const first = await listProjectlessSessions({ limit: 1, offset: 0 });
+        const second = await listProjectlessSessions({ limit: 1, offset: 1 });
+
+        expect(first.total).toBe(2);
+        expect(first.sessions.map((session) => session._id)).toStrictEqual(['p2']);
+        expect(second.sessions.map((session) => session._id)).toStrictEqual(['p1']);
     });
 });
 

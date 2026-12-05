@@ -222,12 +222,15 @@ export const resetKanbanLayout = () => {
 };
 
 /**
- * The unassigned-sessions hook asks the IPC bridge on mount. Leaving the
- * request pending keeps its state update out of the test (the header count
- * stays at its initial 0), so no promise settles after the assertions.
+ * The two session-list hooks ask the IPC bridge on mount. Leaving the requests
+ * pending keeps their state updates out of the test (the header counts stay at
+ * their initial 0), so no promise settles after the assertions.
  */
 export const mockUnassignedSessions = () => {
     jest.spyOn(window.api as any, 'listUnassignedSessions').mockReturnValue(
+        new Promise(() => undefined) as any
+    );
+    jest.spyOn(window.api as any, 'listProjectlessSessions').mockReturnValue(
         new Promise(() => undefined) as any
     );
 };

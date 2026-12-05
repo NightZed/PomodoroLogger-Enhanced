@@ -83,8 +83,14 @@ describe('Kanban page', () => {
     });
 
     // Regression: the header button used to be disabled at 0, so a board with
-    // no waiting sessions could not open the panel (and its hint never showed).
+    // no waiting sessions could not open the panel at all.
     it('opens the unassigned panel even when the count is 0', async () => {
+        // The shared mock keeps the query pending, which leaves the panel on
+        // its loading state forever; this case needs the empty page to land.
+        jest.spyOn(window.api as any, 'listUnassignedSessions').mockResolvedValue({
+            total: 0,
+            sessions: [],
+        });
         openBoard();
 
         const trigger = screen.getByRole('button', { name: 'Unassigned (0)' });

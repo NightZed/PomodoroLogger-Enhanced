@@ -87,7 +87,7 @@ UI 是两步（选项目 → 选列表）共用一个 `AppModal`（`BoardListPic
 
 **卡片会话**（`Kanban/CardSessions/`）从卡片编辑器的「实际用时」列打开：列内显示番茄圆点数量与已用时间，按钮进入该卡片的会话列表。数据来自 `listCardSessions({ cardId, offset, limit })`：读卡片 `session_ids`、投影列表需要的摘要（`apps` 不进列表，桑基图按 id 再读）、按 `startTime` 倒序，会话表里已不存在的悬空 id 跳过。每批 100 条，底部「加载更多」。
 
-**看板页「未挂卡的番茄」**（`Board/UnassignedPanel.tsx`）复用同一套草稿与命令，项目列可改（跨板会清空卡片）。数据来自 `listUnassignedSessions({ boardId, offset, limit })`：用 `cards.session_ids` 建集合、查 `sessions WHERE board_id`、做差集；总数单独返回，列表每批 100 条，超出时底部「加载更多」。**`boardId` 必须进 `findHistory` 的字段列表**：它在最后会用内存匹配器再过一遍投影后的文档，没选中的查询字段会让所有行被过滤掉。
+**看板页「未挂卡的番茄」**（`Board/UnassignedPanel.tsx`）是同一个 `SessionEditor` 的薄包装，不再自带草稿与行实现：只把数据、标题、`formatDayTime` 与空态文案交给它，其余行为（草稿、项目/卡片选择器、放弃确认、保存后关闭）与另外两处一致；只有记录缺失的提示是未挂卡独有的。项目列可改（跨板会清空卡片），批量设置卡片跟随草稿里的项目，不再固定在当前看板。数据来自 `listUnassignedSessions({ boardId, offset, limit })`：用 `cards.session_ids` 建集合、查 `sessions WHERE board_id`、做差集；总数单独返回，列表每批 100 条，超出时底部「加载更多」。摘要要带 `boardId`：草稿靠它判断项目是否真的改了，缺了它「改回原项目」会被当成一次修改。**`boardId` 必须进 `findHistory` 的字段列表**：它在最后会用内存匹配器再过一遍投影后的文档，没选中的查询字段会让所有行被过滤掉。
 
 **选择器**：项目、卡片、列表都是弹窗而不是下拉（要承载搜索、排序与隐藏标记）。宽高走 `components/dialogLayout.ts` 的共享常量（`DAY_EDITOR_WIDTH` / `DIALOG_BODY_HEIGHT` / `DIALOG_BODY_MAX_HEIGHT`）——它们与按天弹窗只隔一次点击，尺寸不同会被读成窗口在跳。测试不要断言像素：jsdom 没有布局，写死 `860px` 只会钉住今天的设计。
 

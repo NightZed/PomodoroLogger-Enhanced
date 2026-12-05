@@ -12,6 +12,10 @@ export interface UnassignedSessionsState {
     /** Re-reads the first page, replacing what is on screen. */
     reload: () => Promise<void>;
     loadMore: () => Promise<void>;
+    /** The first page is in flight (or about to be); the empty text waits. */
+    loading: boolean;
+    /** The first page failed; the list shows that instead of "nothing here". */
+    failed: boolean;
     loadingMore: boolean;
     hasMore: boolean;
     /**
@@ -41,6 +45,9 @@ export const useUnassignedSessions = (
 ): UnassignedSessionsState => {
     const [rows, setRows] = React.useState<UnassignedSessionSummary[]>([]);
     const [total, setTotal] = React.useState(0);
+    /** Which board the rows belong to; a stale list is never shown. */
+    const [loadedFor, setLoadedFor] = React.useState<string | undefined>(undefined);
+    const [failed, setFailed] = React.useState(false);
     const [loadingMore, setLoadingMore] = React.useState(false);
     /** Drops responses from a page that `reload` has already replaced. */
     const requestRef = React.useRef(0);
@@ -48,12 +55,21 @@ export const useUnassignedSessions = (
     const load = React.useCallback(
         async (offset: number): Promise<void> => {
             if (boardId === undefined) {
+                // Invalidate anything in flight: the old board's page must not
+                // land after the list has been cleared.
+                requestRef.current += 1;
                 setRows([]);
                 setTotal(0);
+                setLoadedFor(undefined);
+                setFailed(false);
                 return;
             }
 
             const request = ++requestRef.current;
+            const firstPage = offset === 0;
+            if (firstPage) {
+                setFailed(false);
+            }
             try {
                 const result = await window.api.listUnassignedSessions({
                     boardId,
@@ -67,8 +83,20 @@ export const useUnassignedSessions = (
                 setRows((current) =>
                     offset === 0 ? result.sessions : current.concat(result.sessions)
                 );
+                setLoadedFor(boardId);
             } catch {
-                // A failed refresh is not a reason to blank the list on screen.
+                if (request !== requestRef.current) {
+                    return;
+                }
+                // A failed later page keeps what is already on screen: blanking
+                // the list would also drop the draft rows built from it. Only
+                // the first page has nothing to keep.
+                if (firstPage) {
+                    setRows([]);
+                    setTotal(0);
+                    setLoadedFor(boardId);
+                    setFailed(true);
+                }
             }
         },
         [boardId]
@@ -94,13 +122,20 @@ export const useUnassignedSessions = (
         void reload();
     }, [reload, revision]);
 
+    const current = loadedFor === boardId ? rows : [];
+    // `loadedFor` also covers the frame before the effect starts the request:
+    // the first paint is already "loading", so the empty text never flashes.
+    const loading = boardId !== undefined && loadedFor !== boardId;
+
     return {
-        rows,
-        total,
+        rows: current,
+        total: loadedFor === boardId ? total : 0,
         reload,
         loadMore,
+        loading,
+        failed: loadedFor === boardId && failed,
         loadingMore,
-        hasMore: rows.length < total,
+        hasMore: current.length < (loadedFor === boardId ? total : 0),
         loadRecord,
     };
 };

@@ -95,6 +95,8 @@ export interface SessionEditorProps {
     showFilters?: boolean;
     /** A first page is in flight; the empty text waits until it proves itself. */
     initialLoading?: boolean;
+    /** A summary's full record is gone; the caller decides how to report it. */
+    onRecordMissing?: (id: string) => void;
     onClose: () => void;
     /** Called after a successful transaction, before the dialog closes. */
     onSaved?: () => void;
@@ -341,9 +343,11 @@ export const SessionEditor = (props: SessionEditorProps) => {
     const openRecord = async (id: string): Promise<void> => {
         if (props.loadRecord !== undefined) {
             const record = await props.loadRecord(id);
-            if (record !== undefined) {
-                props.chooseRecord(record);
+            if (record === undefined) {
+                props.onRecordMissing?.(id);
+                return;
             }
+            props.chooseRecord(record);
             return;
         }
         // The History editor passes full records; the draft only keeps the
@@ -426,6 +430,16 @@ export const SessionEditor = (props: SessionEditorProps) => {
             }
             return next;
         });
+        // A deleted row is no longer a batch target; keeping it checked would
+        // make the "selected" count disagree with what Save will apply.
+        setSelected((current) => {
+            if (!current.has(id)) {
+                return current;
+            }
+            const next = new Set(current);
+            next.delete(id);
+            return next;
+        });
     };
 
     const toggleSelected = (id: string): void => {
@@ -505,6 +519,8 @@ export const SessionEditor = (props: SessionEditorProps) => {
                     // next open shows the old cards until a restart.
                     props.applyEdits(result);
                     feedback.toast({ kind: 'success', content: t('history.sessionEditor.saved') });
+                    setDraft(new Map());
+                    setSelected(new Set());
                     props.onSaved?.();
                     props.onClose();
                 } catch (error) {
@@ -624,6 +640,7 @@ export const SessionEditor = (props: SessionEditorProps) => {
                                             ]}
                                             showNum={false}
                                             inline
+                                            startTimeLabel={formatTime}
                                             chooseRecord={() => {
                                                 void openRecord(row._id);
                                             }}

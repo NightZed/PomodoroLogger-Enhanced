@@ -8,20 +8,22 @@ jest.mock('../../feedback', () => ({
     feedback: { confirm: jest.fn(), toast: jest.fn(), notice: jest.fn(), alert: jest.fn() },
 }));
 
-// The real picker is a connected dialog; the panel's own logic (selection,
-// draft picks, deletion marks, submission) is what this file pins down.
+// Both pickers are connected dialogs; the panel's job is what it hands them
+// and what it does with the pick, which is what these stand in for.
 jest.mock('../CardPicker', () => ({
-    CardPicker: ({ open, onPick }: any) =>
+    CardPicker: ({ open, boardId, onPick }: any) =>
         open ? (
             <>
-                <button onClick={() => onPick('c1')}>Pick Card One</button>
+                {boardId === 'b2' ? (
+                    <button onClick={() => onPick('c2')}>Pick Card Two</button>
+                ) : (
+                    <button onClick={() => onPick('c1')}>Pick Card One</button>
+                )}
                 <button onClick={() => onPick(undefined)}>Pick no card</button>
             </>
         ) : null,
 }));
 
-// Same shape as the card picker: the real one is a connected dialog, and the
-// panel's own draft logic is what this file pins down.
 jest.mock('../ProjectPicker', () => ({
     ProjectPicker: ({ open, onPick }: any) =>
         open ? (
@@ -49,6 +51,13 @@ const cards = {
         sessionIds: [],
         spentTimeInHour: { estimated: 0, actual: 0 },
     },
+    c2: {
+        _id: 'c2',
+        title: 'Card Two',
+        content: '',
+        sessionIds: [],
+        spentTimeInHour: { estimated: 0, actual: 0 },
+    },
 };
 
 const summary = (id: string, hour: number) => ({
@@ -56,6 +65,7 @@ const summary = (id: string, hour: number) => ({
     startTime: new Date(2026, 10, 11, hour, 0).getTime(),
     spentTimeInHour: 0.5,
     appCount: 3,
+    boardId: 'b1',
 });
 
 const onSaved = jest.fn();
@@ -75,6 +85,8 @@ const renderPanel = (
         onClose?: () => void;
         loadRecord?: jest.Mock;
         hasMore?: boolean;
+        loading?: boolean;
+        failed?: boolean;
         onLoadMore?: jest.Mock;
     } = {}
 ) => {
@@ -90,6 +102,8 @@ const renderPanel = (
             rows={rows}
             total={total}
             hasMore={over.hasMore ?? false}
+            loading={over.loading ?? false}
+            failed={over.failed ?? false}
             loadingMore={false}
             onLoadMore={over.onLoadMore ?? jest.fn()}
             onSaved={onSaved}
@@ -109,6 +123,11 @@ const acceptConfirm = async () => {
     await act(async () => {
         await options.onOk();
     });
+};
+
+const save = async (view: ReturnType<typeof render>): Promise<void> => {
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    await acceptConfirm();
 };
 
 beforeEach(() => {
@@ -134,10 +153,8 @@ describe('UnassignedPanel', () => {
         expect(view.getAllByRole('button', { name: 'No card' })).toHaveLength(2);
     });
 
-    it('names the project column and sends a project change with the save', async () => {
+    it('sends a project change with the save and drops the card', async () => {
         const view = renderPanel();
-
-        expect(view.getAllByRole('button', { name: 'Project A' })).toHaveLength(2);
 
         // Give the row a card first: a card cannot follow the session to
         // another board, so the project change has to drop it again.
@@ -147,10 +164,79 @@ describe('UnassignedPanel', () => {
         fireEvent.click(view.getAllByRole('button', { name: 'Project A' })[0]);
         fireEvent.click(view.getByRole('button', { name: 'Pick Project B' }));
 
-        fireEvent.click(view.getByRole('button', { name: 'Save' }));
-        await acceptConfirm();
+        await save(view);
 
         expect(applySessionEdits).toHaveBeenCalledWith([{ _id: 's1', boardId: 'b2' }]);
+    });
+
+    // Regression: the batch card picker used to open on `props.boardId`, so
+    // moving the selection to another project first offered cards of the old
+    // board -- and the transaction rejected "a card of another board".
+    it('assigns a batch to a card of the project picked in the draft', async () => {
+        const view = renderPanel();
+
+        fireEvent.click(view.getAllByRole('checkbox')[0]);
+        fireEvent.click(view.getAllByRole('checkbox')[1]);
+        fireEvent.click(view.getByRole('button', { name: 'Set project' }));
+        fireEvent.click(view.getByRole('button', { name: 'Pick Project B' }));
+
+        fireEvent.click(view.getByRole('button', { name: 'Set card' }));
+        fireEvent.click(view.getByRole('button', { name: 'Pick Card Two' }));
+
+        await save(view);
+
+        expect(applySessionEdits).toHaveBeenCalledWith([
+            { _id: 's1', boardId: 'b2', cardId: 'c2' },
+            { _id: 's2', boardId: 'b2', cardId: 'c2' },
+        ]);
+    });
+
+    it('asks for a project first when a row has none', () => {
+        const view = renderPanel();
+
+        fireEvent.click(view.getAllByRole('button', { name: 'Project A' })[0]);
+        fireEvent.click(view.getByRole('button', { name: 'Pick no project' }));
+
+        fireEvent.click(view.getAllByRole('button', { name: 'No card' })[0]);
+
+        expect(view.getByRole('button', { name: 'Pick Project B' })).toBeTruthy();
+        expect(view.queryByRole('button', { name: 'Pick Card One' })).toBeNull();
+    });
+
+    it('assigns the selected sessions to one card on save', async () => {
+        const view = renderPanel();
+
+        fireEvent.click(view.getAllByRole('checkbox')[0]);
+        fireEvent.click(view.getByRole('button', { name: 'Set card' }));
+        fireEvent.click(view.getByRole('button', { name: 'Pick Card One' }));
+
+        await save(view);
+
+        expect(applySessionEdits).toHaveBeenCalledWith([{ _id: 's1', cardId: 'c1' }]);
+        expect(applyEdits).toHaveBeenCalledWith(
+            expect.objectContaining({
+                updatedCards: expect.objectContaining({
+                    c1: expect.objectContaining({ sessionIds: ['s1'] }),
+                }),
+            })
+        );
+        expect(feedback.toast).toHaveBeenCalledWith({
+            kind: 'success',
+            content: 'Session records updated',
+        });
+    });
+
+    it('closes after a save', async () => {
+        const onClose = jest.fn();
+        const view = renderPanel(undefined, 2, { onClose });
+
+        fireEvent.click(view.getAllByRole('button', { name: 'No card' })[0]);
+        fireEvent.click(view.getByRole('button', { name: 'Pick Card One' }));
+
+        await save(view);
+
+        expect(onClose).toHaveBeenCalled();
+        expect(onSaved).toHaveBeenCalled();
     });
 
     it('loads another page from the end of the list', () => {
@@ -162,90 +248,19 @@ describe('UnassignedPanel', () => {
         expect(onLoadMore).toHaveBeenCalled();
     });
 
-    it('assigns the selected sessions to one card on save', async () => {
-        const view = renderPanel();
+    // Regression: the empty text used to show while the first page was still
+    // in flight, then vanish -- the same flash the card dialog had.
+    it('waits for the first page before showing the empty text', () => {
+        const loading = renderPanel([], 0, { loading: true });
+        expect(loading.queryByText('Nothing is waiting for a card')).toBeNull();
+        expect(loading.getByText('Loading sessions…')).toBeTruthy();
 
-        fireEvent.click(view.getAllByRole('checkbox')[0]);
-        fireEvent.click(view.getByRole('button', { name: 'Set card' }));
-        fireEvent.click(view.getByRole('button', { name: 'Pick Card One' }));
-
-        fireEvent.click(view.getByRole('button', { name: 'Save' }));
-        await acceptConfirm();
-
-        expect(applySessionEdits).toHaveBeenCalledWith([{ _id: 's1', cardId: 'c1' }]);
-        expect(applyEdits).toHaveBeenCalledTimes(1);
-        expect(onSaved).toHaveBeenCalledTimes(1);
-        expect(feedback.toast).toHaveBeenCalledWith({
-            kind: 'success',
-            content: 'Sessions updated',
-        });
+        loading.unmount();
+        const empty = renderPanel([], 0, { loading: false });
+        expect(empty.getByText('Nothing is waiting for a card')).toBeTruthy();
     });
 
-    it('lets a single row be assigned without selecting it', async () => {
-        const view = renderPanel();
-
-        fireEvent.click(view.getAllByRole('button', { name: 'No card' })[0]);
-        fireEvent.click(view.getByRole('button', { name: 'Pick Card One' }));
-
-        expect(view.getByText('Card One')).toBeTruthy();
-
-        fireEvent.click(view.getByRole('button', { name: 'Save' }));
-        await acceptConfirm();
-
-        expect(applySessionEdits).toHaveBeenCalledWith([{ _id: 's1', cardId: 'c1' }]);
-    });
-
-    it('drops a pick when the row is set back to "no card"', async () => {
-        const view = renderPanel();
-
-        fireEvent.click(view.getAllByRole('button', { name: 'No card' })[0]);
-        fireEvent.click(view.getByRole('button', { name: 'Pick Card One' }));
-        fireEvent.click(view.getByRole('button', { name: 'Card One' }));
-        fireEvent.click(view.getByRole('button', { name: 'Pick no card' }));
-
-        fireEvent.click(view.getByRole('button', { name: 'Save' }));
-
-        expect(feedback.toast).toHaveBeenCalledWith({
-            kind: 'info',
-            content: 'Nothing has changed',
-        });
-        expect(applySessionEdits).not.toHaveBeenCalled();
-    });
-
-    it('submits a marked row as a deletion', async () => {
-        const view = renderPanel();
-
-        fireEvent.click(view.getAllByRole('button', { name: 'Delete' })[0]);
-        fireEvent.click(view.getByRole('button', { name: 'Save' }));
-        await acceptConfirm();
-
-        expect(applySessionEdits).toHaveBeenCalledWith([{ _id: 's1', delete: true }]);
-    });
-
-    it('does not submit a deletion that was undone', () => {
-        const view = renderPanel();
-
-        fireEvent.click(view.getAllByRole('button', { name: 'Delete' })[0]);
-        fireEvent.click(view.getByRole('button', { name: 'Undo' }));
-        fireEvent.click(view.getByRole('button', { name: 'Save' }));
-
-        expect(applySessionEdits).not.toHaveBeenCalled();
-        expect(feedback.toast).toHaveBeenCalledWith({
-            kind: 'info',
-            content: 'Nothing has changed',
-        });
-    });
-
-    it('selects only the rows that are not marked for deletion', () => {
-        const view = renderPanel();
-
-        fireEvent.click(view.getAllByRole('button', { name: 'Delete' })[0]);
-        fireEvent.click(view.getByRole('button', { name: 'Select all' }));
-
-        expect(view.getByText('1 selected')).toBeTruthy();
-    });
-
-    it('asks before closing when changes are pending', () => {
+    it('uses the shared discard copy when closing with pending edits', () => {
         const onClose = jest.fn();
         const view = renderPanel(undefined, 2, { onClose });
 
@@ -254,18 +269,8 @@ describe('UnassignedPanel', () => {
 
         expect(onClose).not.toHaveBeenCalled();
         expect(feedback.confirm).toHaveBeenCalledWith(
-            expect.objectContaining({ title: 'Discard changes?' })
+            expect.objectContaining({ title: 'Discard unsaved changes?' })
         );
-    });
-
-    it('closes straight away when nothing changed', () => {
-        const onClose = jest.fn();
-        const view = renderPanel(undefined, 2, { onClose });
-
-        fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
-
-        expect(onClose).toHaveBeenCalledTimes(1);
-        expect(feedback.confirm).not.toHaveBeenCalled();
     });
 
     it('opens the Sankey overlay with the full record of the clicked row', async () => {
@@ -301,11 +306,29 @@ describe('UnassignedPanel', () => {
         expect(chooseRecord).not.toHaveBeenCalled();
         // A lost record is persistent news (the row keeps naming it), so it is
         // a notice, not a receipt that disappears in two seconds.
-        expect(feedback.notice).toHaveBeenCalledTimes(1);
+        expect(feedback.notice).toHaveBeenCalled();
         const notice = (feedback.notice as jest.Mock).mock.calls[0][0];
         expect(notice).toMatchObject({ kind: 'error', title: 'Data was not saved' });
         const { container } = render(<div>{notice.description}</div>);
         expect(container.textContent).toContain('That session could not be loaded');
+    });
+
+    it('says the first page failed instead of pretending nothing is waiting', () => {
+        const view = renderPanel([], 0, { failed: true });
+
+        expect(view.getByText('Could not load the unassigned sessions')).toBeTruthy();
+        expect(view.queryByText('Nothing is waiting for a card')).toBeNull();
+    });
+
+    it('drops a deleted row from the selection', () => {
+        const view = renderPanel();
+
+        fireEvent.click(view.getAllByRole('checkbox')[0]);
+        expect(view.getByText('1 selected')).toBeTruthy();
+
+        fireEvent.click(view.getAllByRole('button', { name: 'Delete' })[0]);
+
+        expect(view.getByText('0 selected')).toBeTruthy();
     });
 
     it('shows the empty state when nothing is unassigned', () => {

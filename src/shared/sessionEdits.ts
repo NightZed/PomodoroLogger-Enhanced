@@ -51,6 +51,8 @@ export interface UnassignedSessionSummary {
     startTime: number;
     spentTimeInHour: number;
     appCount: number;
+    /** The session's project; the editor needs it to diff a project change. */
+    boardId?: string;
 }
 
 export interface UnassignedSessionsResult {

@@ -226,6 +226,17 @@ describe('listUnassignedSessions', () => {
         expect(result.sessions[0]).toMatchObject({ _id: 's4', appCount: 2 });
     });
 
+    it('carries the board of each row', async () => {
+        const result = await listUnassignedSessions({ boardId: 'b1' });
+
+        // The editor diffs a project change against this value; without it
+        // "back to this board" would look like an edit.
+        expect(result.sessions).toMatchObject([
+            { _id: 's3', boardId: 'b1' },
+            { _id: 's2', boardId: 'b1' },
+        ]);
+    });
+
     it('pages through the list with an offset', async () => {
         const first = await listUnassignedSessions({ limit: 1, offset: 0 });
         const second = await listUnassignedSessions({ limit: 1, offset: 1 });

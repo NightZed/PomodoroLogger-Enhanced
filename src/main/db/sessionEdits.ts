@@ -322,6 +322,7 @@ export async function listUnassignedSessions(
             startTime: row.startTime ?? 0,
             spentTimeInHour: row.spentTimeInHour ?? 0,
             appCount: row.apps == null ? 0 : Object.keys(row.apps).length,
+            boardId: row.boardId,
         });
     }
 

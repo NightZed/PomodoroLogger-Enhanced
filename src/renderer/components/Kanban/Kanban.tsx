@@ -250,6 +250,8 @@ export const Kanban: FunctionComponent<Props> = React.memo(
             total: unassignedTotal,
             reload: reloadUnassigned,
             loadMore: loadMoreUnassigned,
+            loading: unassignedLoading,
+            failed: unassignedFailed,
             loadingMore: unassignedLoadingMore,
             hasMore: unassignedHasMore,
             loadRecord: loadUnassignedRecord,
@@ -789,6 +791,8 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                         rows={unassignedRows}
                         total={unassignedTotal}
                         hasMore={unassignedHasMore}
+                        loading={unassignedLoading}
+                        failed={unassignedFailed}
                         loadingMore={unassignedLoadingMore}
                         onLoadMore={() => {
                             void loadMoreUnassigned();

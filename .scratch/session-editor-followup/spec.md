@@ -1,65 +1,26 @@
-# 会话管理收尾
+# 会话管理的分页状态机合并
 
-状态：体验修复已完成（2026-12-05）；「合并未挂卡面板」的重构待做。
+状态：待做（2026-12-05）
 
-四提交审阅后的体验修复，以及把「未挂卡面板合并进通用列表」登记为后续重构。
+`useCardSessions` 与 `useUnassignedSessions` 现在是两套同构的分页状态机：
 
-## 背景：层级为什么会错
+- `loadedFor` 记住列表属于哪张卡 / 哪块板，不匹配时不显示上一份数据；
+- `requestRef` 丢弃被替换的响应；
+- `loadMore` 用 `rows.length` 作为 offset 追加；
+- `hasMore` 由 `rows.length < total` 推出；
+- 首屏加载态与「加载更多」分开表达。
 
-antd v6 的 `useZIndex` 会给容器组件自动分配 z-index：
+差别只有查询函数、页大小、摘要类型，以及未挂卡多一个 `failed`。合并成
+`usePagedSessions(fetchPage, { pageSize, enabled })`，两个 hook 变成薄包装。
 
-- 顶层 Modal：`zIndexPopupBase(1000) + 100 = 1100`；
-- 嵌套在另一个 Modal 里的 Modal：`父级 + 100`。
+## 要一并修的
 
-卡片会话弹窗是从卡片编辑器的 Modal 里打开的，于是它拿到 `1200`，盖住了桑基图（`LAYER.fullscreenView = 1050`）和项目/卡片选择器（`LAYER.picker = 1100`）。历史页与未挂卡面板只有一层 Modal（1100），桑基图 1050 本应也被盖住——那两处同样踩了这个问题，只是没有人同时打开过。
+- 卡片会话首屏失败仍会停在加载态（`loadedFor` 不更新）；合并时统一按未挂卡的
+  策略：首屏失败落错误态，加载更多失败保留现有行。
+- 卡片会话没有「记录读取失败」的提示，`SessionEditor` 的 `onRecordMissing`
+  只有未挂卡传。合并 hook 时决定是否把它下沉成默认行为。
 
-`layers.ts` 的 `modal: 1000` 记录的是 antd v5 的 seed 值，`layers.test.ts` 只镜像了 base，没有覆盖 v6 的容器偏移。
+## 不做
 
-## 修正
-
-- 与 chart / picker 同屏的弹窗显式固定 `zIndex = LAYER.modal`（1000），不再让 antd 递增：
-  - `CardEditor` 的外层 Modal；
-  - `SessionEditor` 的 Modal（历史页、未挂卡、卡片会话三处共用）。
-- 层序恢复为：弹窗 1000 → 桑基图 1050 → 选择器 1100；嵌套的会话弹窗与编辑器同层，靠挂载顺序在上。
-- `layers.ts` 注释补充 v6 的容器偏移；`layers.test.ts` 的镜像断言保留，并注明「显式固定的基准」。
-
-## 文案
-
-`kanban.cardEditor.actualSpentTime`：`实际用时（小时）` → `实际用时`（中英同步）。
-
-## 卡片会话去掉三态筛选
-
-卡片会话的列表按定义全部属于同一张卡：
-
-- 「未挂卡」只在草稿里取消挂卡后才有行；
-- 「无项目」只在脏数据或草稿改项目后有行。
-
-日常浏览用不到，而且「全部 / 未挂卡 / 无项目」放在「一张卡的会话」上会让人以为这里混着其它来源的数据。
-
-- `SessionEditor` 增加 `showFilters`（默认 `true`），卡片会话传 `false`，不渲染这段 Segmented；
-- 历史页保留三态。
-
-## 加载态
-
-打开弹窗时列表还没回来，`visibleRows.length === 0` 会先命中空态，显示「这张卡片还没有番茄钟会话」，加载完又消失。
-
-- `SessionEditor` 增加 `initialLoading`；列表为空且首屏请求在飞时显示共享的 `Loading`（转圈 + 「正在读取会话…」），不显示空态文案；
-- `CardSessionsDialog` 把 hook 的 `loading` 传进去（hook 在 `loadedFor` 不匹配时也算加载中，避免 effect 启动前闪一帧空态）；
-- 空态只在「请求结束且列表仍为空」时出现；请求失败同样落到空态（暂不区分错误）。
-
-## 后续重构（本次不做）
-
-`UnassignedPanel` 仍保留自己的一套草稿/行实现，与 `SessionEditor` 双份维护（行网格、删除标记、撤销、保存校验各一份）。合并需要：
-
-- 把「设置卡片」这个动作参数化进通用列表（未挂卡的常用操作，历史页没有）；
-- 统一行网格与保存校验；
-- 未挂卡的 `appCount` 列是否保留。
-
-单独一次重构，不和体验修复混在同一个提交里。
-
-## 测试
-
-- 文案：卡片编辑器第二列的 label 为「实际用时」。
-- 筛选：卡片会话不渲染三态；历史页仍渲染。
-- 加载：`loading` 且列表为空时不显示空态；加载完成且为空时显示空态。
-- 层级：由 `layers.test.ts` 的层序断言与显式 `zIndex` 的代码保证，不做 DOM 样式断言。
+UI 层的合并已完成：未挂卡面板现在是 `SessionEditor` 的薄包装，见
+`docs/architecture/kanban-data.md`。这次只动数据层，不改行、草稿与弹窗。

@@ -85,7 +85,7 @@ UI 是两步（选项目 → 选列表）共用一个 `AppModal`（`BoardListPic
 
 **按天管理**（`History/SessionDayEditor.tsx`）是 `components/SessionEditor` 的包装层：草稿 + 保存，删除是标记（行灰化 + 删除线，可取消）。改项目会清空该行卡片；批量设置卡片要求选中记录同属一个项目。有未保存改动时关闭要 `feedback.confirm`。保存成功后 History 与 Timer 一起刷新。行不是本地数组，而是由 `sessions` + 草稿差量派生：列表被替换（换卡片、重新加载）时旧行不会残留，加载下一页时草稿不丢；`listKey` 变化会清空草稿。
 
-**卡片会话**（`Kanban/CardSessions/`）从卡片编辑器的「实际用时」列打开：列内显示番茄圆点数量与已用时间，按钮进入该卡片的会话列表。数据来自 `listCardSessions({ cardId, offset, limit })`：读卡片 `session_ids`、投影列表需要的摘要（`apps` 不进列表，桑基图按 id 再读）、按 `startTime` 倒序，会话表里已不存在的悬空 id 跳过。每批 100 条，底部「加载更多」。
+**卡片会话**（`Kanban/CardSessions/`）从卡片编辑器的「实际用时」列打开：列内显示番茄圆点数量与已用时间，按钮进入该卡片的会话列表。数据来自 `listCardSessions({ cardId, offset, limit })`：读卡片 `session_ids`、投影列表需要的摘要（`apps` 不进列表，桑基图按 id 再读）、按 `startTime` 倒序，会话表里已不存在的悬空 id 跳过。每批 100 条，底部「加载更多」。列表已限定在一张卡内，所以不显示「全部 / 未挂卡 / 无项目」筛选；首屏未返回时显示加载占位，不把「这张卡片还没有番茄钟会话」先亮出来。
 
 **看板页「未挂卡的番茄」**（`Board/UnassignedPanel.tsx`）是同一个 `SessionEditor` 的薄包装，不再自带草稿与行实现：只把数据、标题、`formatDayTime` 与空态文案交给它，其余行为（草稿、项目/卡片选择器、放弃确认、保存后关闭）与另外两处一致；只有记录缺失的提示是未挂卡独有的。项目列可改（跨板会清空卡片），批量设置卡片跟随草稿里的项目，不再固定在当前看板。数据来自 `listUnassignedSessions({ boardId, offset, limit })`：用 `cards.session_ids` 建集合、查 `sessions WHERE board_id`、做差集；总数单独返回，列表每批 100 条，超出时底部「加载更多」。摘要要带 `boardId`：草稿靠它判断项目是否真的改了，缺了它「改回原项目」会被当成一次修改。**`boardId` 必须进 `findHistory` 的字段列表**：它在最后会用内存匹配器再过一遍投影后的文档，没选中的查询字段会让所有行被过滤掉。
 

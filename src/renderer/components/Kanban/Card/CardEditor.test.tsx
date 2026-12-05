@@ -53,6 +53,16 @@ describe('CardEditor close', () => {
         expect(screen.queryByText(/Create a new card/)).toBeNull();
     });
 
+    it('shows the pomodoro count and spent time instead of an editable actual time', async () => {
+        await openCardEditor(store, 'card-1');
+
+        // CARD has no sessions and no spent hours yet.
+        expect(screen.getByText('00h 00m')).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Manage pomodoros' })).toBeTruthy();
+        // The manual actual-time input and its unlock button are gone.
+        expect(screen.queryByRole('button', { name: 'Edit actual time' })).toBeNull();
+    });
+
     it('leaves the focus off the element that opened the editor', async () => {
         // Regression: rc-dialog's `focusTriggerAfterClose` hands the focus
         // back once the dialog closes. That element then matches

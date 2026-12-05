@@ -34,10 +34,6 @@ const setEstimatedTime = createAction(
     (_id: string, estimatedTime: number) => ({ payload: { _id, estimatedTime } })
 );
 
-const setActualTime = createAction('[Card]SET_ACTUAL_TIME', (_id: string, actualTime: number) => ({
-    payload: { _id, actualTime },
-}));
-
 const setLabels = createAction('[Card]SET_LABELS', (_id: string, labels: CardLabel[]) => ({
     payload: { _id, labels },
 }));
@@ -76,10 +72,6 @@ export const actions = {
     setEstimatedTime: (_id: string, estimatedTime: number) => async (dispatch: Dispatch) => {
         dispatch(setEstimatedTime(_id, estimatedTime));
         await db.update({ _id }, { $set: { 'spentTimeInHour.estimated': estimatedTime } });
-    },
-    setActualTime: (_id: string, actualTime: number) => async (dispatch: Dispatch) => {
-        dispatch(setActualTime(_id, actualTime));
-        await db.update({ _id }, { $set: { 'spentTimeInHour.actual': actualTime } });
     },
     setLabels: (_id: string, labels: CardLabel[]) => async (dispatch: Dispatch) => {
         dispatch(setLabels(_id, labels));
@@ -172,18 +164,6 @@ export const cardReducer = createReducer<CardsState>({}, (builder) => {
                     spentTimeInHour: {
                         actual: state[_id].spentTimeInHour.actual,
                         estimated: estimatedTime,
-                    },
-                },
-            };
-        })
-        .addCase(setActualTime, (state, { payload: { _id, actualTime } }) => {
-            return {
-                ...state,
-                [_id]: {
-                    ...state[_id],
-                    spentTimeInHour: {
-                        actual: actualTime,
-                        estimated: state[_id].spentTimeInHour.estimated,
                     },
                 },
             };

@@ -180,7 +180,6 @@ describe("Cards' actions", () => {
 
         await actions.addCard(_id, 'list', '0')(dispatch);
         expect(state[_id].title).toBe('0');
-        await actions.setActualTime(_id, 101)(dispatch);
         await actions.setEstimatedTime(_id, 110)(dispatch);
         await actions.setContent(_id, '8888')(dispatch);
         await actions.renameCard(_id, 'title')(dispatch);
@@ -188,10 +187,9 @@ describe("Cards' actions", () => {
         expect(state[_id].title).toBe('title');
         expect(state[_id].content).toBe('8888');
         expect(state[_id].labels).toStrictEqual([{ name: 'l', color: '#61bd4f' }]);
-        expect(state[_id].spentTimeInHour.actual).toBe(101);
         expect(state[_id].spentTimeInHour.estimated).toBe(110);
         await actions.addActualTime(_id, 90)(dispatch);
-        expect(state[_id].spentTimeInHour.actual).toBe(191);
+        expect(state[_id].spentTimeInHour.actual).toBe(90);
         await actions.deleteCard(_id, 'list')(dispatch);
         expect(state[_id]).toBeUndefined();
     });

@@ -6,7 +6,7 @@ import { actions, CardActionTypes } from './action';
 import { actions as kanbanActions } from '../action';
 import { actions as timerActions, TimerActionTypes } from '../../Timer/action';
 import { RootState } from '../../../reducers';
-import { genMapDispatchToProp, matchParent } from '../../../utils';
+import { genMapDispatchToProp, formatTime, matchParent } from '../../../utils';
 import { Button, Col, DatePicker, Form, Input, InputNumber, Row, Tabs } from 'antd';
 import { Hint } from '../../../../components/common/Hint/Hint';
 import { AppModal } from '../../AppModal';
@@ -25,6 +25,8 @@ import { CreatedTime } from '../style/CreatedTime';
 import { formatTimeYmdHm } from '../../Visualization/Timeline';
 import { LabelEditor } from './LabelEditor';
 import { CardMoveDialog } from '../CardMoveDialog';
+import { CardSessionsDialog } from '../CardSessions/CardSessionsDialog';
+import { PomodoroDot } from '../../Visualization/PomodoroDot';
 import { useI18n } from '../../../i18n';
 import tomatoSvg from '../../../../res/tomato.svg';
 import {
@@ -145,7 +147,6 @@ interface FormData {
     content: string;
     /** Minutes: the field is entered in hours, minutes or pomodoros. */
     estimatedMinutes?: number;
-    actualTime?: number;
     completedTime?: Dayjs;
 }
 
@@ -177,26 +178,32 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
     useEffect(() => {
         lastIsCreating.current = isCreating;
     }, [isCreating]);
+    const initializedOpen = useRef(false);
     useEffect(() => {
         if (!visible) {
+            initializedOpen.current = false;
             setLinkModalVisible(false);
             setMoveOpen(false);
             pendingLinkRef.current = null;
             return;
         }
+        // Initialize once per open, not on every `card` change: saving the
+        // session dialog rewrites this card in the store, and resetting the
+        // form then would discard the title/content the user is still typing.
+        if (initializedOpen.current) {
+            return;
+        }
+        initializedOpen.current = true;
 
-        setIsEditingActualTime(false);
         if (card) {
             setShowMarkdownPreview(false);
             const time = card.spentTimeInHour.estimated;
-            const actual = card.spentTimeInHour.actual;
             setCardContent(card.content);
             setCardLabels(card.labels ? card.labels : []);
             setFieldsValue({
                 title: card.title,
                 content: card.content,
                 estimatedMinutes: hoursToMinutes(time),
-                actualTime: actual ? actual : undefined,
                 completedTime: card.completedTime ? dayjs(card.completedTime) : undefined,
             } as FormData);
         } else {
@@ -207,7 +214,6 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                 title: '',
                 content: '',
                 estimatedMinutes: undefined,
-                actualTime: undefined,
                 completedTime: undefined,
             } as FormData);
         }
@@ -246,12 +252,12 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         });
     }, [card, onDelete]);
 
-    const [isEditingActualTime, setIsEditingActualTime] = useState(false);
     const titleRef = useRef<any>(null);
     const contentRef = useRef<any>(null);
 
     const [linkModalVisible, setLinkModalVisible] = useState(false);
     const [moveOpen, setMoveOpen] = useState(false);
+    const [sessionsOpen, setSessionsOpen] = useState(false);
     const [linkUrl, setLinkUrl] = useState('');
     const [linkText, setLinkText] = useState('');
     const linkUrlInputRef = useRef<any>(null);
@@ -484,10 +490,6 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         linkUrlInputRef.current?.focus();
     }, [linkUrl, confirmLink]);
 
-    const onSwitchIsEditing = () => {
-        setIsEditingActualTime(!isEditingActualTime);
-    };
-
     const switchEstimateUnit = () => {
         const next = nextEstimateUnit(estimateUnit);
         rememberEstimateUnit(next);
@@ -495,13 +497,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         setEstimateUnit(next);
     };
 
-    const saveValues = async ({
-        title,
-        content,
-        estimatedMinutes,
-        actualTime,
-        completedTime,
-    }: FormData) => {
+    const saveValues = async ({ title, content, estimatedMinutes, completedTime }: FormData) => {
         const time = minutesToHours(estimatedMinutes);
         // NOTE: no setCardContent here - the preview text is already kept in
         // sync by the textarea onChange / tab switch / link insertion paths,
@@ -533,10 +529,6 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             props.setContent(card._id, content);
             props.setEstimatedTime(card._id, time);
             props.setLabels(card._id, cardLabels);
-
-            if (actualTime !== undefined) {
-                props.setActualTime(card._id, actualTime);
-            }
 
             // only touch the DB when the stamp actually changed; an empty
             // picker clears it (undefined removes the field)
@@ -1027,27 +1019,21 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                             {thisIsCreating ? undefined : (
                                 <Form.Item label={t('kanban.cardEditor.actualSpentTime')}>
                                     <FieldRow>
-                                        <Form.Item name="actualTime" noStyle>
-                                            <InputNumber
-                                                disabled={!isEditingActualTime}
-                                                precision={2}
-                                                min={0}
-                                                step={0.2}
-                                                placeholder={t('kanban.cardEditor.actualTime')}
-                                            />
-                                        </Form.Item>
-                                        <Hint label={t('kanban.cardEditor.toggleActualTime')}>
+                                        <PomodoroDot num={card?.sessionIds.length ?? 0} />
+                                        <span
+                                            style={{
+                                                fontSize: 13,
+                                                color: 'var(--pl-text-secondary)',
+                                            }}
+                                        >
+                                            {formatTime(card?.spentTimeInHour.actual ?? 0)}
+                                        </span>
+                                        <Hint label={t('kanban.cardEditor.manageSessions')}>
                                             <Button
-                                                icon={
-                                                    <Icon
-                                                        type={
-                                                            isEditingActualTime ? 'unlock' : 'lock'
-                                                        }
-                                                    />
-                                                }
                                                 shape={'circle'}
-                                                onClick={onSwitchIsEditing}
-                                                aria-label={t('kanban.cardEditor.toggleActualTime')}
+                                                icon={<Icon type={'inbox'} />}
+                                                onClick={() => setSessionsOpen(true)}
+                                                aria-label={t('kanban.cardEditor.manageSessions')}
                                             />
                                         </Hint>
                                     </FieldRow>
@@ -1121,6 +1107,11 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                 sourceListId={listId}
                 onClose={() => setMoveOpen(false)}
                 onMoved={onCancel}
+            />
+            <CardSessionsDialog
+                open={sessionsOpen}
+                cardId={card?._id}
+                onClose={() => setSessionsOpen(false)}
             />
         </AppModal>
     );

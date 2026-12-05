@@ -91,6 +91,8 @@ UI 是两步（选项目 → 选列表）共用一个 `AppModal`（`BoardListPic
 
 **选择器**：项目、卡片、列表都是弹窗而不是下拉（要承载搜索、排序与隐藏标记）。宽高走 `components/dialogLayout.ts` 的共享常量（`DAY_EDITOR_WIDTH` / `DIALOG_BODY_HEIGHT` / `DIALOG_BODY_MAX_HEIGHT`）——它们与按天弹窗只隔一次点击，尺寸不同会被读成窗口在跳。测试不要断言像素：jsdom 没有布局，写死 `860px` 只会钉住今天的设计。
 
+项目选择器默认不提供「无项目」，只有会话编辑器在开发构建（`__DEV__`）里打开它：生产用户把一个会话放进没有看板的状态后，除了历史页很难再找到它。
+
 桑基图是全屏覆盖层（层序在 `components/layers.ts` 的 `LAYER` 里定，高于 `AppModal`）。Esc 用 document 捕获阶段处理并 `stopPropagation`，否则一次 Esc 既关图、又落到 rc-dialog 上触发弹窗的未保存确认。
 
 ## 检查与修复数据

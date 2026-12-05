@@ -24,3 +24,20 @@
 
 UI 层的合并已完成：未挂卡面板现在是 `SessionEditor` 的薄包装，见
 `docs/architecture/kanban-data.md`。这次只动数据层，不改行、草稿与弹窗。
+
+## 其它已登记
+
+- `SessionEditor` 的调用方差异开关（`showFilters` / `wideTime` / `initialLoading` /
+  `onRecordMissing`）会继续增加；下一次新增变体前先考虑拆成变体或把行配置收进
+  一个对象，不要继续加 flag。
+- `UnassignedSessionSummary` 与 `SessionSummary` 字段重复（前者多 `appCount`、
+  少 `efficiency`），可复用后者。
+- `UnassignedPanel` 的 `applyEdits` 用空函数兜底，漏接时会「保存成功但不更新
+  store」；应改成必填，测试补一个 `jest.fn()`。
+
+## 无项目会话的管理
+
+生产环境已隐藏项目选择弹窗的「无项目」按钮，但无项目会话仍会从其它路径产生
+（旧版本、导入数据、计时没有选项目、删除当前看板）。历史页可以按天筛选并批量
+改项目，缺的是跨天的统一入口。下一步要给这些会话一个可管理的位置，再决定
+「无项目」这个状态是否保留。

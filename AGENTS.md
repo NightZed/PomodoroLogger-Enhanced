@@ -220,11 +220,13 @@ pnpm run dist-win # 或 dist-mac / dist-linux / dist-all（每个都是独立脚
 
 - 需求有歧义或关键信息缺失时，**先追问、后动手**：不确定要改什么就提问澄清，弄清楚需求之前不要开始改代码；基于猜测写出的代码返工成本高于一次提问。
 - 提交信息必须符合 Conventional Commits（commitlint）；类型决定 semantic-release 的版本号。
+- 用户可感知的改动才用 `feat` / `fix` / `perf`：它们进发布说明、决定版本号（`feat` minor，其余 patch）。内部重构、测试、文档、构建、依赖用 `refactor` / `test` / `docs` / `chore` / `build` / `ci`——这些默认 hidden，不进发布说明。把内部改动写成 `fix` 会让用户读到一条看不懂的「修复」，下次发布还会再出现一次。
 - `type` 和 `scope` 保持英文小写（`fix(timer): …`）。
   Husky + lint-staged 会对暂存文件跑 prettier 和 `eslint --fix`。
 - 撤销未推送的提交要重写，而不是 revert：`git reset --soft <base>`（工作可丢弃时用 `git reset --hard`），然后重新提交想要的改动。
   `revert:` 不是 semantic-release 认识的类型，所以 revert 提交会往 changelog 里加一条发版根本不需要的记录，而被它抵消的那条又会留下来，描述一个已经不再发布的功能。
   `git status -sb` 会告诉你这些提交是否还在本地（`ahead N`）；一旦到了 `origin`，就什么都不要重写，改用 revert。
+- 刚提交完就发现 bug：还没推送时并进引入它的那条提交（HEAD 用 `commit --amend`，更早用 `rebase`），修复点写进该提交正文；不要新开一条「修上一条」——发布说明会多出「引入 + 修复」两条噪音，历史里也会留一个已知坏掉的中间状态。已推送就新建提交，类型按这次修复是否可感知选 `fix` 或 `chore`。
 
 ## Agent skills
 

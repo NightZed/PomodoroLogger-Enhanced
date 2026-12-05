@@ -75,6 +75,7 @@ import {
     assertString,
     assertTrayMenuItems,
     assertUnassignedSessionsQuery,
+    assertCardSessionsQuery,
     assertOneOf,
 } from './validate';
 import type { Validator } from './validate';
@@ -84,14 +85,18 @@ import { moveCardInBoard } from '../db/cardDrag';
 import { repairData, scanDataIssues } from '../db/dataRepair';
 import { recalibrateSessionHours, scanSessionHours } from '../db/sessionHours';
 import { recordFinishedSession } from '../db/finishedSession';
-import { applySessionEdits, listUnassignedSessions } from '../db/sessionEdits';
+import { applySessionEdits, listCardSessions, listUnassignedSessions } from '../db/sessionEdits';
 import type { DeleteKanbanItemsPayload } from '../../shared/kanbanDeletion';
 import type { MoveCardPayload } from '../../shared/cardMove';
 import type { MoveCardInBoardPayload } from '../../shared/cardDrag';
 import type { DataRepairPayload } from '../../shared/dataRepair';
 import type { RecalibrateSessionHoursOptions } from '../../shared/sessionHours';
 import type { FinishedSessionPayload } from '../../shared/finishedSession';
-import type { SessionEdit, UnassignedSessionsQuery } from '../../shared/sessionEdits';
+import type {
+    SessionEdit,
+    CardSessionsQuery,
+    UnassignedSessionsQuery,
+} from '../../shared/sessionEdits';
 
 /**
  * Only the page loaded into the app window may talk to these channels. The
@@ -745,6 +750,9 @@ export function initialize() {
         (query: UnassignedSessionsQuery) => listUnassignedSessions(query),
         [assertUnassignedSessionsQuery]
     );
+    handle(IpcEventName.ListCardSessions, (query: CardSessionsQuery) => listCardSessions(query), [
+        assertCardSessionsQuery,
+    ]);
     handle(IpcEventName.MoveCardToBoard, (payload: MoveCardPayload) => moveCardToBoard(payload), [
         assertMoveCardPayload,
     ]);

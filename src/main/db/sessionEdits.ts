@@ -4,9 +4,12 @@ import { roundHours } from '../../shared/hours';
 import type { Card, KanbanBoard, List } from '../../renderer/components/Kanban/type';
 import type { PomodoroRecord } from '../../renderer/monitor/type';
 import type {
+    CardSessionsQuery,
+    CardSessionsResult,
     EditedSession,
     SessionEdit,
     SessionEditsResult,
+    SessionSummary,
     UnassignedSessionSummary,
     UnassignedSessionsQuery,
     UnassignedSessionsResult,
@@ -14,6 +17,8 @@ import type {
 
 const DEFAULT_UNASSIGNED_LIMIT = 200;
 const MAX_UNASSIGNED_LIMIT = 500;
+const DEFAULT_CARD_SESSIONS_LIMIT = 100;
+const MAX_CARD_SESSIONS_LIMIT = 500;
 
 /**
  * Applies the session editor's draft in one transaction.
@@ -322,6 +327,55 @@ export async function listUnassignedSessions(
 
     const requested = query.limit ?? DEFAULT_UNASSIGNED_LIMIT;
     const limit = Math.min(MAX_UNASSIGNED_LIMIT, Math.max(1, Math.trunc(requested)));
+    const offset = Math.max(0, Math.trunc(query.offset ?? 0));
 
-    return { total: unassigned.length, sessions: unassigned.slice(0, limit) };
+    return { total: unassigned.length, sessions: unassigned.slice(offset, offset + limit) };
+}
+
+/**
+ * Sessions one card counts, newest first.
+ *
+ * The reference only exists on the card (`sessionIds`), and the card is the
+ * source of truth even when the session row is gone: dangling ids are skipped
+ * here instead of being shown as empty rows -- "check and repair" is where
+ * they get cleaned up.
+ *
+ * Returns summaries only: the list never renders app detail, and the Sankey
+ * reads a full record by id when the user asks for one. `apps` is one of the
+ * largest columns, so projecting it out is what keeps a page of 100 cheap.
+ */
+export async function listCardSessions(query: CardSessionsQuery): Promise<CardSessionsResult> {
+    await loadDBs(['sessionDB', 'cardsDB']);
+
+    const cardsRepo = DBs.cardsDB as unknown as SqliteRepository;
+    const sessionsRepo = DBs.sessionDB as unknown as SqliteRepository;
+
+    const cards = await cardsRepo.find({ _id: query.cardId });
+    const ids = Array.from(new Set<string>(cards[0]?.sessionIds ?? []));
+    if (ids.length === 0) {
+        return { total: 0, sessions: [] };
+    }
+
+    const rows = await sessionsRepo.findHistory({ _id: { $in: ids } }, [
+        'startTime',
+        'spentTimeInHour',
+        'efficiency',
+        'boardId',
+    ]);
+
+    rows.sort((a, b) => (b.startTime ?? 0) - (a.startTime ?? 0));
+
+    const requested = query.limit ?? DEFAULT_CARD_SESSIONS_LIMIT;
+    const limit = Math.min(MAX_CARD_SESSIONS_LIMIT, Math.max(1, Math.trunc(requested)));
+    const offset = Math.max(0, Math.trunc(query.offset ?? 0));
+
+    const sessions: SessionSummary[] = rows.slice(offset, offset + limit).map((row) => ({
+        _id: row._id,
+        startTime: row.startTime ?? 0,
+        spentTimeInHour: row.spentTimeInHour ?? 0,
+        efficiency: row.efficiency,
+        boardId: row.boardId,
+    }));
+
+    return { total: rows.length, sessions };
 }

@@ -10,7 +10,11 @@ import type { MoveCardInBoardPayload } from '../../shared/cardDrag';
 import type { FinishedSessionPayload } from '../../shared/finishedSession';
 import type { DataRepairPayload } from '../../shared/dataRepair';
 import type { RecalibrateSessionHoursOptions } from '../../shared/sessionHours';
-import type { SessionEdit, UnassignedSessionsQuery } from '../../shared/sessionEdits';
+import type {
+    CardSessionsQuery,
+    SessionEdit,
+    UnassignedSessionsQuery,
+} from '../../shared/sessionEdits';
 
 /**
  * Small runtime validators for the preload boundary. TypeScript disappears at
@@ -217,7 +221,46 @@ export function assertUnassignedSessionsQuery(value: unknown): UnassignedSession
         limit = Math.trunc(query.limit);
     }
 
-    return { boardId, limit };
+    let offset: number | undefined;
+    if (query.offset !== undefined) {
+        if (
+            typeof query.offset !== 'number' ||
+            !Number.isFinite(query.offset) ||
+            query.offset < 0
+        ) {
+            throw new TypeError('listUnassignedSessions.offset must be a non-negative number');
+        }
+        offset = Math.trunc(query.offset);
+    }
+
+    return { boardId, limit, offset };
+}
+
+export function assertCardSessionsQuery(value: unknown): CardSessionsQuery {
+    const query = assertPlainObject(value, 'listCardSessions query');
+    const cardId = assertString(query.cardId, 'listCardSessions.cardId', 200);
+
+    let limit: number | undefined;
+    if (query.limit !== undefined) {
+        if (typeof query.limit !== 'number' || !Number.isFinite(query.limit) || query.limit < 1) {
+            throw new TypeError('listCardSessions.limit must be a positive number');
+        }
+        limit = Math.trunc(query.limit);
+    }
+
+    let offset: number | undefined;
+    if (query.offset !== undefined) {
+        if (
+            typeof query.offset !== 'number' ||
+            !Number.isFinite(query.offset) ||
+            query.offset < 0
+        ) {
+            throw new TypeError('listCardSessions.offset must be a non-negative number');
+        }
+        offset = Math.trunc(query.offset);
+    }
+
+    return { cardId, limit, offset };
 }
 
 /**

@@ -37,6 +37,8 @@ import type {
     SessionHoursReport,
 } from '../shared/sessionHours';
 import type {
+    CardSessionsQuery,
+    CardSessionsResult,
     SessionEdit,
     SessionEditsResult,
     UnassignedSessionsQuery,
@@ -111,6 +113,8 @@ const api: ExposedAPI = {
         invoke<SessionEditsResult>(IpcEventName.ApplySessionEdits, edits),
     [IpcEventName.ListUnassignedSessions]: (query: UnassignedSessionsQuery) =>
         invoke<UnassignedSessionsResult>(IpcEventName.ListUnassignedSessions, query),
+    [IpcEventName.ListCardSessions]: (query: CardSessionsQuery) =>
+        invoke<CardSessionsResult>(IpcEventName.ListCardSessions, query),
     [IpcEventName.MoveCardToBoard]: (payload: MoveCardPayload) =>
         invoke<CardMoveResult>(IpcEventName.MoveCardToBoard, payload),
     [IpcEventName.MoveCardInBoard]: (payload: MoveCardInBoardPayload) =>

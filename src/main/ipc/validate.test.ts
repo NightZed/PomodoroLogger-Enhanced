@@ -11,6 +11,7 @@ import {
     assertTrayIconPayload,
     assertTrayMenuItems,
     assertUnassignedSessionsQuery,
+    assertCardSessionsQuery,
 } from './validate';
 
 describe('IPC validators', () => {
@@ -81,12 +82,24 @@ describe('IPC validators', () => {
 
     it('checks the unassigned-sessions query', () => {
         expect(assertUnassignedSessionsQuery(undefined)).toEqual({});
-        expect(assertUnassignedSessionsQuery({ boardId: 'b1', limit: 10 })).toEqual({
+        expect(assertUnassignedSessionsQuery({ boardId: 'b1', limit: 10, offset: 20 })).toEqual({
             boardId: 'b1',
             limit: 10,
+            offset: 20,
         });
         expect(() => assertUnassignedSessionsQuery({ limit: 0 })).toThrow(TypeError);
         expect(() => assertUnassignedSessionsQuery({ limit: Infinity })).toThrow(TypeError);
+        expect(() => assertUnassignedSessionsQuery({ offset: -1 })).toThrow(TypeError);
+    });
+
+    it('checks the card-sessions query', () => {
+        expect(assertCardSessionsQuery({ cardId: 'c1', offset: 100 })).toEqual({
+            cardId: 'c1',
+            offset: 100,
+        });
+        expect(() => assertCardSessionsQuery({})).toThrow(TypeError);
+        expect(() => assertCardSessionsQuery({ cardId: 'c1', offset: -1 })).toThrow(TypeError);
+        expect(() => assertCardSessionsQuery({ cardId: 'c1', limit: 0 })).toThrow(TypeError);
     });
 
     it('checks the card-move payload', () => {

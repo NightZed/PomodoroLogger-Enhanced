@@ -42,6 +42,8 @@ export interface UnassignedSessionsQuery {
     boardId?: string;
     /** Page size. The total is always returned separately. */
     limit?: number;
+    /** Rows to skip before this page; the list loads one page at a time. */
+    offset?: number;
 }
 
 export interface UnassignedSessionSummary {
@@ -54,4 +56,24 @@ export interface UnassignedSessionSummary {
 export interface UnassignedSessionsResult {
     total: number;
     sessions: UnassignedSessionSummary[];
+}
+
+/** The fields a session list shows; the `apps` breakdown is read on demand. */
+export interface SessionSummary {
+    _id: string;
+    startTime: number;
+    spentTimeInHour: number;
+    efficiency?: number;
+    boardId?: string;
+}
+
+export interface CardSessionsQuery {
+    cardId: string;
+    offset?: number;
+    limit?: number;
+}
+
+export interface CardSessionsResult {
+    total: number;
+    sessions: SessionSummary[];
 }

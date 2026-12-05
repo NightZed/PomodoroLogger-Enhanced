@@ -1,5 +1,5 @@
 import { DBs, loadDBs, runInTransaction } from './index';
-import { applySessionEdits, listUnassignedSessions } from './sessionEdits';
+import { applySessionEdits, listCardSessions, listUnassignedSessions } from './sessionEdits';
 import type { Card, KanbanBoard, List } from '../../renderer/components/Kanban/type';
 
 const repo = (name: 'cardsDB' | 'listsDB' | 'kanbanDB' | 'moveDB' | 'sessionDB') =>
@@ -224,5 +224,56 @@ describe('listUnassignedSessions', () => {
 
         const result = await listUnassignedSessions({ boardId: 'b1' });
         expect(result.sessions[0]).toMatchObject({ _id: 's4', appCount: 2 });
+    });
+
+    it('pages through the list with an offset', async () => {
+        const first = await listUnassignedSessions({ limit: 1, offset: 0 });
+        const second = await listUnassignedSessions({ limit: 1, offset: 1 });
+
+        expect(first.total).toBe(2);
+        expect(first.sessions.map((session) => session._id)).toStrictEqual(['s3']);
+        expect(second.total).toBe(2);
+        expect(second.sessions.map((session) => session._id)).toStrictEqual(['s2']);
+    });
+});
+
+describe('listCardSessions', () => {
+    beforeEach(async () => {
+        await loadDBs(['cardsDB', 'listsDB', 'kanbanDB', 'moveDB', 'sessionDB']);
+        clearAll();
+        await seed();
+    });
+
+    it('lists the sessions a card counts, newest first', async () => {
+        await repo('cardsDB').insert(card('c9', ['s1', 's2', 's3'], 3));
+
+        const result = await listCardSessions({ cardId: 'c9' });
+
+        expect(result.total).toBe(3);
+        expect(result.sessions.map((session) => session._id)).toStrictEqual(['s3', 's2', 's1']);
+    });
+
+    it('returns the total separately from the page', async () => {
+        await repo('cardsDB').insert(card('c9', ['s1', 's2', 's3'], 3));
+
+        const result = await listCardSessions({ cardId: 'c9', limit: 2, offset: 1 });
+
+        expect(result.total).toBe(3);
+        expect(result.sessions.map((session) => session._id)).toStrictEqual(['s2', 's1']);
+    });
+
+    it('skips session ids the sessions table no longer has', async () => {
+        await repo('cardsDB').insert(card('c9', ['s1', 'gone'], 1));
+
+        const result = await listCardSessions({ cardId: 'c9' });
+
+        expect(result.total).toBe(1);
+        expect(result.sessions.map((session) => session._id)).toStrictEqual(['s1']);
+    });
+
+    it('returns an empty page for a card that counts nothing', async () => {
+        const result = await listCardSessions({ cardId: 'c2' });
+
+        expect(result).toStrictEqual({ total: 0, sessions: [] });
     });
 });

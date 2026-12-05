@@ -24,6 +24,8 @@ import type {
 } from '../../shared/sessionHours';
 
 import type {
+    CardSessionsQuery,
+    CardSessionsResult,
     SessionEdit,
     SessionEditsResult,
     UnassignedSessionsQuery,
@@ -50,6 +52,8 @@ export enum IpcEventName {
     ApplySessionEdits = 'applySessionEdits',
     /** Lists sessions that no card counts, newest first. */
     ListUnassignedSessions = 'listUnassignedSessions',
+    /** Lists the sessions one card counts, newest first. */
+    ListCardSessions = 'listCardSessions',
     /** Moves one card to another list, migrating its sessions' project. */
     MoveCardToBoard = 'moveCardToBoard',
     /** Reorders / re-columns one card inside a board, in one transaction. */
@@ -378,6 +382,7 @@ export type ExposedAPI = {
     [IpcEventName.ListUnassignedSessions](
         query: UnassignedSessionsQuery
     ): Promise<UnassignedSessionsResult>;
+    [IpcEventName.ListCardSessions](query: CardSessionsQuery): Promise<CardSessionsResult>;
     [IpcEventName.MoveCardToBoard](payload: MoveCardPayload): Promise<CardMoveResult>;
     [IpcEventName.MoveCardInBoard](payload: MoveCardInBoardPayload): Promise<CardMoveResult>;
     [IpcEventName.ScanDataIssues](): Promise<DataIssuesReport>;

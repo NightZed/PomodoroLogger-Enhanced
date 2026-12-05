@@ -11,10 +11,18 @@ import { DBs, loadDBs } from '../src/main/db';
 import { deleteKanbanItems } from '../src/main/db/kanbanDeletion';
 import { moveCardInBoard } from '../src/main/db/cardDrag';
 import { recordFinishedSession } from '../src/main/db/finishedSession';
-import { applySessionEdits, listUnassignedSessions } from '../src/main/db/sessionEdits';
+import {
+    applySessionEdits,
+    listCardSessions,
+    listUnassignedSessions,
+} from '../src/main/db/sessionEdits';
 import type { DeleteKanbanItemsPayload } from '../src/shared/kanbanDeletion';
 import type { FinishedSessionPayload } from '../src/shared/finishedSession';
-import type { SessionEdit, UnassignedSessionsQuery } from '../src/shared/sessionEdits';
+import type {
+    CardSessionsQuery,
+    SessionEdit,
+    UnassignedSessionsQuery,
+} from '../src/shared/sessionEdits';
 import type { DbName } from '../src/main/db/types';
 
 const api = (window as any).api ?? {};
@@ -49,6 +57,7 @@ api.deleteKanbanItems = (payload: DeleteKanbanItemsPayload) => deleteKanbanItems
  */
 api.applySessionEdits = (edits: SessionEdit[]) => applySessionEdits(edits);
 api.listUnassignedSessions = (query: UnassignedSessionsQuery) => listUnassignedSessions(query);
+api.listCardSessions = (query: CardSessionsQuery) => listCardSessions(query);
 
 /**
  * Dragging now writes through one transaction in the main process. Point the

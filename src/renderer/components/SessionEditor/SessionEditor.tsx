@@ -9,6 +9,7 @@ import { PickerFooter } from '../Kanban/PickerFooter';
 import { Hint } from '../../../components/common/Hint/Hint';
 import { ProjectPicker } from '../Kanban/ProjectPicker';
 import { useI18n } from '../../i18n';
+import { to2digits } from '../../utils';
 import { PomodoroNumView } from '../Timer/PomodoroNumView';
 import type { PomodoroRecord } from '../../monitor/type';
 import type { CardsState } from '../Kanban/Card/action';
@@ -29,6 +30,7 @@ interface DraftRow {
     _id: string;
     startTime: number;
     spentTimeInHour: number;
+    efficiency?: number;
     boardId?: string;
     cardId?: string;
     originalBoardId?: string;
@@ -36,15 +38,29 @@ interface DraftRow {
     deleted: boolean;
 }
 
+/**
+ * What the user changed on one row. Rows themselves are derived from
+ * `props.sessions`, so replacing the list (a new card, a refreshed day) can
+ * never leave an old row behind -- the bug a stored row array had.
+ */
+interface DraftDelta {
+    /** `null` detaches; absent leaves the stored value. */
+    cardId?: string | null;
+    boardId?: string | null;
+    deleted?: boolean;
+}
+
+const isEmptyDelta = (delta: DraftDelta): boolean =>
+    delta.cardId === undefined && delta.boardId === undefined && !delta.deleted;
+
 export interface SessionEditorProps {
     open: boolean;
     /** Dialog title: a day for the History editor, a card name elsewhere. */
     title: string;
-    /**
-     * Rows to show. Only ever grows while the dialog is open (a "load more"
-     * appends a page); rows already carrying a draft are kept as they are.
-     */
+    /** Rows to show. Replacing it resets the draft when `listKey` changes. */
     sessions: SessionSummary[];
+    /** Identifies the list (a card id, a day); a new value drops the draft. */
+    listKey?: string;
     boards: KanbanBoardState;
     cards: CardsState;
     /** Copies the transaction's card/board state into the store. */
@@ -70,7 +86,8 @@ export interface SessionEditorProps {
     /** Empty-list text; the day editor's "no records on this day" by default. */
     emptyLabel?: string;
     onClose: () => void;
-    onSaved: () => void;
+    /** Called after a successful transaction, before the dialog closes. */
+    onSaved?: () => void;
 }
 
 type PickerState =
@@ -174,11 +191,9 @@ const LoadMore = styled.div`
     padding: 10px 0;
 `;
 
-const pad = (value: number): string => (value < 10 ? `0${value}` : String(value));
-
 const defaultTimeLabel = (timestamp: number): string => {
     const date = new Date(timestamp);
-    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return `${to2digits(date.getHours())}:${to2digits(date.getMinutes())}`;
 };
 
 /**
@@ -200,59 +215,68 @@ const indexCardsBySession = (cards: CardsState): Map<string, string[]> => {
     return index;
 };
 
-const buildRows = (sessions: SessionSummary[], cards: CardsState): DraftRow[] => {
-    const index = indexCardsBySession(cards);
-
-    return sessions.map((session) => {
-        const cardIds = index.get(session._id) ?? [];
-        return {
-            _id: session._id,
-            startTime: session.startTime,
-            spentTimeInHour: session.spentTimeInHour,
-            boardId: session.boardId,
-            cardId: cardIds[0],
-            originalBoardId: session.boardId,
-            originalCardIds: cardIds,
-            deleted: false,
-        };
-    });
-};
-
 export const SessionEditor = (props: SessionEditorProps) => {
     const { t } = useI18n();
-    const [rows, setRows] = React.useState<DraftRow[]>([]);
+    const [draft, setDraft] = React.useState<Map<string, DraftDelta>>(new Map());
     const [selected, setSelected] = React.useState<Set<string>>(new Set());
     const [filter, setFilter] = React.useState<Filter>('all');
     const [picker, setPicker] = React.useState<PickerState>(undefined);
     const [saving, setSaving] = React.useState(false);
 
+    const lastListKey = React.useRef<string | undefined>(undefined);
     const wasOpen = React.useRef(false);
     /**
-     * One effect for both "first open" and "a page arrived": the draft rows
-     * are rebuilt on open and only appended to afterwards, so a load-more
-     * never throws away picks, checks or deletion marks already made.
+     * The draft is only reset, never rebuilt row by row: rows are derived from
+     * `props.sessions`, so a replaced list (another card, a day that reloaded)
+     * cannot keep rows that are no longer in it, while a page appended by
+     * "load more" keeps every check and pick already made.
      */
     React.useEffect(() => {
         if (!props.open) {
             wasOpen.current = false;
-            return;
-        }
-        if (!wasOpen.current) {
-            wasOpen.current = true;
-            setRows(buildRows(props.sessions, props.cards));
+            lastListKey.current = undefined;
+            setDraft(new Map());
             setSelected(new Set());
-            setFilter('all');
             setPicker(undefined);
             return;
         }
-        setRows((current) => {
-            const known = new Set(current.map((row) => row._id));
-            const additions = props.sessions.filter((session) => !known.has(session._id));
-            return additions.length === 0
-                ? current
-                : current.concat(buildRows(additions, props.cards));
-        });
-    }, [props.open, props.sessions, props.cards]);
+        if (!wasOpen.current || lastListKey.current !== props.listKey) {
+            wasOpen.current = true;
+            lastListKey.current = props.listKey;
+            setDraft(new Map());
+            setSelected(new Set());
+            setFilter('all');
+            setPicker(undefined);
+        }
+    }, [props.open, props.listKey]);
+
+    const cardIndex = React.useMemo(() => indexCardsBySession(props.cards), [props.cards]);
+
+    const rows: DraftRow[] = React.useMemo(
+        () =>
+            props.sessions.map((session) => {
+                const delta = draft.get(session._id);
+                const originalCardIds = cardIndex.get(session._id) ?? [];
+                return {
+                    _id: session._id,
+                    startTime: session.startTime,
+                    spentTimeInHour: session.spentTimeInHour,
+                    efficiency: session.efficiency,
+                    boardId:
+                        delta?.boardId !== undefined
+                            ? (delta.boardId ?? undefined)
+                            : session.boardId,
+                    cardId:
+                        delta?.cardId !== undefined
+                            ? (delta.cardId ?? undefined)
+                            : originalCardIds[0],
+                    originalBoardId: session.boardId,
+                    originalCardIds,
+                    deleted: delta?.deleted === true,
+                };
+            }),
+        [props.sessions, draft, cardIndex]
+    );
 
     const cardTitle = React.useCallback(
         (cardId?: string): string => {
@@ -332,21 +356,22 @@ export const SessionEditor = (props: SessionEditorProps) => {
             return;
         }
         const ids = new Set(picker.rowIds);
-        setRows((current) =>
-            current.map((row) => {
-                if (!ids.has(row._id)) {
-                    return row;
-                }
+        setDraft((current) => {
+            const next = new Map(current);
+            for (const id of ids) {
+                const row = rows.find((candidate) => candidate._id === id);
+                const previous = next.get(id) ?? {};
                 // Going back to the original project restores its original
                 // card; a different project drops the card (it cannot follow).
-                const sameBoard = boardId === row.originalBoardId;
-                return {
-                    ...row,
-                    boardId,
-                    cardId: sameBoard ? row.originalCardIds[0] : undefined,
-                };
-            })
-        );
+                const sameBoard = boardId === row?.originalBoardId;
+                next.set(id, {
+                    ...previous,
+                    boardId: boardId ?? null,
+                    cardId: sameBoard ? undefined : null,
+                });
+            }
+            return next;
+        });
         setPicker(undefined);
     };
 
@@ -354,9 +379,32 @@ export const SessionEditor = (props: SessionEditorProps) => {
         if (picker?.kind !== 'card') {
             return;
         }
-        const ids = new Set(picker.rowIds);
-        setRows((current) => current.map((row) => (ids.has(row._id) ? { ...row, cardId } : row)));
+        setDraft((current) => {
+            const next = new Map(current);
+            for (const id of picker.rowIds) {
+                next.set(id, { ...(next.get(id) ?? {}), cardId: cardId ?? null });
+            }
+            return next;
+        });
         setPicker(undefined);
+    };
+
+    const toggleDelete = (id: string): void => {
+        setDraft((current) => {
+            const next = new Map(current);
+            const previous = next.get(id) ?? {};
+            if (previous.deleted) {
+                const restored = { ...previous, deleted: false };
+                if (isEmptyDelta(restored)) {
+                    next.delete(id);
+                } else {
+                    next.set(id, restored);
+                }
+            } else {
+                next.set(id, { ...previous, deleted: true });
+            }
+            return next;
+        });
     };
 
     const toggleSelected = (id: string): void => {
@@ -436,7 +484,7 @@ export const SessionEditor = (props: SessionEditorProps) => {
                     // next open shows the old cards until a restart.
                     props.applyEdits(result);
                     feedback.toast({ kind: 'success', content: t('history.sessionEditor.saved') });
-                    props.onSaved();
+                    props.onSaved?.();
                     props.onClose();
                 } catch (error) {
                     const detail = error instanceof Error ? error.message : String(error);
@@ -520,6 +568,10 @@ export const SessionEditor = (props: SessionEditorProps) => {
                                     <Checkbox
                                         checked={selected.has(row._id)}
                                         disabled={row.deleted}
+                                        aria-label={t(
+                                            'history.sessionEditor.selectRow',
+                                            formatTime(row.startTime)
+                                        )}
                                         onChange={() => toggleSelected(row._id)}
                                     />
                                     <DotCell>
@@ -528,6 +580,7 @@ export const SessionEditor = (props: SessionEditorProps) => {
                                                 {
                                                     _id: row._id,
                                                     startTime: row.startTime,
+                                                    efficiency: row.efficiency,
                                                 } as PomodoroRecord,
                                             ]}
                                             showNum={false}
@@ -585,18 +638,7 @@ export const SessionEditor = (props: SessionEditorProps) => {
                                     <Button
                                         size="small"
                                         type="text"
-                                        onClick={() =>
-                                            setRows((current) =>
-                                                current.map((candidate) =>
-                                                    candidate._id === row._id
-                                                        ? {
-                                                              ...candidate,
-                                                              deleted: !candidate.deleted,
-                                                          }
-                                                        : candidate
-                                                )
-                                            )
-                                        }
+                                        onClick={() => toggleDelete(row._id)}
                                     >
                                         {row.deleted
                                             ? t('history.sessionEditor.undoDelete')

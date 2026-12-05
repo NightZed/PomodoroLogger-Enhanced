@@ -296,7 +296,9 @@ export async function listUnassignedSessions(
     const sessionsRepo = DBs.sessionDB as unknown as SqliteRepository;
 
     const assigned = new Set<string>();
-    for (const card of cardsRepo.findSync<Card>()) {
+    // Only `sessionIds` is needed: a full `findSync` would parse every card's
+    // content and labels on each refresh of the list.
+    for (const card of cardsRepo.findFieldsSync<{ sessionIds?: string[] }>({}, ['sessionIds'])) {
         for (const sessionId of card.sessionIds ?? []) {
             assigned.add(sessionId);
         }
@@ -350,7 +352,9 @@ export async function listCardSessions(query: CardSessionsQuery): Promise<CardSe
     const cardsRepo = DBs.cardsDB as unknown as SqliteRepository;
     const sessionsRepo = DBs.sessionDB as unknown as SqliteRepository;
 
-    const cards = await cardsRepo.find({ _id: query.cardId });
+    const cards = cardsRepo.findFieldsSync<{ sessionIds?: string[] }>({ _id: query.cardId }, [
+        'sessionIds',
+    ]);
     const ids = Array.from(new Set<string>(cards[0]?.sessionIds ?? []));
     if (ids.length === 0) {
         return { total: 0, sessions: [] };

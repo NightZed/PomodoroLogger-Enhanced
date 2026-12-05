@@ -4,12 +4,22 @@ import { SessionEditor } from './SessionEditor';
 import type { SessionSummary } from '../../../shared/sessionEdits';
 
 jest.mock('../feedback', () => ({
+    ...jest.requireActual('../feedback'),
     feedback: { confirm: jest.fn(), toast: jest.fn(), notice: jest.fn(), alert: jest.fn() },
 }));
 
 // The pickers are connected dialogs and not what these tests are about.
 jest.mock('../Kanban/CardPicker', () => ({ CardPicker: () => null }));
 jest.mock('../Kanban/ProjectPicker', () => ({ ProjectPicker: () => null }));
+
+// The dot is an SVG whose click target carries no accessible name; replacing it
+// keeps the test on the editor's wiring (which record it loads) instead of
+// reaching for a circle element.
+jest.mock('../Timer/PomodoroNumView', () => ({
+    PomodoroNumView: ({ pomodoros, chooseRecord }: any) => (
+        <button onClick={() => chooseRecord(pomodoros[0])}>Sankey {pomodoros[0]._id}</button>
+    ),
+}));
 
 const boards = {
     b1: { _id: 'b1', name: 'Project A' },
@@ -53,7 +63,7 @@ afterEach(cleanup);
 
 // Regression: a "load more" page used to rebuild the draft from scratch, which
 // silently dropped checks, card picks and deletion marks made on earlier rows.
-it('appends a loaded page without dropping the draft', () => {
+it('keeps the draft when another page is appended', () => {
     const view = renderEditor([session('s1', 1)], { hasMore: true, remaining: 1 });
 
     fireEvent.click(view.getAllByRole('checkbox')[0]);
@@ -73,19 +83,28 @@ it('appends a loaded page without dropping the draft', () => {
     expect(view.queryByRole('button', { name: /Load more/ })).toBeNull();
 });
 
-it('reads a full record only when the Sankey overlay is opened', async () => {
+// Regression: rows were stored in local state and only appended to, so opening
+// another card kept the previous card's sessions in the list where they could
+// be edited or deleted.
+it('drops the previous rows when the list is replaced', () => {
+    const view = renderEditor([session('s1', 1)], { listKey: 'card-a' });
+    expect(view.getByRole('button', { name: 'Sankey s1' })).toBeTruthy();
+
+    view.rerender(<SessionEditor {...view.props} sessions={[session('s2', 2)]} listKey="card-b" />);
+
+    expect(view.queryByRole('button', { name: 'Sankey s1' })).toBeNull();
+    expect(view.getByRole('button', { name: 'Sankey s2' })).toBeTruthy();
+});
+
+it('reads a full record when a row opens the Sankey overlay', async () => {
     const loadRecord = jest.fn().mockResolvedValue({ _id: 's1', startTime: 1, apps: {} });
     const chooseRecord = jest.fn();
     const view = renderEditor([session('s1', 1)], { loadRecord, chooseRecord });
 
-    const dot = view
-        .getAllByRole('img')
-        .find((element) => element.querySelector('circle') !== null)!;
-    // The first circle is the mask's cut-out inside <defs>; the clickable one
-    // is the last.
-    const circles = dot.querySelectorAll('circle');
-    fireEvent.click(circles[circles.length - 1]);
+    fireEvent.click(view.getByRole('button', { name: 'Sankey s1' }));
 
-    await waitFor(() => expect(chooseRecord).toHaveBeenCalled());
+    await waitFor(() =>
+        expect(chooseRecord).toHaveBeenCalledWith(expect.objectContaining({ _id: 's1' }))
+    );
     expect(loadRecord).toHaveBeenCalledWith('s1');
 });

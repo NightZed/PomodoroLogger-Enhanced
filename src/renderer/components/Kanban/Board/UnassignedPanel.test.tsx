@@ -139,13 +139,17 @@ describe('UnassignedPanel', () => {
 
         expect(view.getAllByRole('button', { name: 'Project A' })).toHaveLength(2);
 
+        // Give the row a card first: a card cannot follow the session to
+        // another board, so the project change has to drop it again.
+        fireEvent.click(view.getAllByRole('button', { name: 'No card' })[0]);
+        fireEvent.click(view.getByRole('button', { name: 'Pick Card One' }));
+
         fireEvent.click(view.getAllByRole('button', { name: 'Project A' })[0]);
         fireEvent.click(view.getByRole('button', { name: 'Pick Project B' }));
 
         fireEvent.click(view.getByRole('button', { name: 'Save' }));
         await acceptConfirm();
 
-        // The card cannot follow the session to another board.
         expect(applySessionEdits).toHaveBeenCalledWith([{ _id: 's1', boardId: 'b2' }]);
     });
 

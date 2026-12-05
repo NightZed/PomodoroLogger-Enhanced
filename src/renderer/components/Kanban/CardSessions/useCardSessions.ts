@@ -31,15 +31,21 @@ export const useCardSessions = (cardId: string | undefined, open: boolean): Card
     const [sessions, setSessions] = React.useState<SessionSummary[]>([]);
     const [total, setTotal] = React.useState(0);
     const [loading, setLoading] = React.useState(false);
+    /** Which card the rows belong to; a stale list is never shown. */
+    const [loadedFor, setLoadedFor] = React.useState<string | undefined>(undefined);
+    /** Makes responses from a list that was replaced stop applying. */
+    const requestRef = React.useRef(0);
 
     const load = React.useCallback(
         async (offset: number): Promise<void> => {
             if (cardId === undefined) {
                 setSessions([]);
                 setTotal(0);
+                setLoadedFor(undefined);
                 return;
             }
 
+            const request = ++requestRef.current;
             setLoading(true);
             try {
                 const result = await window.api.listCardSessions({
@@ -47,25 +53,36 @@ export const useCardSessions = (cardId: string | undefined, open: boolean): Card
                     offset,
                     limit: CARD_SESSIONS_PAGE_SIZE,
                 });
+                if (request !== requestRef.current) {
+                    return;
+                }
                 setTotal(result.total);
                 setSessions((current) =>
                     offset === 0 ? result.sessions : current.concat(result.sessions)
                 );
+                setLoadedFor(cardId);
             } catch {
                 // A failed refresh is not a reason to blank the list on screen.
             } finally {
-                setLoading(false);
+                if (request === requestRef.current) {
+                    setLoading(false);
+                }
             }
         },
         [cardId]
     );
 
     React.useEffect(() => {
+        // Invalidate anything in flight: the next open (or the next card) must
+        // not append its page to the previous list.
+        requestRef.current += 1;
+        setSessions([]);
+        setTotal(0);
+        setLoadedFor(undefined);
+        setLoading(false);
         if (!open) {
             return;
         }
-        setSessions([]);
-        setTotal(0);
         void load(0);
     }, [open, load]);
 
@@ -77,10 +94,12 @@ export const useCardSessions = (cardId: string | undefined, open: boolean): Card
         []
     );
 
+    const current = loadedFor === cardId ? sessions : [];
+
     return {
-        sessions,
-        total,
-        hasMore: sessions.length < total,
+        sessions: current,
+        total: loadedFor === cardId ? total : 0,
+        hasMore: current.length < (loadedFor === cardId ? total : 0),
         loading,
         loadMore,
         loadRecord,

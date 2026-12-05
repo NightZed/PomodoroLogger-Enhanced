@@ -42,6 +42,7 @@ const SessionDayEditorInner = (props: Props) => {
             open={props.open}
             title={t('history.sessionEditor.title', day)}
             sessions={props.records}
+            listKey={day}
             boards={props.boards}
             cards={props.cards}
             applyEdits={props.applyEdits}

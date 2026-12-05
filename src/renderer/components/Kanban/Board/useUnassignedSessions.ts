@@ -42,6 +42,8 @@ export const useUnassignedSessions = (
     const [rows, setRows] = React.useState<UnassignedSessionSummary[]>([]);
     const [total, setTotal] = React.useState(0);
     const [loadingMore, setLoadingMore] = React.useState(false);
+    /** Drops responses from a page that `reload` has already replaced. */
+    const requestRef = React.useRef(0);
 
     const load = React.useCallback(
         async (offset: number): Promise<void> => {
@@ -51,12 +53,16 @@ export const useUnassignedSessions = (
                 return;
             }
 
+            const request = ++requestRef.current;
             try {
                 const result = await window.api.listUnassignedSessions({
                     boardId,
                     offset,
                     limit: UNASSIGNED_PAGE_SIZE,
                 });
+                if (request !== requestRef.current) {
+                    return;
+                }
                 setTotal(result.total);
                 setRows((current) =>
                     offset === 0 ? result.sessions : current.concat(result.sessions)

@@ -184,6 +184,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             initializedOpen.current = false;
             setLinkModalVisible(false);
             setMoveOpen(false);
+            setSessionsOpen(false);
             pendingLinkRef.current = null;
             return;
         }
@@ -1019,7 +1020,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                             {thisIsCreating ? undefined : (
                                 <Form.Item label={t('kanban.cardEditor.actualSpentTime')}>
                                     <FieldRow>
-                                        <PomodoroDot num={card?.sessionIds.length ?? 0} />
+                                        <PomodoroDot num={(card?.sessionIds ?? []).length} />
                                         <span
                                             style={{
                                                 fontSize: 13,

@@ -234,12 +234,13 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
             const next = new Map(current);
             const previous = next.get(id) ?? { deleted: false };
             if (previous.deleted) {
-                // Back to the stored state: a row that never had a pick needs
-                // no draft entry at all.
-                if (previous.cardId === undefined) {
+                // Back to the stored state: a row that never had a pick or a
+                // project change needs no draft entry at all.
+                const restored = { ...previous, deleted: false };
+                if (restored.cardId === undefined && restored.boardId === undefined) {
                     next.delete(id);
                 } else {
-                    next.set(id, { ...previous, deleted: false });
+                    next.set(id, restored);
                 }
             } else {
                 next.set(id, { ...previous, deleted: true });
@@ -266,11 +267,12 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
                 const previous = next.get(id) ?? { deleted: false };
                 if (cardId === undefined) {
                     // "No card" is this list's normal state, so it clears the
-                    // draft instead of storing an explicit null.
-                    if (previous.deleted) {
-                        next.set(id, { ...previous, cardId: undefined });
-                    } else {
+                    // pick; the row keeps a project change if it has one.
+                    const cleared = { ...previous, cardId: undefined };
+                    if (cleared.deleted === false && cleared.boardId === undefined) {
                         next.delete(id);
+                    } else {
+                        next.set(id, cleared);
                     }
                 } else {
                     next.set(id, { ...previous, cardId });
@@ -411,6 +413,10 @@ export const UnassignedPanel = (props: UnassignedPanelProps) => {
                                         <Checkbox
                                             checked={selected.has(row._id)}
                                             disabled={isDeleted(row._id)}
+                                            aria-label={t(
+                                                'kanban.unassigned.selectRow',
+                                                formatDayTime(row.startTime)
+                                            )}
                                             onChange={() => toggle(row._id)}
                                         />
                                         <DotCell>

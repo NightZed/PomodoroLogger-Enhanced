@@ -49,6 +49,7 @@ const CardSessionsDialogInner = (props: Props) => {
             open={props.open}
             title={t('kanban.cardSessions.title', cardTitle)}
             sessions={sessions}
+            listKey={props.cardId}
             boards={props.boards}
             cards={props.cards}
             applyEdits={props.applyEdits}
@@ -64,7 +65,6 @@ const CardSessionsDialogInner = (props: Props) => {
             wideTime
             emptyLabel={t('kanban.cardSessions.empty')}
             onClose={props.onClose}
-            onSaved={() => undefined}
         />
     );
 };

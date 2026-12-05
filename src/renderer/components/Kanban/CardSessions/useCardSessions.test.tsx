@@ -62,9 +62,26 @@ it('loads the card sessions a page at a time', async () => {
     expect(latest.hasMore).toBe(false);
 });
 
-it('starts from an empty list while the dialog is closed', async () => {
+// Regression: the hook used to keep the previous card's list when the dialog
+// closed, so opening another card showed (and let the user edit) its sessions.
+it('does not show the previous card list after switching cards', async () => {
     await seed(3);
 
-    const view = render(<Probe cardId="c1" open={false} />);
+    const view = render(<Probe cardId="c1" open />);
+    expect(await view.findByText('3')).toBeTruthy();
+
+    view.rerender(<Probe cardId="c2" open />);
+
+    expect(await view.findByText('0')).toBeTruthy();
+});
+
+it('clears the list when the dialog closes', async () => {
+    await seed(3);
+
+    const view = render(<Probe cardId="c1" open />);
+    expect(await view.findByText('3')).toBeTruthy();
+
+    view.rerender(<Probe cardId="c1" open={false} />);
+
     expect(await view.findByText('0')).toBeTruthy();
 });

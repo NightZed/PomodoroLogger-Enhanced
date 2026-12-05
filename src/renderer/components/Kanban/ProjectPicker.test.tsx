@@ -80,16 +80,16 @@ describe('ProjectPicker', () => {
         expect(onPick).toHaveBeenCalledWith('h');
     });
 
-    it('offers "no project" only when the caller allows it', () => {
-        const { onPick } = renderPicker([board({ _id: 'a', name: 'Alpha' })], {
-            allowNone: false,
-        });
+    it('does not offer "no project" by default', () => {
+        renderPicker([board({ _id: 'a', name: 'Alpha' })]);
+
         expect(screen.queryByRole('button', { name: /No project|无项目/ })).toBeNull();
-        expect(onPick).not.toHaveBeenCalled();
     });
 
-    it('picks no project from the footer button', () => {
-        const { onPick } = renderPicker([board({ _id: 'a', name: 'Alpha' })]);
+    it('picks no project from the footer button when allowed', () => {
+        const { onPick } = renderPicker([board({ _id: 'a', name: 'Alpha' })], {
+            allowNone: true,
+        });
 
         fireEvent.click(screen.getByRole('button', { name: /No project|无项目/ }));
         expect(onPick).toHaveBeenCalledWith(undefined);

@@ -10,6 +10,7 @@ import { LAYER } from '../layers';
 import { Hint } from '../../../components/common/Hint/Hint';
 import { ProjectPicker } from '../Kanban/ProjectPicker';
 import { useI18n } from '../../i18n';
+import { __DEV__ } from '../../../config';
 import { to2digits } from '../../utils';
 import { Loading } from '../utils/Loading';
 import { PomodoroNumView } from '../Timer/PomodoroNumView';
@@ -736,6 +737,10 @@ export const SessionEditor = (props: SessionEditorProps) => {
              */}
             <ProjectPicker
                 open={picker?.kind === 'project'}
+                /* A session with no project is hard to find again (the day
+                   editor is the only place that lists it), so production does
+                   not offer the action; development keeps it for testing. */
+                allowNone={__DEV__}
                 value={
                     picker?.kind === 'project' && picker.rowIds.length === 1
                         ? rows.find((row) => row._id === picker.rowIds[0])?.boardId

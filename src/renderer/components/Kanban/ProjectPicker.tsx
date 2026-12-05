@@ -24,8 +24,10 @@ export interface ProjectPickerProps {
     onClose: () => void;
     zIndex?: number;
     /**
-     * Whether to offer the "no project" button. Moving a card always needs a
-     * destination board, so the move dialog turns it off.
+     * Whether to offer the "no project" button. Off by default: a session
+     * without a board is hard to find again, so only the caller that knows
+     * the context should hand it out. Moving a card always needs a
+     * destination board, so the move dialog leaves it off too.
      */
     allowNone?: boolean;
 }
@@ -205,11 +207,11 @@ const ProjectPickerBodyInner = (props: BodyProps) => {
                     ))}
                 </Grid>
             )}
-            {props.allowNone === false ? undefined : (
+            {props.allowNone ? (
                 <NoProject type="button" onClick={() => props.onPick(undefined)}>
                     {t('kanban.projectPicker.none')}
                 </NoProject>
-            )}
+            ) : undefined}
             <PickerFooter>
                 <Button onClick={props.onCancel}>{t('common.cancel')}</Button>
             </PickerFooter>

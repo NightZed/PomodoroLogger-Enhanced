@@ -1,35 +1,22 @@
-<p align="center">
-  <img src="./docs/images/promo-head-mini.png" width="200" alt="迷你宣传头图"/>
-</p>
+<div align="center">
+  <p align="center">
+    <img src="./docs/images/promo-head-mini.png" width="200" alt="Mini Mode promo head image" />
+  </p>
+  <p align="center">
+    <img src="./docs/images/promo-head-compact.png" height="400" alt="Compact mode promo head image" />
+  </p>
 
-<p align="center">
-  <img src="./docs/images/promo-head-compact.png" height="400" alt="紧凑宣传头图"/>
-</p>
+[English](README.md) · 简体中文
 
-<p align="center">
-    <a href="README.md">
-      <img src="https://flagcdn.com/w40/us.png" width="22" alt="United States flag">
-      English
-    </a>
-</p>
+[![Test status](https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml/badge.svg)](https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml)
+[![Latest release](https://img.shields.io/github/v/release/NightZed/PomodoroLogger-Enhanced?logo=github)](https://github.com/NightZed/PomodoroLogger-Enhanced/releases)
+[![Downloads](https://img.shields.io/github/downloads/NightZed/PomodoroLogger-Enhanced/total?logo=github)](https://github.com/NightZed/PomodoroLogger-Enhanced/releases/latest)
+[![LICENSE](https://img.shields.io/badge/license-GPL--3.0--or--later-A42E2B?logo=gnu&logoColor=white)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blue?logo=linux&logoColor=white)](#download)
+[![semantic-release](https://img.shields.io/badge/semantic--release-COMMIT--CONVENTION-e10079?logo=semantic-release)](https://github.com/semantic-release/semantic-release)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/NightZed/PomodoroLogger-Enhanced)
 
-<p align="center">
-  <a href="https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml">
-    <img src="https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml/badge.svg" alt="Test status"/>
-  </a>
-  <a href="https://github.com/semantic-release/semantic-release">
-    <img src="https://img.shields.io/badge/semantic--release-angular-e10079?logo=semantic-release" alt="semantic-release"/>
-  </a>
-  <a href="https://github.com/NightZed/PomodoroLogger-Enhanced/releases/latest">
-    <img src="https://img.shields.io/github/downloads/NightZed/PomodoroLogger-Enhanced/total" alt="Downloads"/>
-  </a>
-  <a href="https://github.com/NightZed/PomodoroLogger-Enhanced/releases">
-    <img src="https://img.shields.io/github/v/release/NightZed/PomodoroLogger-Enhanced" alt="Latest release"/>
-  </a>
-  <a href="https://deepwiki.com/NightZed/PomodoroLogger-Enhanced">
-    <img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"/>
-  </a>
-</p>
+</div>
 
 # 番茄日志 Pomodoro Logger Enhanced 🕢
 
@@ -43,7 +30,7 @@
 
 [^3]: 看板是一种精益制造工艺，为了管理生产过程和提高工作效率，由1940年代的丰田汽车公司发明。名称源自日文“看板”。在软件开发过程，可以使用“看板卡”（经常用即时贴）来执行看板。
 
-> 🧭 导读：[概览](#overview) · [番茄钟](#pomodoro) · [看板](#kanban-board) · [统计与分析](#statistics) · [功能特性](#features) · [快速开始](#quick-start)
+> 🧭 导读：[概览](#overview) · [番茄钟](#pomodoro) · [看板](#kanban-board) · [统计与分析](#statistics) · [功能特性](#features) · [下载](#download)
 
 <a id="overview"></a>
 
@@ -60,12 +47,12 @@
 
 ## ⏱️ 番茄钟 Pomodoro
 
-一个工作循环 = **专注 + 休息**：默认 25 分钟专注、5 分钟短休，长休更长一些，三者时长都可以在设置页调整。
+一个工作循环 = **专注 + 休息**：默认 25 分钟专注、5 分钟短休，15 分钟长休，三者时长都可以在设置页调整。
 
 看板创建任务后，在计时器页选中来进行任务追踪。
 
 <p align="center">
-  <img width="800" src="./docs/images/normal-timer-shadow.png" alt="普通模式"/>
+  <img width="800" src="./docs/images/normal-timer-night.png" alt="普通模式番茄钟主页"/>
 </p>
 
 ### 托盘 / 迷你 / 紧凑 / 夜间模式 / 透明度 / 壁纸
@@ -75,7 +62,6 @@
 <p align="center">
   <img width="" src="./docs/images/tray.png" alt="系统托盘上的倒计时"/>
 </p>
-
 
 - **迷你模式**：用 `F12` 在完整界面与迷你模式之间切换。
 
@@ -106,7 +92,7 @@
 
 内置[看板](https://en.wikipedia.org/wiki/Kanban_board)，并与番茄钟联动。
 
-- **列结构**：`Backlog`（待办）、`Todo`（今日待办）、`In Progress`（进行中）、`Done`（已完成）。列名与界面一致；你可以自定义列表，但请保留 `In Progress` 与 `Done`，否则时间无法跟踪、估算与分析。
+- **列结构**：`Backlog`（待办）、`Todo`（今日待办）、`In Progress`（进行中）、`Done`（已完成）。
 - **与番茄钟联动**：在某个看板专注时，番茄时段会自动关联到该看板 `In Progress` 列表中的卡片。
 - **操作**：拖拽卡片在列之间移动；`Ctrl+F` 搜索卡片。
 
@@ -142,7 +128,7 @@
 
 ### 🗓️ 日历热力图
 
-**历史视图**把所有记录汇总到一张日历热力图上，颜色深浅代表当天投入的多少；可以切换年份或查看全部时间，点开任意一天即可展开当天详情。热力图的基色可以在设置页自定义。
+**历史视图**把所有记录汇总到一张日历热力图上，颜色深浅代表当天投入的多少；可以切换年份或查看全部时间，点开任意一天即可展开当天详情。
 
 <p align="center">
   <img width="720" src="./docs/images/heatmap.png" alt="日历热力图"/>
@@ -150,7 +136,11 @@
 
 ### ⚡ 效率分析
 
-**效率**以圆点呈现：**圆点中的空洞越大，效率越低**；点击圆点即可查看该时段的分心应用桑基图。效率计算见[效率与分心](#efficiency-distraction)。
+**效率**以圆点呈现：**圆点中的空洞越大，效率越低**；点击圆点即可查看该时段的分心应用桑基图。
+
+- **分心应用**：在设置页维护一份“分心应用”列表，一旦检测到你在使用其中的应用，该时段的效率就会降低。
+- **效率计算**：效率由[一种启发式方法](./src/shared/efficiency/efficiency.png)算出，并以圆点呈现。
+- **关联之后的洞察**：把任务与专注时段关联起来，就能分析“被邮件 / 社交软件打断的频率”，以及“完成某个任务究竟用到了哪些应用”。
 
 <p align="center">
   <img width="160" src="./docs/images/da.gif" alt="效率圆点演示"/>
@@ -162,19 +152,6 @@
   <img width="720" src="./docs/images/sankey-diagram.png" alt="分心应用桑基图"/>
 </p>
 
-### 🥧 时间占比图表 · 词云
-
-**图表**看各项目 / 应用的时间占比，**词云**看窗口标题里出现最多的关键词。点开热力图中的某一天，或切换项目与年月，图表都会跟着更新。
-
-<p align="center">
-  <img width="800" src="./docs/images/time-proportion-chart.png" alt="时间占比图表"/>
-  <img width="800" src="./docs/images/word-cloud.png" alt="词云"/>
-</p>
-
-<a id="features"></a>
-
-## ✨ 功能特性 Features
-
 ### 🖥️ 桌面活动记录
 
 - **应用与标题**：专注期间自动记录当前使用的应用名称与窗口标题；浏览器标题对应当前网页，IDE 标题里则包含项目名或文件路径。
@@ -185,54 +162,95 @@ DeepMind (@DeepMindAI) | Twitter - Google Chrome
 pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Application.tsx - WebStorm
 ```
 
-这些原始记录会在[统计与分析](#statistics)里汇总成时间占比图表与词云。
+根据这些原始记录汇总成时间占比图表与词云。
 
-<a id="data-privacy"></a>
+### 🥧 时间占比图表 · 词云
 
-### 🔒 数据与隐私
+**图表**：各项目 / 应用的时间占比，**词云**：窗口标题里出现最多的关键词。
 
-- **兼容旧数据**：兼容原始仓库 PomodoroLogger 的应用数据。
-- **本地存储**：所有数据保存在本地。
-- **导出 / 导入 / 删除**：在设置页一键备份、迁移或清空全部数据（应用设置会保留）。
-- **数据目录**：
-  - 安装版中 `db/` 存数据库。
-  - 以源码方式运行时，同样的结构位于仓库根目录的 `.local/dev/` 下。
+<p align="center">
+  <img width="800" src="./docs/images/time-proportion-chart.png" alt="时间占比图表"/>
+  <img width="800" src="./docs/images/word-cloud.png" alt="词云"/>
+</p>
 
-| 平台    | 数据目录                                |
-| :------ | :-------------------------------------- |
-| Windows | `%APPDATA%\PomodoroLogger\`             |
-| macOS   | `~/Library/Preferences/PomodoroLogger/` |
-| Linux   | `~/.local/share/PomodoroLogger/`        |
+<a id="features"></a>
 
-<a id="efficiency-distraction"></a>
+## ✨ 功能特性 Features
 
-### 🎯 效率与分心
+- **番茄钟**
+  - 自定义专注、短休、长休时长
+  - 自定义结束番茄会话前最短专注时间
+  - 结束番茄会话时可延长 5 / 10 分钟
+  - 自动开始工作、休息
+  - 自定义三种会话提示音
+  - 桌面通知
+  - 未选项目提示
+- **主题**
+  - 日间 / 夜间主题
+  - 自定义内容与背景不透明度
+  - 自定义壁纸与壁纸不透明度
+  - 自定义日历热力色
+- **窗口**
+  - 关闭到托盘，托盘显示倒计时与进度
+  - 迷你模式
+  - 紧凑模式
+  - 窗口置顶
+  - 会话结束时打开窗口
+- **看板**
+  - 层级：看板-列表-卡片-番茄钟
+  - 显示创建、完成时刻
+  - 隐藏、置顶看板
+  - 卡片拖拽、跨看板移动
+  - Markdown 编辑与快捷操作
+  - 彩色标签与自定义调色板
+  - 点击标签过滤卡片
+  - 正则卡片搜索
+  - 预估耗时与评估准确度
+- **统计分析**
+  - 桌面活动追踪
+  - 分心应用列表
+  - 按项目 / 年份统计耗时与番茄数
+  - 日历热力图
+  - 当日时间轴
+  - 效率圆点
+  - 分心桑基图
+  - 项目树图
+  - 窗口标题词云
+- **番茄会话管理**
+  - 一番茄一卡关联
+  - 按天整理番茄：改项目、改卡片、删除、撤销、筛选
+  - 按卡片整理番茄
+  - 管理未挂卡番茄
+  - 管理无项目番茄
+- **数据与隐私**
+  - SQLite 本地存储
+  - 兼容原版 PomodoroLogger 数据
+  - 导出 / 导入 / 删除全部数据
+  - 导入报告
+  - 检查并修复数据
+  - 应用时长校准
+  - 未确认会话阻止退出
+  - 数据目录直达
+- **系统与设置**
+  - 语言：跟随系统 / 简体中文 / English
+  - 开机启动
+  - 自动更新
+  - 硬件加速
+  - 隐藏到托盘时释放内存
+  - 恢复默认设置
+  - 日志反馈、崩溃快捷反馈
+  - 内置快捷键
+  - 内置引导
 
-- **分心应用**：在设置页维护一份“分心应用”列表，一旦检测到你在使用其中的应用，该时段的效率就会降低。
-- **效率计算**：效率由[一种启发式方法](./src/shared/efficiency/efficiency.png)算出，并以圆点呈现，见[统计与分析](#statistics)。
-- **关联之后的洞察**：把任务与专注时段关联起来，就能分析“被邮件 / 社交软件打断的频率”，以及“完成某个任务究竟用到了哪些应用”。
+<p align="center">
+  <img width="800" src="./docs/images/normal-settings-night.png" alt="Settings"/>
+</p>
 
-### 🧩 系统与设置
+<a id="download"></a>
 
-- **时长设置**：专注 / 短休 / 长休的时长都可以在设置页调整。
-- **系统托盘**：窗口最小化后仍在托盘显示剩余时间，见[番茄钟](#pomodoro)。
-- **开机启动 · 自动更新 · 硬件加速**：在设置页一键开关，硬件加速改动后需重启生效。
-- **内置引导**：应用内提供分步上手引导。
+## 🚀 下载
 
-### ⌨️ 快捷键
-
-- **页面切换**：`Ctrl+Tab` / `Ctrl+Shift+Tab`。
-- **搜索卡片**：`Ctrl+F`（Kanban 页）。
-- **快速保存**：`Ctrl+Enter`（Card 编辑）。
-- **退出应用**：`Ctrl+Q`。
-- **迷你模式**：`F12`。
-- **紧凑模式**：`F11`。
-
-<a id="quick-start"></a>
-
-## 🚀 快速开始
-
-平台支持： **Windows 10 / macOS 13+ / Linux**，
+平台支持： **Windows 10+ / macOS 13+ / Linux**，
 下载：[发布页面](https://github.com/NightZed/PomodoroLogger-Enhanced/releases)。
 
 | 平台                     | 下载这个文件                                               |

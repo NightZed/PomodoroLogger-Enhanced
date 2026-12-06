@@ -1,35 +1,22 @@
-<p align="center">
-  <img src="./docs/images/promo-head-mini.png" width="200" alt="Mini Mode promo head image"/>
-</p>
+<div align="center">
+  <p align="center">
+    <img src="./docs/images/promo-head-mini.png" width="200" alt="Mini Mode promo head image" />
+  </p>
+  <p align="center">
+    <img src="./docs/images/promo-head-compact.png" height="400" alt="Compact mode promo head image" />
+  </p>
 
-<p align="center">
-  <img src="./docs/images/promo-head-compact.png" height="400" alt="Compact mode promo head image"/>
-</p>
+English · [简体中文](README_ZH.md)
 
-<p align="center">
-    <a href="README_ZH.md">
-      <img src="https://flagcdn.com/w40/cn.png" width="22" alt="China flag">
-      中文
-    </a>
-</p>
+[![Test status](https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml/badge.svg)](https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml)
+[![Latest release](https://img.shields.io/github/v/release/NightZed/PomodoroLogger-Enhanced?logo=github)](https://github.com/NightZed/PomodoroLogger-Enhanced/releases)
+[![Downloads](https://img.shields.io/github/downloads/NightZed/PomodoroLogger-Enhanced/total?logo=github)](https://github.com/NightZed/PomodoroLogger-Enhanced/releases/latest)
+[![LICENSE](https://img.shields.io/badge/license-GPL--3.0--or--later-A42E2B?logo=gnu&logoColor=white)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blue?logo=linux&logoColor=white)](#download)
+[![semantic-release](https://img.shields.io/badge/semantic--release-COMMIT--CONVENTION-e10079?logo=semantic-release)](https://github.com/semantic-release/semantic-release)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/NightZed/PomodoroLogger-Enhanced)
 
-<p align="center">
-  <a href="https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml">
-    <img src="https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml/badge.svg" alt="Test status"/>
-  </a>
-  <a href="https://github.com/semantic-release/semantic-release">
-    <img src="https://img.shields.io/badge/semantic--release-angular-e10079?logo=semantic-release" alt="semantic-release"/>
-  </a>
-  <a href="https://github.com/NightZed/PomodoroLogger-Enhanced/releases/latest">
-    <img src="https://img.shields.io/github/downloads/NightZed/PomodoroLogger-Enhanced/total" alt="Downloads"/>
-  </a>
-  <a href="https://github.com/NightZed/PomodoroLogger-Enhanced/releases">
-    <img src="https://img.shields.io/github/v/release/NightZed/PomodoroLogger-Enhanced" alt="Latest release"/>
-  </a>
-  <a href="https://deepwiki.com/NightZed/PomodoroLogger-Enhanced">
-    <img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"/>
-  </a>
-</p>
+</div>
 
 # Pomodoro Logger Enhanced 🕢
 
@@ -43,7 +30,7 @@ Pomodoro Logger 🕢 [^1] : [Pomodoro Technique](https://en.wikipedia.org/wiki/P
 
 [^3]: Kanban (Japanese: 看板, meaning signboard or billboard), origin in Toyota automotive company in the 1940s, is a lean method to manage and improve work across human systems. This approach aims to manage work by balancing demands with available capacity, and by improving the handling of system-level bottlenecks.
 
-> 🧭 Contents: [Overview](#overview) · [Pomodoro](#pomodoro) · [Kanban](#kanban-board) · [Statistics](#statistics) · [Features](#features) · [Quick Start](#quick-start)
+> 🧭 Contents: [Overview](#overview) · [Pomodoro](#pomodoro) · [Kanban](#kanban-board) · [Statistics](#statistics) · [Features](#features) · [Download](#download)
 
 <a id="overview"></a>
 
@@ -60,38 +47,37 @@ Pomodoro Logger 🕢 [^1] : [Pomodoro Technique](https://en.wikipedia.org/wiki/P
 
 ## ⏱️ Pomodoro
 
-A work cycle = **focus + rest**: 25 minutes of focus and a 5-minute short break by default, plus a longer long break. All three durations can be adjusted in the settings.
+A work cycle = **focus + rest**: 25 minutes of focus and a 5-minute short break by default, plus a 15-minute long break. All three durations can be adjusted in the settings.
 
 After creating a task on the Kanban board, select it on the timer page to track the task.
 
 <p align="center">
-  <img width="800" src="./docs/images/normal-timer-shadow.png" alt="Normal Mode"/>
+  <img width="800" src="./docs/images/normal-timer-night.png" alt="Normal Mode Pomodoro View"/>
 </p>
 
 ### Tray / Mini / Compact / Night Mode / Transparency / Wallpaper
 
--   **Tray**: closing the main window minimizes the app to the system tray.
+- **Tray**: closing the main window minimizes the app to the system tray.
 
 <p align="center">
   <img width="" src="./docs/images/tray.png" alt="Countdown in the system tray"/>
 </p>
 
-
--   **Mini mode**: use `F12` to switch between the full interface and mini mode.
+- **Mini mode**: use `F12` to switch between the full interface and mini mode.
 
 <p align="center">
   <img width="200" src="./docs/images/mini-day-shadow.png" alt="Day Mini Mode"/>
   <img width="200" src="./docs/images/mini-night-shadow.png" alt="Night Mini Mode"/>
 </p>
 
--   **Compact mode**: use `F11` to switch between the full interface and compact mode.
+- **Compact mode**: use `F11` to switch between the full interface and compact mode.
 
 <p align="center">
   <img height="300" src="./docs/images/compact-wallpaper-day-shadow.png" alt="Day Compact Mode"/>
   <img height="300" src="./docs/images/compact-wallpaper-night-shadow.png" alt="Night Compact Mode"/>
 </p>
 
--   **Night Mode / Transparency / Wallpaper**：switch between day and night mode. Support free setting of application transparency and wallpaper.
+- **Night Mode / Transparency / Wallpaper**：switch between day and night mode. Support free setting of application transparency and wallpaper.
 
 <p align="center">
   <img width="400" src="./docs/images/normal-day-night-shadow.png" alt="Night Mode"/>
@@ -106,9 +92,9 @@ After creating a task on the Kanban board, select it on the timer page to track 
 
 The built-in [Kanban board](https://en.wikipedia.org/wiki/Kanban_board) works together with the Pomodoro timer.
 
--   **Lists**: `Backlog`, `Todo`, `In Progress`, and `Done`. The names match the interface; you can customize the lists, but please keep `In Progress` and `Done`, otherwise time cannot be tracked, estimated, or analyzed.
--   **Linked to the timer**: while you focus on a board, your focus sessions are automatically linked to the cards in that board's `In Progress` list.
--   **Actions**: drag cards between lists; press `Ctrl+F` to search cards.
+- **Lists**: `Backlog`, `Todo`, `In Progress`, and `Done`.
+- **Linked to the timer**: while you focus on a board, your focus sessions are automatically linked to the cards in that board's `In Progress` list.
+- **Actions**: drag cards between lists; press `Ctrl+F` to search cards.
 
 > 💡 Tip: the fewer cards in `In Progress`, the more accurate your statistics.
 
@@ -119,10 +105,10 @@ The built-in [Kanban board](https://en.wikipedia.org/wiki/Kanban_board) works to
 
 ### 🃏 Cards
 
--   **Markdown editing**: card content supports Markdown, and the editor offers quick actions for task boxes (`[ ]`), **bold**, _italic_, ~~strikethrough~~, and links.
--   **Colored labels**: colored labels with suggestions and search, plus **click-to-filter**.
--   **Creation / completion time**: boards and cards both show their creation time, and a card shows its completion time once it is dragged into `Done`.
--   **Estimated time**: set an estimate on a card, and the Pomodoro timer accumulates the actual time spent.
+- **Markdown editing**: card content supports Markdown, and the editor offers quick actions for task boxes (`[ ]`), **bold**, _italic_, ~~strikethrough~~, and links.
+- **Colored labels**: colored labels with suggestions and search, plus **click-to-filter**.
+- **Creation / completion time**: boards and cards both show their creation time, and a card shows its completion time once it is dragged into `Done`.
+- **Estimated time**: set an estimate on a card, and the Pomodoro timer accumulates the actual time spent.
 
 <p align="center">
   <img width="800" src="./docs/images/kanban-card-editor-night.png" alt="kanban Card Editor"/>
@@ -142,7 +128,7 @@ Total time and pomodoro count, broken down by **project + year**.
 
 ### 🗓️ Calendar Heat Map
 
-The **History view** aggregates all records into a calendar heat map: the denser the color, the more time you put in that day. You can switch between years or view all time, and click any day to expand its details. The base color of the heat map can be customized in the settings.
+The **History view** aggregates all records into a calendar heat map: the denser the color, the more time you put in that day. You can switch between years or view all time, and click any day to expand its details.
 
 <p align="center">
   <img width="720" src="./docs/images/heatmap.png" alt="Calendar heat map"/>
@@ -150,7 +136,11 @@ The **History view** aggregates all records into a calendar heat map: the denser
 
 ### ⚡ Efficiency Analysis
 
-**Efficiency** is shown as dots: **the larger the hole in a dot, the lower your efficiency**. Click a dot to open the distraction Sankey diagram of that session. How efficiency is computed: see [Efficiency & Distractions](#efficiency-distraction).
+**Efficiency** is shown as dots: **the larger the hole in a dot, the lower your efficiency**. Click a dot to open the distraction Sankey diagram of that session.
+
+- **Distracting apps**: keep a list of "distracting apps" in the settings; whenever the app detects you using one of them, the efficiency of that session drops.
+- **Efficiency score**: computed by [a heuristic method](./src/shared/efficiency/efficiency.png) and shown as dots.
+- **Insights after linking**: once tasks are linked to their focus sessions, you can analyze how often you are interrupted by email / social apps, and which apps you actually used to get a task done.
 
 <p align="center">
   <img width="160" src="./docs/images/da.gif" alt="Efficiency dots demo"/>
@@ -162,9 +152,21 @@ The **Sankey diagram** connects distracting apps with where your time went.
   <img width="720" src="./docs/images/sankey-diagram.png" alt="Distraction Sankey diagram"/>
 </p>
 
+### 🖥️ Desktop Activity Tracking
+
+- **Apps & titles**: during focus sessions the app records the names and window titles of what you are using. A browser title reveals the page you are reading, while an IDE title contains the project name or file path.
+
+```text
+Pomodoro Technique - Wikipedia - Google Chrome
+DeepMind (@DeepMindAI) | Twitter - Google Chrome
+pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Application.tsx - WebStorm
+```
+
+These raw records are aggregated into the time proportion chart and word cloud.
+
 ### 🥧 Time Proportion Chart · Word Cloud
 
-The **chart** shows the share of time per project / app, and the **word cloud** shows the keywords that appear most often in window titles. Click a day on the heat map, or switch the project and year/month, and the charts update accordingly.
+The **chart** shows the share of time per project / app, and the **word cloud** shows the keywords that appear most often in window titles.
 
 <p align="center">
   <img width="800" src="./docs/images/time-proportion-chart.png" alt="Time proportion chart"/>
@@ -175,65 +177,80 @@ The **chart** shows the share of time per project / app, and the **word cloud** 
 
 ## ✨ Features
 
-### 🖥️ Desktop Activity Tracking
+- **Pomodoro**
+  - Custom focus, short break and long break durations
+  - Custom minimum focus time before finishing a session
+  - Extend a session by 5 / 10 minutes when finishing
+  - Auto-start work and breaks
+  - Custom sounds for the three session types
+  - Desktop notifications
+  - Warning when no project is selected
+- **Theme**
+  - Day / night themes
+  - Custom content and background opacity
+  - Custom wallpaper and wallpaper opacity
+  - Custom calendar heat color
+- **Window**
+  - Close to tray, with countdown and progress in the tray
+  - Mini mode
+  - Compact mode
+  - Always on top
+  - Open the window when a session ends
+- **Kanban**
+  - Hierarchy: board → list → card → pomodoro
+  - Creation and completion time
+  - Hide and pin boards
+  - Card drag and drop, cross-board moves
+  - Markdown editing and quick actions
+  - Colored labels and a custom palette
+  - Click a label to filter cards
+  - Regex card search
+  - Time estimates and accuracy grades
+- **Statistics**
+  - Desktop activity tracking
+  - Distracting-app list
+  - Time and pomodoro count by project / year
+  - Calendar heat map
+  - Daily timeline
+  - Efficiency dots
+  - Distraction Sankey diagram
+  - Project treemap
+  - Window title word cloud
+- **Session Management**
+  - One card per pomodoro
+  - Organize pomodoros by day: change project, change card, delete, undo, filter
+  - Organize pomodoros by card
+  - Manage unassigned pomodoros
+  - Manage pomodoros without a project
+- **Data & Privacy**
+  - Local SQLite storage
+  - Compatible with the original PomodoroLogger data
+  - Export / import / delete all data
+  - Import report
+  - Check and repair data
+  - App time calibration
+  - Unconfirmed sessions block quitting
+  - Direct access to the data directory
+- **System & Settings**
+  - Language: follow system / Simplified Chinese / English
+  - Start on boot
+  - Automatic updates
+  - Hardware acceleration
+  - Release memory when hidden to the tray
+  - Reset to defaults
+  - Log and crash feedback
+  - Built-in shortcuts
+  - Built-in guided tour
 
--   **Apps & titles**: during focus sessions the app records the names and window titles of what you are using. A browser title reveals the page you are reading, while an IDE title contains the project name or file path.
+<p align="center">
+  <img width="800" src="./docs/images/normal-settings-night.png" alt="Settings"/>
+</p>
 
-```text
-Pomodoro Technique - Wikipedia - Google Chrome
-DeepMind (@DeepMindAI) | Twitter - Google Chrome
-pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Application.tsx - WebStorm
-```
+<a id="download"></a>
 
-These raw records are aggregated into the time proportion chart and word cloud in [Statistics](#statistics).
+## 🚀 Download
 
-<a id="data-privacy"></a>
-
-### 🔒 Data & Privacy
-
--   **Compatible with old data**: Compatible with application data from the original repository PomodoroLogger.
--   **Local storage**: all data is saved on your own machine.
--   **Export / import / delete**: back up, migrate, or clear all data (your settings are kept) with one click in the settings.
--   **Data directory**: 
-    -   in the installed app, `db/` holds the databases. 
-    -   When running from source, the same layout lives under `.local/dev/` in the repository root.
-
-
-| Platform | Data directory                          |
-| :------- | :-------------------------------------- |
-| Windows  | `%APPDATA%\PomodoroLogger\`             |
-| macOS    | `~/Library/Preferences/PomodoroLogger/` |
-| Linux    | `~/.local/share/PomodoroLogger/`        |
-
-<a id="efficiency-distraction"></a>
-
-### 🎯 Efficiency & Distractions
-
--   **Distracting apps**: keep a list of "distracting apps" in the settings; whenever the app detects you using one of them, the efficiency of that session drops.
--   **Efficiency score**: computed by [a heuristic method](./src/shared/efficiency/efficiency.png) and shown as dots, see [Statistics](#statistics).
--   **Insights after linking**: once tasks are linked to their focus sessions, you can analyze how often you are interrupted by email / social apps, and which apps you actually used to get a task done.
-
-### 🧩 System & Settings
-
--   **Durations**: focus / short break / long break durations are all adjustable in the settings.
--   **System tray**: the remaining time stays visible in the tray after minimizing, see [Pomodoro](#pomodoro).
--   **Start on boot · Auto update · Hardware acceleration**: toggle them in the settings; hardware acceleration changes need a restart to apply.
--   **Built-in guide**: the app walks you through the basics with step-by-step hints.
-
-### ⌨️ Shortcuts
-
--   **Switch pages**: `Ctrl+Tab` / `Ctrl+Shift+Tab`.
--   **Search cards**: `Ctrl+F` (Kanban page).
--   **Quick Save**：`Ctrl+Enter`(Card edit).
--   **Quit**: `Ctrl+Q`.
--   **Mini mode**: `F12`.
--   **Compact mode**: `F11`.
-
-<a id="quick-start"></a>
-
-## 🚀 Quick Start
-
-Platforms: **Windows 10 / macOS 13+ / Linux**.
+Platforms: **Windows 10+ / macOS 13+ / Linux**.
 Download: [release page](https://github.com/NightZed/PomodoroLogger-Enhanced/releases).
 
 | Platform                  | Pick this file                                             |
@@ -252,9 +269,9 @@ The `.zip` files (`-mac-arm64.zip`, `-mac-x64.zip`) are only used by the built-i
 
 Welcome! The development setup, coding conventions, and release process are all documented in [the CONTRIBUTING Guide](./.github/CONTRIBUTING.md).
 
--   The roadmap is shown on the [issue page](https://github.com/NightZed/PomodoroLogger-Enhanced/issues)
--   If you find a bug or want a new feature, [create an issue](https://github.com/NightZed/PomodoroLogger-Enhanced/issues)
--   If you want to start working on an issue, read [the CONTRIBUTING Guide](./.github/CONTRIBUTING.md) and comment on the issue to let me know
+- The roadmap is shown on the [issue page](https://github.com/NightZed/PomodoroLogger-Enhanced/issues)
+- If you find a bug or want a new feature, [create an issue](https://github.com/NightZed/PomodoroLogger-Enhanced/issues)
+- If you want to start working on an issue, read [the CONTRIBUTING Guide](./.github/CONTRIBUTING.md) and comment on the issue to let me know
 
 ## 📄 License
 

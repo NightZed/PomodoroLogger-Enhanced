@@ -85,6 +85,13 @@ module.exports = {
     // available cores, capped so a many-core machine does not spawn a worker
     // per test file.
     maxWorkers: Math.min(8, os.cpus().length),
+    // Keep the Babel output cache inside the project instead of the OS temp
+    // directory, so CI can restore it with actions/cache (the default `/tmp`
+    // location dies with the runner). Jest still keys every entry by the source
+    // text and the resolved Babel options, so a stale cache cannot hide a
+    // source change. Restoring it after `pnpm install` keeps the step
+    // independent of how pnpm treats node_modules.
+    cacheDirectory: '<rootDir>/node_modules/.cache/jest',
     // jsdom + antd suites accumulate heap across the files a worker runs; a
     // worker used to die with "Zone Allocation failed" near the end of a full
     // run (UserGuide/Dialog.test.tsx was the usual last straw). Restart a

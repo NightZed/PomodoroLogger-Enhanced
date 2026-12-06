@@ -80,6 +80,7 @@ jobs:
         uses: pnpm/action-setup@v6
 
       - name: Install Node.js
+        id: node
         uses: actions/setup-node@v7
         with:
           node-version: 24.x
@@ -87,6 +88,16 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Same cache as test.yml (same OS, Node version and lockfile, so the key
+      # matches exactly). See that file for why the Node version is in the key.
+      - name: Restore Jest transform cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/jest
+          key: jest-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml', 'jest.config.js', 'package.json') }}
+          restore-keys: |
+            jest-${{ runner.os }}-
 
       - name: Lint
         run: pnpm lint

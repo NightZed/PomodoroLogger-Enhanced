@@ -45,6 +45,7 @@ arm64 的 `get-windows` 没有上游预编译，`@electron/rebuild` 会走 node-
 ## CI 与发版
 
 - `.github/workflows/test.yml`：每次 push/PR 跑 `pnpm lint`、`pnpm typecheck`、`pnpm test --ci`。push 到 master 不会发版。
+  `node_modules/.cache/jest` 由 test.yml 和 build.yml 的测试 job 缓存（两者 OS、Node 版本与 lockfile 相同，key 精确命中同一份）。Jest 的每个转译条目按「源码内容 + 解析后的 Babel 选项 + Node 版本」寻址，源码改动只失效对应条目，不会读到旧输出；缓存命中时省掉全量重新转译（本机 4 核实测 130s → 110s，新 key 的第一次仍要全量）。workflow key 取 `runner.os`、`actions/setup-node` 的实际 Node 版本和 `pnpm-lock.yaml`、`jest.config.js`、`package.json` 的 hash：Node 补丁升级会让所有条目失效，key 不跟着换就会一直恢复一份用不上的旧缓存，而 actions/cache 不会覆盖已存在的 key。
 - `.github/workflows/build.yml`：分平台用 `pnpm exec electron-builder` 打包（老的 `action-electron-builder` 已移除，因为它把 yarn 写死了）。
 
 发版走 Actions → `Build/release` → **Run workflow**，`tag` 输入决定两种模式：

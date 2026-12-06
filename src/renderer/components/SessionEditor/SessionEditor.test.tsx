@@ -100,19 +100,19 @@ it('hides the filter switch when the list is already scoped to one card', () => 
 // Regression: opening the card dialog showed "no sessions yet" while the first
 // page was still in flight, then it vanished.
 it('waits for the first page before showing the empty text', () => {
-    const loading = renderEditor([], { initialLoading: true, emptyLabel: 'No sessions yet' });
-    expect(loading.getByText('Loading sessions…')).toBeTruthy();
-    expect(loading.queryByText('No sessions yet')).toBeNull();
+    const loading = renderEditor([], { initialLoading: true, emptyLabel: 'No pomodoros yet' });
+    expect(loading.getByText('Loading pomodoros…')).toBeTruthy();
+    expect(loading.queryByText('No pomodoros yet')).toBeNull();
 
     loading.rerender(
         <SessionEditor
             {...loading.props}
             sessions={[]}
             initialLoading={false}
-            emptyLabel="No sessions yet"
+            emptyLabel="No pomodoros yet"
         />
     );
-    expect(loading.getByText('No sessions yet')).toBeTruthy();
+    expect(loading.getByText('No pomodoros yet')).toBeTruthy();
 });
 
 it('reads a full record when a row opens the Sankey overlay', async () => {
@@ -143,7 +143,7 @@ it('reports a record that cannot be loaded', async () => {
 
     // A lost record is persistent news (the row keeps naming it), so it is a
     // notice rather than a receipt that disappears in two seconds.
-    expect(await view.findByText('That session could not be loaded')).toBeTruthy();
+    expect(await view.findByText('That pomodoro could not be loaded')).toBeTruthy();
     expect(chooseRecord).not.toHaveBeenCalled();
 });
 

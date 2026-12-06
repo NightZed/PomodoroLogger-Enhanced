@@ -85,11 +85,11 @@ UI 是两步（选项目 → 选列表）共用一个 `AppModal`（`BoardListPic
 
 **按天管理**（`History/SessionDayEditor.tsx`）是 `components/SessionEditor` 的包装层：草稿 + 保存，删除是标记（行灰化 + 删除线，可取消）。改项目会清空该行卡片；批量设置卡片要求选中记录同属一个项目。有未保存改动时关闭要 `feedback.confirm`。保存成功后 History 与 Timer 一起刷新。行不是本地数组，而是由 `sessions` + 草稿差量派生：列表被替换（换卡片、重新加载）时旧行不会残留，加载下一页时草稿不丢；`listKey` 变化会清空草稿。
 
-**卡片会话**（`Kanban/CardSessions/`）从卡片编辑器的「实际用时」列打开：列内显示番茄圆点数量与已用时间，按钮进入该卡片的会话列表。数据来自 `listCardSessions({ cardId, offset, limit })`：读卡片 `session_ids`、投影列表需要的摘要（`apps` 不进列表，桑基图按 id 再读）、按 `startTime` 倒序，会话表里已不存在的悬空 id 跳过。每批 100 条，底部「加载更多」。列表已限定在一张卡内，所以不显示「全部 / 未挂卡 / 无项目」筛选；首屏未返回时显示加载占位，不把「这张卡片还没有番茄钟会话」先亮出来；首屏读取失败显示读取失败文案。
+**卡片会话**（`Kanban/CardSessions/`）从卡片编辑器的「实际用时」列打开：列内显示番茄圆点数量与已用时间，按钮进入该卡片的会话列表。数据来自 `listCardSessions({ cardId, offset, limit })`：读卡片 `session_ids`、投影列表需要的摘要（`apps` 不进列表，桑基图按 id 再读）、按 `startTime` 倒序，会话表里已不存在的悬空 id 跳过。每批 100 条，底部「加载更多」。列表已限定在一张卡内，所以不显示「全部 / 未挂卡 / 无项目」筛选；首屏未返回时显示加载占位，不把「这张卡片还没有番茄」先亮出来；首屏读取失败显示读取失败文案。
 
 **看板页「未挂卡的番茄」**（`Board/UnassignedPanel.tsx`）是同一个 `SessionEditor` 的薄包装，不再自带草稿与行实现：只把数据、标题、`formatDayTime` 与空态文案交给它，其余行为（草稿、项目/卡片选择器、放弃确认、保存后关闭）与另外两处一致。项目列可改（跨板会清空卡片），批量设置卡片跟随草稿里的项目，不再固定在当前看板。数据来自 `listUnassignedSessions({ boardId, offset, limit })`：用 `cards.session_ids` 建集合、查 `sessions WHERE board_id`、做差集；总数单独返回，列表每批 100 条，超出时底部「加载更多」。摘要要带 `boardId`：草稿靠它判断项目是否真的改了，缺了它「改回原项目」会被当成一次修改。**`boardId` 必须进 `findHistory` 的字段列表**：它在最后会用内存匹配器再过一遍投影后的文档，没选中的查询字段会让所有行被过滤掉。
 
-**无项目会话**（`Board/ProjectlessSessionsPanel.tsx`）从看板总览右上角的 inbox 按钮打开：同一个 `SessionEditor`，列出 `boardId` 缺失或指向已删除看板的会话。数据来自 `listProjectlessSessions({ offset, limit })`：读全部会话、排除仍被卡片计数的、保留没有有效看板的，按时间倒序，每批 100 条。给一行选一个项目后保存，会话进入那个看板的未挂卡列表；这是这些会话唯一的跨天入口。按钮计数只在总览查询，选中任一板时 `enabled` 为 false。
+**无项目的番茄**（`Board/ProjectlessSessionsPanel.tsx`；界面上一条会话叫「番茄」，这里指 `boardId` 缺失或悬空的会话）从看板总览右上角的 inbox 按钮打开：同一个 `SessionEditor`，列出 `boardId` 缺失或指向已删除看板的会话。数据来自 `listProjectlessSessions({ offset, limit })`：读全部会话、排除仍被卡片计数的、保留没有有效看板的，按时间倒序，每批 100 条。给一行选一个项目后保存，会话进入那个看板的未挂卡列表；这是这些会话唯一的跨天入口。按钮计数只在总览查询，选中任一板时 `enabled` 为 false。
 
 **分页**统一走 `SessionEditor/usePagedSessions`：三个 hook（卡片会话、未挂卡、无项目）只是它的薄包装，行、`total`、`loading`、`failed`、`hasMore` 都按 `listKey` 门控——换卡/换板/关闭时不会先闪上一份数据，首屏未返回时也不会显示空态。首屏失败落错误态；加载更多失败保留已加载的行（清空会连带丢掉草稿）；第一页（含 revision 刷新）还没落地时「加载更多」不发请求，否则会带着旧 offset 顶掉那次刷新。revision 刷新失败也按首屏失败处理（行会被清空），因为刷新替换的第一页已经不可信。保存后不再额外重查：`applyEdits` 必填，事务结果进 store 时 `unassignedRevision` 递增，hook 据此重读第一页。三处列表的行都是 `SessionSummary`；摘要的完整记录（含 `apps`）在点开桑基图时按 id 读，读不到时 `SessionEditor` 自己写 `data.log`（context 里带 `list` 说明来源）并提示，不再由调用点各传一份。
 

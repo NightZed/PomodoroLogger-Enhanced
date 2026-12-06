@@ -80,8 +80,8 @@ describe('Kanban overview header', () => {
         });
         renderKanban();
 
-        fireEvent.click(screen.getByRole('button', { name: 'No project (0)' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Pomodoros without a project (0)' }));
 
-        expect(await screen.findByText('No sessions without a project')).toBeTruthy();
+        expect(await screen.findByText('No pomodoros are missing a project')).toBeTruthy();
     });
 });

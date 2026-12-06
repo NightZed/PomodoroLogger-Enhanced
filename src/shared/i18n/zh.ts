@@ -94,7 +94,7 @@ export const zh: CatalogShape<typeof en> = {
             start: '点击按钮开始倒计时。点击「确定」继续（引导期间不允许点击是正常现象）。',
             pause: '再次点击同一个按钮即可暂停计时。',
             stop: '可以在这里停止计时',
-            focus: '每条番茄记录都会关联到你正在专注的看板项目',
+            focus: '每个番茄都会关联到你正在专注的看板项目',
             mode: '会话分为专注和休息两种，点击底部按钮即可切换。',
         },
         kanban: {
@@ -105,7 +105,7 @@ export const zh: CatalogShape<typeof en> = {
             enter: '进入这个看板看看！（点击卡片）',
             boardLists: '看板默认有 4 个列表：Backlog、TODO、In Progress 和 Done。',
             boardCards: '每个列表都有自己的卡片，你可以新建卡片并在列表之间拖动它们',
-            focusedList: '专注这个看板时，相关的番茄记录会关联到「进行中」列表里的卡片',
+            focusedList: '专注这个看板时，相关的番茄会关联到「进行中」列表里的卡片',
             openCard: '打开卡片配置页面看看',
             estimation:
                 'Pomodoro Logger Enhanced 能帮你精确管理时间，' +
@@ -148,7 +148,7 @@ export const zh: CatalogShape<typeof en> = {
             dontRemindAgain: '不再提醒',
         },
         /** 结束遮罩的可访问名称：点击遮罩空白处会关闭它。 */
-        maskLabel: '番茄结束',
+        maskLabel: '会话结束',
         /** 计时器侧栏里的看板名：点击进入该看板的页面。 */
         sider: {
             openBoard: '打开看板',
@@ -180,7 +180,7 @@ export const zh: CatalogShape<typeof en> = {
             /** 模式名后接今日番茄数，计时盘中间与迷你条的悬停提示共用。 */
             modeWithCount: (mode: string, count: number): string => `${mode} · 🍅 ${count}`,
         },
-        saveFailed: '本次番茄未能保存，历史中不会出现这条记录，项目和卡片也没有计入时长。',
+        saveFailed: '本次番茄未能保存，历史中不会出现这个番茄，项目和卡片也没有计入时长。',
         error: {
             title: '番茄钟页面渲染失败',
             body: '计时仍在后台继续。点击「重试」重新绘制页面，详细信息已写入日志文件。',
@@ -292,9 +292,9 @@ export const zh: CatalogShape<typeof en> = {
         cardMove: {
             button: '移动到…',
             listTitle: (board: string): string => `移动到 · ${board}`,
-            sessions: (count: number): string => `这张卡片的 ${count} 个番茄记录会一并迁移`,
+            sessions: (count: number): string => `这张卡片的 ${count} 个番茄会一并迁移`,
             shared: (count: number): string =>
-                `其中 ${count} 条同时属于其他卡片，会先从那些卡片移出`,
+                `其中 ${count} 个同时属于其他卡片，会先从那些卡片移出`,
             irreversible: '此操作不可撤销。',
             cancel: '取消',
             confirm: '移动',
@@ -314,19 +314,19 @@ export const zh: CatalogShape<typeof en> = {
         unassigned: {
             button: (count: number): string => `未挂卡的番茄 (${count})`,
             title: (board: string): string => `未挂卡的番茄 · ${board}`,
-            empty: '没有等待挂卡的记录',
-            loadFailed: '读取未挂卡的记录失败',
+            empty: '没有等待挂卡的番茄',
+            loadFailed: '读取未挂卡的番茄失败',
         },
         projectless: {
-            button: (count: number): string => `无项目会话 (${count})`,
-            title: '无项目会话',
-            empty: '没有无项目会话',
-            loadFailed: '读取无项目会话失败',
+            button: (count: number): string => `无项目的番茄 (${count})`,
+            title: '无项目的番茄',
+            empty: '没有缺少项目的番茄',
+            loadFailed: '读取无项目的番茄失败',
         },
         cardSessions: {
-            title: (card: string): string => `番茄钟会话 · ${card}`,
-            empty: '这张卡片还没有番茄钟会话',
-            loadFailed: '读取这张卡片的会话失败',
+            title: (card: string): string => `番茄 · ${card}`,
+            empty: '这张卡片还没有番茄',
+            loadFailed: '读取这张卡片的番茄失败',
         },
         cardEditor: {
             createTitle: '新建卡片',
@@ -342,7 +342,7 @@ export const zh: CatalogShape<typeof en> = {
             estimateUnitHint: (current: string, next: string): string =>
                 `预计用时单位：${current}，点击切换为${next}`,
             actualSpentTime: '实际用时',
-            manageSessions: '管理番茄钟会话',
+            manageSessions: '管理番茄',
             completedTime: '完成时间',
             lastCompletedTime: '最近完成时间',
             completionPlaceholder: '完成时间',
@@ -413,7 +413,7 @@ export const zh: CatalogShape<typeof en> = {
         allProjects: '所有项目',
         manage: '管理',
         sessionEditor: {
-            title: (date: string): string => `${date} 的记录`,
+            title: (date: string): string => `${date} 的番茄`,
             all: '全部',
             unassigned: '未挂卡',
             noProject: '无项目',
@@ -422,29 +422,28 @@ export const zh: CatalogShape<typeof en> = {
             unassignedCard: '未挂卡',
             cardMore: (title: string, count: number): string => `${title} +${count}`,
             selectAll: '全选',
-            selected: (count: number): string => `已选 ${count} 条`,
-            selectRow: (time: string): string => `选择 ${time} 的记录`,
+            selected: (count: number): string => `已选 ${count} 个番茄`,
+            selectRow: (time: string): string => `选择 ${time} 的番茄`,
             delete: '删除',
             undoDelete: '撤销',
             batchProject: '批量设置项目',
             batchCard: '批量设置卡片',
-            batchCardNeedsBoard: '请先选中同一项目的记录',
+            batchCardNeedsBoard: '请先选中同一项目的番茄',
             save: '保存',
             cancel: '取消',
             nothingToSave: '没有需要保存的改动',
             confirmTitle: '应用这些改动？',
             confirmBody: (changed: number, deleted: number): string =>
-                `将修改 ${changed} 条记录、删除 ${deleted} 条。删除不可恢复。`,
-            saved: '会话记录已更新',
-            saveFailed: (detail: string): string =>
-                '更新会话记录失败' + (detail ? `：${detail}` : ''),
+                `将修改 ${changed} 个番茄、删除 ${deleted} 个。删除不可恢复。`,
+            saved: '番茄已更新',
+            saveFailed: (detail: string): string => '更新番茄失败' + (detail ? `：${detail}` : ''),
             discardTitle: '放弃未保存的改动？',
             discardBody: '现在关闭会丢失还没保存的修改。',
-            empty: '这一天没有记录',
+            empty: '这一天没有番茄',
             loadMore: '加载更多',
-            loadMoreRemaining: (count: number): string => `加载更多（还有 ${count} 条）`,
-            loading: '正在读取会话…',
-            recordMissing: '无法读取这条记录',
+            loadMoreRemaining: (count: number): string => `加载更多（还有 ${count} 个）`,
+            loading: '正在读取番茄…',
+            recordMissing: '无法读取这个番茄',
         },
     },
 
@@ -518,7 +517,7 @@ export const zh: CatalogShape<typeof en> = {
         moves: (count: number): string => `移动记录（${count}）`,
         movesNote: (count: number): string => `涉及 ${count} 张卡片，起点或终点已不存在。`,
         dangling: (count: number): string => `悬空引用（${count}）`,
-        danglingNote: '修复只移除指向不存在数据的引用，不会删除任何卡片、列表或番茄记录。',
+        danglingNote: '修复只移除指向不存在数据的引用，不会删除任何卡片、列表或番茄。',
         danglingBoardLists: (owner: string, count: number): string =>
             `看板「${owner}」有 ${count} 处无效的列表引用`,
         danglingListCards: (owner: string, count: number): string =>
@@ -546,9 +545,9 @@ export const zh: CatalogShape<typeof en> = {
         confirmLists: (count: number): string => `列表 ${count} 个`,
         confirmMoves: (count: number): string => `移动记录 ${count} 条`,
         confirmRefs: (count: number): string => `引用 ${count} 处`,
-        confirmNote: '删除不可撤销；番茄记录不受影响。',
+        confirmNote: '删除不可撤销；番茄不受影响。',
         confirmOk: '确认处理',
-        appHoursNote: (count: number): string => `另有 ${count} 条会话的应用时长与总时长不一致。`,
+        appHoursNote: (count: number): string => `另有 ${count} 个番茄的应用时长与总时长不一致。`,
         appHoursOpen: '去校准',
         done: (cards: number, lists: number, moves: number, refs: number): string =>
             `已删除 ${cards} 张卡片、${lists} 个列表、${moves} 条移动记录，修复 ${refs} 处引用`,
@@ -559,18 +558,18 @@ export const zh: CatalogShape<typeof en> = {
     appHours: {
         title: '校准应用时长',
         button: '校准应用时长',
-        intro: '这些会话的应用明细之和与自己的总时长对不上。校准会按比例缩放明细；会话总时长和其他统计都不会改变。',
-        empty: '所有会话的应用时长都已经对得上',
-        loading: '正在读取会话…',
+        intro: '这些番茄的应用明细之和与自己的总时长对不上。校准会按比例缩放明细；番茄总时长和其他统计都不会改变。',
+        empty: '所有番茄的应用时长都已经对得上',
+        loading: '正在读取番茄…',
         over: (count: number): string => `应用时长多于总时长（${count}）`,
         overNote: (duration: string): string =>
-            `这些会话的应用明细合计比它们自己的总时长多出 ${duration}。`,
+            `这些番茄的应用明细合计比它们自己的总时长多出 ${duration}。`,
         under: (count: number): string => `应用时长少于总时长（${count}）`,
         underNote: (duration: string): string =>
-            `这些会话的应用明细合计比总时长少 ${duration}。可能是手工补录过的记录，所以默认不勾选。`,
+            `这些番茄的应用明细合计比总时长少 ${duration}。可能是手工补录过的，所以默认不勾选。`,
         missing: (count: number): string => `没有应用明细（${count}）`,
         missingNote: (duration: string): string =>
-            `有 ${duration} 的会话时长无法归到任何应用。这些会话不会被改动。`,
+            `有 ${duration} 的番茄时长无法归到任何应用。这些番茄不会被改动。`,
         sessionTotal: '总时长',
         appTotal: '应用',
         deltaMore: '多出',
@@ -582,18 +581,18 @@ export const zh: CatalogShape<typeof en> = {
         hours: (value: number): string => `${value} 小时`,
         hoursMinutes: (hours: number, minutes: number): string => `${hours} 小时 ${minutes} 分`,
         selectGroup: '选择',
-        selected: (count: number): string => `已选 ${count} 条会话`,
-        apply: (count: number): string => `校准 ${count} 条`,
-        confirmTitle: '要校准这些会话吗？',
-        confirmOver: (count: number): string => `${count} 条会话的应用时长会被按比例缩小。`,
-        confirmUnder: (count: number): string => `${count} 条会话的应用时长会被按比例放大。`,
-        confirmNote: '会话总时长、日历和项目统计都不会改变。',
+        selected: (count: number): string => `已选 ${count} 个番茄`,
+        apply: (count: number): string => `校准 ${count} 个`,
+        confirmTitle: '要校准这些番茄吗？',
+        confirmOver: (count: number): string => `${count} 个番茄的应用时长会被按比例缩小。`,
+        confirmUnder: (count: number): string => `${count} 个番茄的应用时长会被按比例放大。`,
+        confirmNote: '番茄总时长、日历和项目统计都不会改变。',
         confirmOk: '校准',
         done: (repaired: number, skipped: number): string =>
-            `已校准 ${repaired} 条会话` + (skipped > 0 ? `，跳过 ${skipped} 条` : ''),
+            `已校准 ${repaired} 个番茄` + (skipped > 0 ? `，跳过 ${skipped} 个` : ''),
         failed: '应用时长校准失败',
         failedDetail: (detail: string): string => `没有改动任何数据：${detail}`,
-        scanFailed: '无法读取会话数据',
+        scanFailed: '无法读取番茄数据',
     },
 
     settings: {
@@ -711,7 +710,7 @@ export const zh: CatalogShape<typeof en> = {
             autoStartBreak: '自动开始休息',
             autoStartBreakHint:
                 '工作结束后自动确认并开始下一个休息会话；没有手动选择时，' +
-                '记录会挂到当前项目的第一张进行中卡片上。',
+                '番茄会挂到当前项目的第一张进行中卡片上。',
             distracting: '分心应用设置',
             configure: '配置…',
         },
@@ -827,7 +826,7 @@ export const zh: CatalogShape<typeof en> = {
         details: '技术细节',
         logFolder: '打开日志文件夹',
         logLocation: (dir: string): string => `日志：${dir}`,
-        session: (id: string): string => `会话：${id}`,
+        session: (id: string): string => `日志会话：${id}`,
         noticeTitle: '应用出现错误',
         noticeHint: '详细信息已写入日志文件，同一错误本次运行只提示一次。',
     },
@@ -850,7 +849,7 @@ export const zh: CatalogShape<typeof en> = {
             finishTooEarly: (minMinutes: number): string => `至少专注 ${minMinutes} 分钟才能结束`,
         },
         statistics: {
-            sankeyOutdated: '无法绘制桑基图。所选番茄记录来自缺少必要数据的版本',
+            sankeyOutdated: '无法绘制桑基图。所选番茄来自缺少必要数据的版本',
         },
         confirm: {
             defaultTitle: '确定吗？',
@@ -889,8 +888,8 @@ export const zh: CatalogShape<typeof en> = {
                 cardsOutsideLists: (count: number): string => `${count} 张卡片不在任何列表里`,
                 deadMoves: (count: number): string => `${count} 条移动记录指向不存在的卡片`,
                 danglingSessions: (count: number): string => `${count} 张卡片引用了不存在的番茄`,
-                unknownBoard: (count: number): string => `${count} 条番茄的项目已删除`,
-                noBoard: (count: number): string => `${count} 条番茄没有关联项目`,
+                unknownBoard: (count: number): string => `${count} 个番茄的项目已删除`,
+                noBoard: (count: number): string => `${count} 个番茄没有关联项目`,
                 rehomedCards: (count: number): string =>
                     `${count} 张卡片按移动记录推断，放回了列表`,
                 logHint: '详细的 id、标题、时间见 data.log。',

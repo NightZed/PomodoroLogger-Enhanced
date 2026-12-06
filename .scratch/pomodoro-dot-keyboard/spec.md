@@ -26,8 +26,8 @@ Status: draft（2026-12-06 记录，未排期）
 | 调用点                                | 场景                                   | 圆点数量             |
 | ------------------------------------- | -------------------------------------- | -------------------- |
 | `Timer/Timer.tsx:2087`                | 「今日番茄」                           | 当天全部，可能几十个 |
-| `History/History.tsx:597`             | 历史页选中日期的记录条                 | 该日全部             |
-| `SessionEditor/SessionEditor.tsx:652` | 卡片会话 / 未挂卡 / 无项目会话的每一行 | 每行一个             |
+| `History/History.tsx:597`             | 历史页选中日期的番茄                 | 该日全部             |
+| `SessionEditor/SessionEditor.tsx:652` | 卡片番茄 / 未挂卡的番茄 / 无项目的番茄的每一行 | 每行一个             |
 
 - `SessionEndingMask` 不传 `chooseRecord`，不受影响。
 - `PomodoroDot`（徽章）不可点，不在范围。

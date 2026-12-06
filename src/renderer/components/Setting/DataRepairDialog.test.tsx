@@ -134,7 +134,7 @@ describe('DataRepairDialog', () => {
             />
         );
 
-        expect(screen.getByText(/15 more sessions have app hours/)).toBeTruthy();
+        expect(screen.getByText(/15 more pomodoros have app hours/)).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Calibrate app hours' }));
         expect(onOpenAppHours).toHaveBeenCalledTimes(1);
     });

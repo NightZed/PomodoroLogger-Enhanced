@@ -95,12 +95,12 @@ describe('Kanban page', () => {
         });
         openBoard();
 
-        const trigger = screen.getByRole('button', { name: 'Unassigned (0)' });
+        const trigger = screen.getByRole('button', { name: 'Unassigned pomodoros (0)' });
         expect((trigger as HTMLButtonElement).disabled).toBe(false);
 
         fireEvent.click(trigger);
 
-        expect(await screen.findByText('Nothing is waiting for a card')).toBeTruthy();
+        expect(await screen.findByText('No pomodoros are waiting for a card')).toBeTruthy();
     });
 
     it('pauses a running focus session', async () => {

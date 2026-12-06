@@ -104,18 +104,18 @@ describe('ProjectlessSessionsPanel', () => {
 
     it('waits for the first page before showing the empty text', () => {
         const loading = renderPanel([], 0, { loading: true });
-        expect(loading.queryByText('No sessions without a project')).toBeNull();
-        expect(loading.getByText('Loading sessions…')).toBeTruthy();
+        expect(loading.queryByText('No pomodoros are missing a project')).toBeNull();
+        expect(loading.getByText('Loading pomodoros…')).toBeTruthy();
 
         loading.unmount();
         const empty = renderPanel([], 0);
-        expect(empty.getByText('No sessions without a project')).toBeTruthy();
+        expect(empty.getByText('No pomodoros are missing a project')).toBeTruthy();
     });
 
     it('says the first page failed instead of pretending nothing is here', () => {
         const view = renderPanel([], 0, { failed: true });
 
-        expect(view.getByText('Could not load the sessions without a project')).toBeTruthy();
-        expect(view.queryByText('No sessions without a project')).toBeNull();
+        expect(view.getByText('Could not load the pomodoros without a project')).toBeTruthy();
+        expect(view.queryByText('No pomodoros are missing a project')).toBeNull();
     });
 });

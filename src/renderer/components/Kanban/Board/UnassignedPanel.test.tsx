@@ -189,7 +189,7 @@ describe('UnassignedPanel', () => {
                 }),
             })
         );
-        expect(view.getByText('Session records updated')).toBeTruthy();
+        expect(view.getByText('Pomodoros updated')).toBeTruthy();
     });
 
     it('closes after a save', async () => {
@@ -217,12 +217,12 @@ describe('UnassignedPanel', () => {
     // in flight, then vanish -- the same flash the card dialog had.
     it('waits for the first page before showing the empty text', () => {
         const loading = renderPanel([], 0, { loading: true });
-        expect(loading.queryByText('Nothing is waiting for a card')).toBeNull();
-        expect(loading.getByText('Loading sessions…')).toBeTruthy();
+        expect(loading.queryByText('No pomodoros are waiting for a card')).toBeNull();
+        expect(loading.getByText('Loading pomodoros…')).toBeTruthy();
 
         loading.unmount();
         const empty = renderPanel([], 0, { loading: false });
-        expect(empty.getByText('Nothing is waiting for a card')).toBeTruthy();
+        expect(empty.getByText('No pomodoros are waiting for a card')).toBeTruthy();
     });
 
     it('uses the shared discard copy when closing with pending edits', async () => {
@@ -263,24 +263,24 @@ describe('UnassignedPanel', () => {
     it('says the first page failed instead of pretending nothing is waiting', () => {
         const view = renderPanel([], 0, { failed: true });
 
-        expect(view.getByText('Could not load the unassigned sessions')).toBeTruthy();
-        expect(view.queryByText('Nothing is waiting for a card')).toBeNull();
+        expect(view.getByText('Could not load the unassigned pomodoros')).toBeTruthy();
+        expect(view.queryByText('No pomodoros are waiting for a card')).toBeNull();
     });
 
     it('drops a deleted row from the selection', () => {
         const view = renderPanel();
 
         fireEvent.click(view.getAllByRole('checkbox')[0]);
-        expect(view.getByText('1 selected')).toBeTruthy();
+        expect(view.getByText('1 pomodoro selected')).toBeTruthy();
 
         fireEvent.click(view.getAllByRole('button', { name: 'Delete' })[0]);
 
-        expect(view.getByText('0 selected')).toBeTruthy();
+        expect(view.getByText('0 pomodoros selected')).toBeTruthy();
     });
 
     it('shows the empty state when nothing is unassigned', () => {
         const view = renderPanel([], 0);
 
-        expect(view.getByText('Nothing is waiting for a card')).toBeTruthy();
+        expect(view.getByText('No pomodoros are waiting for a card')).toBeTruthy();
     });
 });

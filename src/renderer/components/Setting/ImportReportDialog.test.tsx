@@ -46,9 +46,9 @@ describe('ImportReportDialog', () => {
 
         expect(screen.getByText(/12 cards not in any list/)).toBeTruthy();
         expect(screen.getByText(/4 move records pointing at missing cards/)).toBeTruthy();
-        expect(screen.getByText(/2 cards referencing missing focus sessions/)).toBeTruthy();
-        expect(screen.getByText(/5 sessions whose project was deleted/)).toBeTruthy();
-        expect(screen.getByText(/32 sessions without a project/)).toBeTruthy();
+        expect(screen.getByText(/2 cards referencing missing pomodoros/)).toBeTruthy();
+        expect(screen.getByText(/5 pomodoros whose project was deleted/)).toBeTruthy();
+        expect(screen.getByText(/32 pomodoros without a project/)).toBeTruthy();
         expect(screen.getByText(/6 cards put back into a list/)).toBeTruthy();
     });
 

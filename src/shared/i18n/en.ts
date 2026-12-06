@@ -105,7 +105,7 @@ export const en = {
             start: 'This button starts the count-down timer. Press OK to continue (the tour will not start it for you).',
             pause: 'Clicking the same button again pauses the timer.',
             stop: 'You can stop the timer here',
-            focus: 'Every Pomodoro record will be linked to the Kanban which you are focusing on',
+            focus: 'Every pomodoro will be linked to the Kanban which you are focusing on',
             mode: 'There are focus sessions and rest sessions. You can click the button below to switch them.',
         },
         kanban: {
@@ -121,7 +121,7 @@ export const en = {
             boardCards:
                 'Every list has its own cards. You can create new cards and move it between the lists',
             focusedList:
-                'When focusing on this Kanban, the related Pomodoro records will be add to the cards ' +
+                'When focusing on this Kanban, the related pomodoros are added to the cards ' +
                 'from In Progress list',
             openCard: "Let's go to card configure page",
             estimation:
@@ -170,7 +170,7 @@ export const en = {
             restEndedTitle: 'Resting session ended',
             focusEndedTitle: 'Focusing finished. Start resting.',
             completedToday: (count: number): string =>
-                `Completed ${count} ${plural(count, 'session', 'sessions')} today. \n\n`,
+                `Completed ${count} ${plural(count, 'pomodoro', 'pomodoros')} today. \n\n`,
         },
         controls: {
             pause: 'Pause (F6)',
@@ -314,7 +314,7 @@ export const en = {
             button: 'Move to…',
             listTitle: (board: string): string => `Move to · ${board}`,
             sessions: (count: number): string =>
-                `${count} ${plural(count, 'focus session', 'focus sessions')} will move with this card`,
+                `${count} ${plural(count, 'pomodoro', 'pomodoros')} will move with this card`,
             shared: (count: number): string =>
                 `${count} of them are also counted by other cards and will leave those cards first`,
             irreversible: 'This cannot be undone.',
@@ -335,21 +335,21 @@ export const en = {
             hidden: 'Hidden',
         },
         unassigned: {
-            button: (count: number): string => `Unassigned (${count})`,
-            title: (board: string): string => `Unassigned · ${board}`,
-            empty: 'Nothing is waiting for a card',
-            loadFailed: 'Could not load the unassigned sessions',
+            button: (count: number): string => `Unassigned pomodoros (${count})`,
+            title: (board: string): string => `Unassigned pomodoros · ${board}`,
+            empty: 'No pomodoros are waiting for a card',
+            loadFailed: 'Could not load the unassigned pomodoros',
         },
         projectless: {
-            button: (count: number): string => `No project (${count})`,
-            title: 'Sessions without a project',
-            empty: 'No sessions without a project',
-            loadFailed: 'Could not load the sessions without a project',
+            button: (count: number): string => `Pomodoros without a project (${count})`,
+            title: 'Pomodoros without a project',
+            empty: 'No pomodoros are missing a project',
+            loadFailed: 'Could not load the pomodoros without a project',
         },
         cardSessions: {
             title: (card: string): string => `Pomodoros · ${card}`,
             empty: 'No pomodoros on this card yet',
-            loadFailed: 'Could not load the sessions of this card',
+            loadFailed: 'Could not load the pomodoros of this card',
         },
         cardEditor: {
             createTitle: 'Create a new card',
@@ -437,7 +437,7 @@ export const en = {
         allProjects: 'All Projects',
         manage: 'Manage',
         sessionEditor: {
-            title: (date: string): string => `Records of ${date}`,
+            title: (date: string): string => `Pomodoros on ${date}`,
             all: 'All',
             unassigned: 'No card',
             noProject: 'No project',
@@ -446,29 +446,30 @@ export const en = {
             unassignedCard: 'No card',
             cardMore: (title: string, count: number): string => `${title} +${count}`,
             selectAll: 'Select all',
-            selected: (count: number): string => `${count} selected`,
-            selectRow: (time: string): string => `Select the record at ${time}`,
+            selected: (count: number): string =>
+                `${count} ${plural(count, 'pomodoro', 'pomodoros')} selected`,
+            selectRow: (time: string): string => `Select the pomodoro at ${time}`,
             delete: 'Delete',
             undoDelete: 'Undo',
             batchProject: 'Set project',
             batchCard: 'Set card',
-            batchCardNeedsBoard: 'Pick records of one project first',
+            batchCardNeedsBoard: 'Pick pomodoros of one project first',
             save: 'Save',
             cancel: 'Cancel',
             nothingToSave: 'Nothing has changed',
             confirmTitle: 'Apply these changes?',
             confirmBody: (changed: number, deleted: number): string =>
-                `${changed} ${changed === 1 ? 'record' : 'records'} will be updated, ${deleted} deleted. Deletion cannot be undone.`,
-            saved: 'Session records updated',
+                `${changed} ${plural(changed, 'pomodoro', 'pomodoros')} will be updated, ${deleted} deleted. Deletion cannot be undone.`,
+            saved: 'Pomodoros updated',
             saveFailed: (detail: string): string =>
-                'Could not update session records' + (detail ? `: ${detail}` : ''),
+                'Could not update pomodoros' + (detail ? `: ${detail}` : ''),
             discardTitle: 'Discard unsaved changes?',
             discardBody: 'Closing now loses the edits you have not saved.',
-            empty: 'No records on this day',
+            empty: 'No pomodoros on this day',
             loadMore: 'Load more',
             loadMoreRemaining: (count: number): string => `Load more (${count} left)`,
-            loading: 'Loading sessions…',
-            recordMissing: 'That session could not be loaded',
+            loading: 'Loading pomodoros…',
+            recordMissing: 'That pomodoro could not be loaded',
         },
     },
 
@@ -490,7 +491,7 @@ export const en = {
         },
         timeline: {
             summary: (count: number, from: string, to: string): string =>
-                `${count} ${count === 1 ? 'pomodoro' : 'pomodoros'} · ${from}–${to}`,
+                `${count} ${plural(count, 'pomodoro', 'pomodoros')} · ${from}–${to}`,
             block: (project: string, from: string, to: string, minutes: number): string =>
                 `${project} · ${from}–${to} · ${minutes} min`,
             period: (hours: string, peak: string): string =>
@@ -552,13 +553,13 @@ export const en = {
             `They involve ${count} ${plural(count, 'card', 'cards')} and point at rows that no longer exist.`,
         dangling: (count: number): string => `Dangling references (${count})`,
         danglingNote:
-            'Repairing removes only the references; no card, list or focus session is deleted.',
+            'Repairing removes only the references; no card, list or pomodoro is deleted.',
         danglingBoardLists: (owner: string, count: number): string =>
             `Board "${owner}" references ${count} missing ${plural(count, 'list', 'lists')}`,
         danglingListCards: (owner: string, count: number): string =>
             `List "${owner}" references ${count} missing ${plural(count, 'card', 'cards')}`,
         danglingCardSessions: (owner: string, count: number): string =>
-            `Card "${owner}" references ${count} deleted ${plural(count, 'session', 'sessions')}`,
+            `Card "${owner}" references ${count} deleted ${plural(count, 'pomodoro', 'pomodoros')}`,
         selectAll: 'Select all',
         restore: 'Restore',
         restoreSelected: (count: number): string => `Restore selected (${count})`,
@@ -569,7 +570,7 @@ export const en = {
             detail,
         applySelected: (count: number): string => `Apply to selected (${count})`,
         selected: (count: number): string => `${count} selected`,
-        sessions: (count: number): string => `${count} ${plural(count, 'session', 'sessions')}`,
+        sessions: (count: number): string => `${count} ${plural(count, 'pomodoro', 'pomodoros')}`,
         noRecord: 'No time recorded',
         untitled: '(Untitled)',
         showAll: (count: number): string => `Show all (${count} more)`,
@@ -583,10 +584,10 @@ export const en = {
             `${count} ${plural(count, 'move record', 'move records')}`,
         confirmRefs: (count: number): string =>
             `${count} ${plural(count, 'reference', 'references')}`,
-        confirmNote: 'Deleting cannot be undone. Focus sessions are not deleted.',
+        confirmNote: 'Deleting cannot be undone. Pomodoros are not deleted.',
         confirmOk: 'Apply',
         appHoursNote: (count: number): string =>
-            `${count} more ${plural(count, 'session', 'sessions')} have app hours that ` +
+            `${count} more ${plural(count, 'pomodoro', 'pomodoros')} have app hours that ` +
             'do not add up to their total.',
         appHoursOpen: 'Calibrate app hours',
         done: (cards: number, lists: number, moves: number, refs: number): string =>
@@ -602,21 +603,21 @@ export const en = {
         title: 'Calibrate App Hours',
         button: 'Calibrate app hours',
         intro:
-            'Sessions whose app breakdown no longer adds up to their own total. ' +
-            'Calibrating rescales the breakdown proportionally; session totals and ' +
+            'Pomodoros whose app breakdown no longer adds up to their own total. ' +
+            'Calibrating rescales the breakdown proportionally; pomodoro totals and ' +
             'every other statistic stay unchanged.',
-        empty: 'Every session already adds up',
-        loading: 'Reading sessions…',
+        empty: 'Every pomodoro already adds up',
+        loading: 'Reading pomodoros…',
         over: (count: number): string => `App time exceeds the total (${count})`,
         overNote: (duration: string): string =>
-            `Together they add ${duration} more than the sessions themselves.`,
+            `Together they add ${duration} more than the pomodoros themselves.`,
         under: (count: number): string => `App time falls short of the total (${count})`,
         underNote: (duration: string): string =>
-            `Together they add ${duration} less. This can be a hand-edited record, ` +
+            `Together they add ${duration} less. This can be a hand-edited pomodoro, ` +
             'so the group starts unchecked.',
         missing: (count: number): string => `No app breakdown (${count})`,
         missingNote: (duration: string): string =>
-            `${duration} of session time cannot be attributed to any app. These are left untouched.`,
+            `${duration} of pomodoro time cannot be attributed to any app. These are left untouched.`,
         sessionTotal: 'Total',
         appTotal: 'Apps',
         deltaMore: 'more',
@@ -629,21 +630,21 @@ export const en = {
         hoursMinutes: (hours: number, minutes: number): string => `${hours}h ${minutes}m`,
         selectGroup: 'Select',
         selected: (count: number): string =>
-            `${count} ${plural(count, 'session', 'sessions')} selected`,
+            `${count} ${plural(count, 'pomodoro', 'pomodoros')} selected`,
         apply: (count: number): string => `Calibrate ${count}`,
-        confirmTitle: 'Calibrate these sessions?',
+        confirmTitle: 'Calibrate these pomodoros?',
         confirmOver: (count: number): string =>
-            `${count} ${plural(count, 'session', 'sessions')} will have their app time scaled down.`,
+            `${count} ${plural(count, 'pomodoro', 'pomodoros')} will have their app time scaled down.`,
         confirmUnder: (count: number): string =>
-            `${count} ${plural(count, 'session', 'sessions')} will have their app time scaled up.`,
-        confirmNote: 'Session totals, the calendar and project statistics stay unchanged.',
+            `${count} ${plural(count, 'pomodoro', 'pomodoros')} will have their app time scaled up.`,
+        confirmNote: 'Pomodoro totals, the calendar and project statistics stay unchanged.',
         confirmOk: 'Calibrate',
         done: (repaired: number, skipped: number): string =>
-            `Calibrated ${repaired} ${plural(repaired, 'session', 'sessions')}` +
+            `Calibrated ${repaired} ${plural(repaired, 'pomodoro', 'pomodoros')}` +
             (skipped > 0 ? `, skipped ${skipped}` : ''),
         failed: 'Could Not Calibrate App Hours',
         failedDetail: (detail: string): string => `Nothing was changed: ${detail}`,
-        scanFailed: 'Could Not Read Sessions',
+        scanFailed: 'Could Not Read Pomodoros',
     },
 
     settings: {
@@ -769,7 +770,7 @@ export const en = {
             autoStartBreak: 'Auto-start Break',
             autoStartBreakHint:
                 'Confirms the finished focus session and starts the next break on its own. ' +
-                'Without a card pick, the record is credited to the first In Progress card ' +
+                'Without a card pick, the pomodoro is credited to the first In Progress card ' +
                 'of the current project.',
             distracting: 'Distracting App Setting',
             configure: 'Configure…',
@@ -902,7 +903,7 @@ export const en = {
      */
     crash: {
         title: 'Pomodoro Logger Enhanced stopped working',
-        body: 'Something in the interface failed. Everything recorded so far is safe in the database.',
+        body: 'Something in the interface failed. Every pomodoro recorded so far is safe in the database.',
         hint:
             'The error was written to the log file. Restarting usually brings the app back; ' +
             'if it keeps happening, open the log folder and attach the files to a bug report.',
@@ -914,7 +915,7 @@ export const en = {
         details: 'Technical Details',
         logFolder: 'Open Log Folder',
         logLocation: (dir: string): string => `Logs: ${dir}`,
-        session: (id: string): string => `Session: ${id}`,
+        session: (id: string): string => `Log session: ${id}`,
         noticeTitle: 'Something went wrong',
         noticeHint: 'Details were written to the log file. This error is reported once per run.',
     },
@@ -1012,11 +1013,11 @@ export const en = {
                 deadMoves: (count: number): string =>
                     `${count} ${plural(count, 'move record', 'move records')} pointing at missing cards`,
                 danglingSessions: (count: number): string =>
-                    `${count} ${plural(count, 'card', 'cards')} referencing missing focus sessions`,
+                    `${count} ${plural(count, 'card', 'cards')} referencing missing pomodoros`,
                 unknownBoard: (count: number): string =>
-                    `${count} ${plural(count, 'session', 'sessions')} whose project was deleted`,
+                    `${count} ${plural(count, 'pomodoro', 'pomodoros')} whose project was deleted`,
                 noBoard: (count: number): string =>
-                    `${count} ${plural(count, 'session', 'sessions')} without a project`,
+                    `${count} ${plural(count, 'pomodoro', 'pomodoros')} without a project`,
                 rehomedCards: (count: number): string =>
                     `${count} ${plural(count, 'card', 'cards')} put back into a list by their move records`,
                 logHint: 'The full list with ids, titles and times is in data.log.',

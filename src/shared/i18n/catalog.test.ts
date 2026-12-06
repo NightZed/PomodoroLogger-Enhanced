@@ -56,8 +56,8 @@ describe('translation catalogs', () => {
 
     it('interpolates and pluralizes in English', () => {
         const t = createTranslator('en');
-        expect(t('timer.notify.completedToday', 1)).toContain('1 session today');
-        expect(t('timer.notify.completedToday', 2)).toContain('2 sessions today');
+        expect(t('timer.notify.completedToday', 1)).toContain('1 pomodoro today');
+        expect(t('timer.notify.completedToday', 2)).toContain('2 pomodoros today');
     });
 
     it('interpolates in Chinese without plural forms', () => {

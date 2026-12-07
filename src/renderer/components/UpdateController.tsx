@@ -1,150 +1,238 @@
 import * as React from 'react';
-import { Button } from 'antd';
-import type { UpdateErrorPayload, UpdateInfoPayload } from '../../main/ipc/type';
+import type { UpdateErrorPayload } from '../../main/ipc/type';
 import { feedback, FEEDBACK_MESSAGES } from './feedback';
 import { requestWindowAttention } from './feedback/attention';
 import { RELEASE_PAGE, UpdateDialog } from './UpdateDialog';
+import {
+    beginDownload,
+    closeUpdateDialog,
+    openUpdateDialog,
+    reportAvailable,
+    reportDownloaded,
+    reportDownloadError,
+    reportInstallError,
+    reportProgress,
+    useUpdateStatus,
+} from './updateStatus';
 
-// Fixed keys keep repeated events from stacking up identical notices.
 const ERROR_NOTIFICATION_KEY = 'update-error';
-const PROGRESS_NOTIFICATION_KEY = 'update-progress';
-const DOWNLOADED_NOTIFICATION_KEY = 'update-downloaded';
+const PROMPTED_VERSION_KEY = 'pl-update-prompted-version';
 
 /**
- * Bridges the update events of the main process into the renderer.
- *
- * The whole pipeline reports through the same two channels: the background
- * phases (progress / downloaded / failed) as notices in the top right, the two
- * decisions as dialogs -- the "an update is available" one is `UpdateDialog`
- * (it has a document to show), the install acknowledgement stays a `feedback`
- * alert (one sentence, one button).
+ * One notice per failed phase, with the manual download route. The message is
+ * the main process's (a check timeout, a stalled connection, a missing
+ * artifact); the log folder holds the rest.
  */
-export class UpdateController extends React.Component<unknown, { pending?: UpdateInfoPayload }> {
-    state: { pending?: UpdateInfoPayload } = {};
+function showErrorNotice(payload: UpdateErrorPayload): void {
+    const { update } = FEEDBACK_MESSAGES;
+    const phase =
+        payload.phase === 'download'
+            ? update.phase.download
+            : payload.phase === 'install'
+              ? update.phase.install
+              : update.phase.check;
 
-    private unsubscribers: Array<() => void> = [];
+    feedback.notice({
+        key: ERROR_NOTIFICATION_KEY,
+        kind: 'error',
+        title: update.failed(phase),
+        description: (
+            <div>
+                <div style={{ marginBottom: 4 }}>{payload.message}</div>
+                <div>
+                    {update.manualDownloadHint}{' '}
+                    <a href={RELEASE_PAGE} target="_blank" rel="noreferrer">
+                        {RELEASE_PAGE}
+                    </a>
+                </div>
+            </div>
+        ),
+    });
+}
 
-    componentDidMount() {
-        this.unsubscribers.push(
-            window.api.onUpdateAvailable((info) => this.notifyAvailable(info)),
-            window.api.onUpdateDownloaded(() => {
-                feedback.closeNotice(PROGRESS_NOTIFICATION_KEY);
-                this.notifyDownloaded();
-            }),
-            window.api.onUpdateProgress((info) => {
-                feedback.notice({
-                    key: PROGRESS_NOTIFICATION_KEY,
-                    kind: 'info',
-                    title: FEEDBACK_MESSAGES.update.downloading,
-                    description: `${Math.round(info.percent)}%`,
-                });
-            }),
-            window.api.onUpdateError((payload) => this.onUpdateError(payload))
-        );
+/** The release notes are shown once per version, not once per launch. */
+function shouldPrompt(version: string): boolean {
+    try {
+        return window.localStorage.getItem(PROMPTED_VERSION_KEY) !== version;
+    } catch (e) {
+        return true;
     }
+}
 
-    componentWillUnmount() {
-        for (const unsubscribe of this.unsubscribers) {
-            unsubscribe();
-        }
-        this.unsubscribers = [];
+function markPrompted(version: string): void {
+    try {
+        window.localStorage.setItem(PROMPTED_VERSION_KEY, version);
+    } catch (e) {
+        // A private/storage-disabled profile just sees the dialog again next launch.
     }
+}
 
-    onUpdateError = (payload: UpdateErrorPayload) => {
-        if (payload?.skipped) {
-            // Not a failure: the page that asked for the check reports it
-            // itself (see AutoUpdater.checkUpdate), so the app wide notice
-            // would only duplicate it.
+export interface UpdateControllerProps {
+    /** The window is in the tray; a completed download has no chip to show. */
+    inTray?: boolean;
+    /** The window is the mini strip; same as the tray for the completed chip. */
+    minimize?: boolean;
+    /** Whether a system notification is allowed at all. */
+    desktopNotification?: boolean;
+}
+
+/**
+ * Bridges the update events of the main process into the update store.
+ *
+ * The chip (`UpdateChip`) is the persistent status; this component owns the
+ * decisions and the side effects that need a dialog, a notice or the OS:
+ * the release-notes dialog, the failure notice, the install alert and the
+ * completion notification. It stays mounted in every window mode, so the
+ * events keep arriving while the window is in the mini strip or the tray.
+ */
+export const UpdateController: React.FC<UpdateControllerProps> = ({
+    inTray = false,
+    minimize = false,
+    desktopNotification = true,
+}) => {
+    const status = useUpdateStatus();
+    /**
+     * Whether this controller owns an open failure notice. Kept in a ref so a
+     * check failure shown directly and a download/install failure shown by the
+     * state effect share one close path.
+     */
+    const errorNoticeOpen = React.useRef(false);
+
+    /**
+     * The IPC handlers are registered once. These flags decide whether a
+     * completed download gets a system notification, so keep their latest
+     * values in a ref instead of re-subscribing on every mode change.
+     */
+    const hiddenRef = React.useRef({ inTray, minimize, desktopNotification });
+    React.useEffect(() => {
+        hiddenRef.current = { inTray, minimize, desktopNotification };
+    }, [inTray, minimize, desktopNotification]);
+
+    React.useEffect(() => {
+        const unsubscribers = [
+            window.api.onUpdateAvailable((info) => {
+                if (!reportAvailable(info)) {
+                    return;
+                }
+
+                if (shouldPrompt(info.version)) {
+                    markPrompted(info.version);
+                    openUpdateDialog();
+                    requestWindowAttention('confirm');
+                }
+            }),
+            window.api.onUpdateProgress((progress) => reportProgress(progress)),
+            window.api.onUpdateDownloaded((info) => {
+                reportDownloaded(info);
+
+                const hidden = hiddenRef.current;
+                if (hidden.inTray || hidden.minimize) {
+                    if (hidden.desktopNotification) {
+                        window.api.notify(
+                            FEEDBACK_MESSAGES.update.downloaded,
+                            FEEDBACK_MESSAGES.update.downloadedDescription
+                        );
+                    } else {
+                        // Notifications are off, so the chip is the only entry
+                        // point left; bring the window back instead of letting
+                        // the finished download go unnoticed.
+                        requestWindowAttention('confirm');
+                    }
+                }
+            }),
+            window.api.onUpdateError((payload) => {
+                if (payload?.skipped) {
+                    // Not a failure: the page that asked for the check reports
+                    // it itself (see AutoUpdater.checkUpdate).
+                    return;
+                }
+
+                if (payload.phase === 'download') {
+                    if (!reportDownloadError(payload.message)) {
+                        // A failure whose update state was lost (a renderer
+                        // reload) still owes the user the message.
+                        showErrorNotice(payload);
+                        errorNoticeOpen.current = true;
+                    }
+                    return;
+                }
+
+                if (payload.phase === 'install') {
+                    if (!reportInstallError(payload.message)) {
+                        showErrorNotice(payload);
+                        errorNoticeOpen.current = true;
+                    }
+                    return;
+                }
+
+                // A check failure is the Settings page's concern; the chip stays
+                // away and this notice carries the reason.
+                showErrorNotice(payload);
+                errorNoticeOpen.current = true;
+            }),
+        ];
+
+        return () => {
+            for (const unsubscribe of unsubscribers) {
+                unsubscribe();
+            }
+        };
+    }, []);
+
+    const errorMessage = status.phase === 'error' ? status.message : '';
+    const errorFailedPhase = status.phase === 'error' ? status.failedPhase : undefined;
+    React.useEffect(() => {
+        if (status.phase === 'error' && errorFailedPhase !== undefined) {
+            showErrorNotice({
+                phase: errorFailedPhase,
+                message: errorMessage,
+            });
+            errorNoticeOpen.current = true;
             return;
         }
 
+        if (errorNoticeOpen.current) {
+            feedback.closeNotice(ERROR_NOTIFICATION_KEY);
+            errorNoticeOpen.current = false;
+        }
+    }, [status.phase, errorFailedPhase, errorMessage]);
+
+    const installStarted = React.useRef(false);
+    React.useEffect(() => {
+        if (status.phase !== 'installing') {
+            installStarted.current = false;
+            return;
+        }
+
+        if (installStarted.current) {
+            return;
+        }
+
+        installStarted.current = true;
         const { update } = FEEDBACK_MESSAGES;
-        const phase =
-            payload?.phase === 'download'
-                ? update.phase.download
-                : payload?.phase === 'install'
-                  ? update.phase.install
-                  : update.phase.check;
-        feedback.closeNotice(PROGRESS_NOTIFICATION_KEY);
-        feedback.notice({
-            key: ERROR_NOTIFICATION_KEY,
-            kind: 'error',
-            title: update.failed(phase),
-            description: (
-                <div>
-                    <div style={{ marginBottom: 4 }}>{payload?.message}</div>
-                    <div>
-                        {update.manualDownloadHint}{' '}
-                        <a href={RELEASE_PAGE} target="_blank" rel="noreferrer">
-                            {RELEASE_PAGE}
-                        </a>
-                    </div>
-                </div>
-            ),
-        });
-    };
-
-    /**
-     * Opens the update dialog. The window is recovered before the dialog is
-     * mounted for the same reason `feedback.confirm` does it: the mini strip
-     * hides `.ant-modal-root` entirely, so the dialog has to bring the normal
-     * window back with it.
-     */
-    notifyAvailable = (info: UpdateInfoPayload) => {
-        requestWindowAttention('confirm');
-        this.setState({ pending: info });
-    };
-
-    onDownload = () => {
-        this.setState({ pending: undefined });
-        window.api.downloadUpdate();
-    };
-
-    /** Cancel: closes the dialog without downloading. */
-    onDismiss = () => {
-        this.setState({ pending: undefined });
-    };
-
-    notifyDownloaded = () => {
-        const { update } = FEEDBACK_MESSAGES;
-        feedback.notice({
-            key: DOWNLOADED_NOTIFICATION_KEY,
-            kind: 'success',
-            title: update.downloaded,
-            description: update.downloadedDescription,
-            actions: (
-                <Button type="primary" size="small" onClick={this.onInstallNow}>
-                    {update.restartAndInstall}
-                </Button>
-            ),
-        });
-    };
-
-    onInstallNow = () => {
-        const { update } = FEEDBACK_MESSAGES;
-        feedback.closeNotice(DOWNLOADED_NOTIFICATION_KEY);
-        // Explain what is about to happen; the NSIS installer takes over (with its
-        // native progress banner) right after the app quits, and the dialog is
-        // dismissed along with the process. The OK button stays available so this
-        // dialog can still be closed during development, where the install request
-        // is only logged.
         feedback.alert({
             kind: 'info',
             title: update.installing,
             content: update.installingDescription,
         });
-        setTimeout(() => {
+        // Explain what is about to happen; the NSIS installer takes over right
+        // after the app quits, and this dialog goes away with the process.
+        const timer = setTimeout(() => {
             window.api.installUpdate();
         }, 1500);
-    };
 
-    render() {
-        return (
-            <UpdateDialog
-                info={this.state.pending}
-                onDownload={this.onDownload}
-                onDismiss={this.onDismiss}
-            />
-        );
-    }
-}
+        return () => clearTimeout(timer);
+    }, [status.phase]);
+
+    return (
+        <UpdateDialog
+            info={status.phase === 'available' && status.dialogOpen ? status.info : undefined}
+            onDownload={() => {
+                if (beginDownload()) {
+                    window.api.downloadUpdate();
+                }
+            }}
+            onDismiss={closeUpdateDialog}
+        />
+    );
+};

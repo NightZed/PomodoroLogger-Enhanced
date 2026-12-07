@@ -1,6 +1,6 @@
 import { autoUpdater, UpdateInfo } from 'electron-updater';
 import { GithubOptions } from 'builder-util-runtime';
-import { UpdateErrorPayload, UpdateEventName, UpdatePhase } from './ipc/type';
+import { UpdateErrorPayload, UpdateEventName, UpdateInfoPayload, UpdatePhase } from './ipc/type';
 import { m } from './i18n';
 import { log, logError } from './log';
 
@@ -10,6 +10,14 @@ import { log, logError } from './log';
  * retry is not swallowed by the `checking` guard while the old request hangs.
  */
 const CHECK_TIMEOUT_MS = 10_000;
+
+/**
+ * How far back the reported download speed looks. electron-updater's own
+ * `bytesPerSecond` is the average since the download began, so a speed change
+ * (or a reconnect) takes the whole download to show up; a short window gives
+ * the chip the current rate instead.
+ */
+const SPEED_WINDOW_MS = 5_000;
 
 /**
  * Thin wrapper around electron-updater.
@@ -32,6 +40,14 @@ export class AutoUpdater {
     private staleCheck = false;
     private checkTimer?: ReturnType<typeof setTimeout>;
     private checkGeneration = 0;
+    /** `{ at, transferred }` samples used for the current download speed. */
+    private progressSamples: Array<{ at: number; transferred: number }> = [];
+    /**
+     * One download at a time. electron-updater already returns its in-flight
+     * promise, but the phase and the samples still have to be reset once, and
+     * a duplicate click must not restart them.
+     */
+    private downloading = false;
     private readonly sendStatusToWindow: (type: string, info: any) => void;
 
     constructor(sendStatusToWindow: (type: string, info: any) => void) {
@@ -71,12 +87,7 @@ export class AutoUpdater {
             }
             log('app', 'info', `updater: check found ${info.version}`);
             console.log('update available');
-            const releaseNotes = formatReleaseNotes(info.releaseNotes);
-            this.sendStatusToWindow(UpdateEventName.Available, {
-                releaseNotes,
-                version: info.version,
-                releaseName: info.releaseName,
-            });
+            this.sendStatusToWindow(UpdateEventName.Available, toUpdateInfoPayload(info));
         });
         autoUpdater.on('update-not-available', (info) => {
             if (this.staleCheck) {
@@ -104,12 +115,16 @@ export class AutoUpdater {
             console.log(log_message);
             this.sendStatusToWindow(UpdateEventName.Progress, {
                 percent: progressObj.percent,
-                bytesPerSecond: progressObj.bytesPerSecond,
+                bytesPerSecond: this.speedOf(progressObj.transferred, progressObj.bytesPerSecond),
+                transferred: progressObj.transferred,
+                total: progressObj.total,
             });
         });
         autoUpdater.on('update-downloaded', (info) => {
             console.log(info);
-            this.sendStatusToWindow(UpdateEventName.Downloaded, 'Update downloaded');
+            this.downloading = false;
+            this.progressSamples = [];
+            this.sendStatusToWindow(UpdateEventName.Downloaded, toUpdateInfoPayload(info));
         });
     }
 
@@ -187,9 +202,47 @@ export class AutoUpdater {
     }
 
     download() {
+        if (this.downloading) {
+            console.log('Update download already in progress, skip');
+            return;
+        }
+
         this.phase = 'download';
+        this.downloading = true;
+        this.progressSamples = [];
         autoUpdater.autoInstallOnAppQuit = true;
         autoUpdater.downloadUpdate().catch(() => undefined);
+    }
+
+    /**
+     * The current download rate over `SPEED_WINDOW_MS`.
+     *
+     * `fallback` is electron-updater's average-since-start value, used for the
+     * first sample (no window yet) and when the host sends the file again from
+     * zero. `bytesPerSecond` in the payload is therefore the current speed, not
+     * the cumulative average.
+     */
+    private speedOf(transferred: number, fallback: number): number {
+        const now = Date.now();
+        this.progressSamples.push({ at: now, transferred });
+        while (
+            this.progressSamples.length > 1 &&
+            now - this.progressSamples[0].at > SPEED_WINDOW_MS
+        ) {
+            this.progressSamples.shift();
+        }
+
+        const oldest = this.progressSamples[0];
+        const newest = this.progressSamples[this.progressSamples.length - 1];
+        if (newest.transferred < oldest.transferred) {
+            this.progressSamples = [{ at: now, transferred }];
+            return fallback;
+        }
+
+        const seconds = (newest.at - oldest.at) / 1000;
+        return seconds <= 0
+            ? fallback
+            : Math.max(0, Math.round((newest.transferred - oldest.transferred) / seconds));
     }
 
     /**
@@ -227,6 +280,11 @@ export class AutoUpdater {
         // reason have to reach app.log: the UI message only names the phase and
         // a background check never surfaces at all.
         logError('app', `updater: ${this.phase} phase failed`, err);
+
+        if (this.phase === 'download') {
+            this.downloading = false;
+            this.progressSamples = [];
+        }
         console.error('[updater] error in', this.phase, 'phase:', err);
 
         if (this.staleCheck && this.phase === 'check') {
@@ -252,6 +310,22 @@ export class AutoUpdater {
         };
         this.sendStatusToWindow(UpdateEventName.Error, payload);
     }
+}
+
+/**
+ * The part of electron-updater's `UpdateInfo` the renderer needs: the version,
+ * the release notes, and the installer size. The size lets the available chip
+ * show `78.1 MB` before the first progress event; a differential download's
+ * progress total may differ from it, so the progress payload keeps its own.
+ */
+function toUpdateInfoPayload(info: UpdateInfo): UpdateInfoPayload {
+    const size = info.files?.[0]?.size;
+    return {
+        version: info.version,
+        releaseName: info.releaseName ?? undefined,
+        releaseNotes: formatReleaseNotes(info.releaseNotes),
+        ...(size === undefined ? {} : { size }),
+    };
 }
 
 /**

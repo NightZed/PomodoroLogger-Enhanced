@@ -2,6 +2,7 @@ import * as React from 'react';
 import Icon, {
     AlignLeftOutlined,
     AppstoreOutlined,
+    CloudDownloadOutlined,
     BarChartOutlined,
     BellOutlined,
     BorderOutlined,
@@ -42,6 +43,7 @@ import Icon, {
     TagsOutlined,
     UnlockOutlined,
     UpOutlined,
+    WarningOutlined,
 } from '@ant-design/icons';
 
 /**
@@ -116,6 +118,9 @@ const MAP = {
     tags: TagsOutlined,
     unlock: UnlockOutlined,
     up: UpOutlined,
+    /** The update chip. `up` belongs to the Kanban sort toggle. */
+    'cloud-download': CloudDownloadOutlined,
+    warning: WarningOutlined,
 } as const;
 
 export type AntdIconType = keyof typeof MAP;

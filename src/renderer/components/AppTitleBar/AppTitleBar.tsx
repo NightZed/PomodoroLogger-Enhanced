@@ -6,6 +6,7 @@ import { tabType } from '../Timer/action';
 import { APP_TABS } from '../appTabs';
 import { Hint } from '../../../components/common/Hint/Hint';
 import WindowControls from '../WindowControls';
+import { UpdateChip } from '../UpdateChip';
 import { isDragSurface } from './dragRegion';
 import { COMPACT_TITLE_BAR_HEIGHT, TITLE_BAR_HEIGHT } from './tokens';
 import { useI18n } from '../../i18n';
@@ -355,12 +356,15 @@ const AppTitleBar: React.FC<Props> = ({
                     }}
                     tabBarExtraContent={
                         minimize ? null : (
-                            <WindowControls
-                                compact={compact}
-                                maximized={maximized}
-                                alwaysOnTop={alwaysOnTop}
-                                onToggleAlwaysOnTop={onToggleAlwaysOnTop}
-                            />
+                            <>
+                                <UpdateChip compact={compact} />
+                                <WindowControls
+                                    compact={compact}
+                                    maximized={maximized}
+                                    alwaysOnTop={alwaysOnTop}
+                                    onToggleAlwaysOnTop={onToggleAlwaysOnTop}
+                                />
+                            </>
                         )
                     }
                     items={APP_TABS.map(({ key, titleKey, icon, tourKey, forceRender }) => ({

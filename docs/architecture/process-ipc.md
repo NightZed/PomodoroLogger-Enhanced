@@ -50,3 +50,12 @@
 **两态必须同高**：任何先 loading 再出内容的对话框都要给两态同一个固定高度，否则打开后会被内容撑大。
 
 **点击波纹全局关闭**：antd 的点击波纹在 `Application` 里被关掉，因为软件渲染（默认）会把那个 2 秒动画变成整窗 60fps 重绘。
+
+## 更新下载状态
+
+- 主进程 `AutoUpdater` 只负责把 electron-updater 的事件变成 IPC：`Available` 带 `version / releaseNotes / size`，`Progress` 带 `percent / transferred / total / bytesPerSecond`，`Downloaded` 带同一份 update info。`bytesPerSecond` 是主进程用 5 秒滚动窗口算出的当前速度，不是 electron-updater 的累计平均。
+- `download-progress` 本身约 1Hz（`builder-util-runtime` 的 `ProgressCallbackTransform`），**不要在渲染层再加定时器**；按整数百分比门控会让慢速下载的速度文本冻结。100% 到 `Downloaded` 之间 chip 显示“正在完成…”。
+- `UpdateController` 在所有窗口档位保持挂载，把事件写进 `updateStatus` 这个 module-level store（`useSyncExternalStore`）。它只负责更新说明弹窗、失败 notice、安装 alert 和隐藏窗口的完成通知；进度与已下载不再发 notice。
+- `available` 不因“稍后”消失；`localStorage` 的 `pl-update-prompted-version` 让说明每个版本只自动弹一次。`UpdateChip`（标题栏）是唯一常驻入口，四态见 `renderer.md`。
+- 下载/安装失败进 chip 的错误态并保留 notice；检查失败不进 chip，交给设置页和 notice。隐藏窗口的完成通知条件是 `inTray || minimize` 且 `desktopNotification` 开启；通知关闭时改为恢复窗口，让 chip 可见。
+- `Application` 的 notification 配置有 `top: 44`：所有 notice 从标题栏下方开始，不再盖住最小化/最大化/关闭。

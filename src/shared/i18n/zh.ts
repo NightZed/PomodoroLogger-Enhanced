@@ -746,7 +746,7 @@ export const zh: CatalogShape<typeof en> = {
             volume: '音量',
             desktop: '桌面',
             desktopNotification: '桌面通知',
-            desktopNotificationHint: '每次会话结束都显示系统通知。',
+            desktopNotificationHint: '每次会话结束和更新下载完成时都显示系统通知。',
             returnToTimerOnSessionEnd: '会话结束时返回番茄钟页面',
             returnToTimerOnSessionEndHint: '关闭后，应用内的结束提示会浮在旧页面上，不切换页面。',
             openWindowOnSessionEnd: '会话结束时打开窗口',
@@ -912,7 +912,7 @@ export const zh: CatalogShape<typeof en> = {
             noReleaseNotes: '这个版本没有提供更新说明。',
             downloading: '正在下载更新',
             downloaded: '更新已下载',
-            downloadedDescription: '立即重启安装更新，或退出应用稍后安装。',
+            downloadedDescription: '立即重启安装更新，或退出应用时自动安装。',
             restartAndInstall: '重启并安装',
             installing: '正在安装更新',
             installingDescription: '应用正在退出以安装更新，安装完成后会自动重新启动。',
@@ -924,6 +924,45 @@ export const zh: CatalogShape<typeof en> = {
             },
             manualDownloadHint: '你也可以手动下载：',
             checkFailed: (detail: string): string => `检查更新失败：${detail}`,
+            chip: {
+                update: '更新',
+                restart: '重启更新',
+                restartCompact: '重启',
+                retry: '重试',
+                downloading: '下载中',
+                finishing: '正在完成…',
+                hintAvailable: (version: string, size?: string): string =>
+                    size
+                        ? `发现 v${version} · ${size} · 查看更新说明`
+                        : `发现 v${version} · 查看更新说明`,
+                hintDownloading: (
+                    version: string,
+                    transferred: string,
+                    total: string,
+                    speed: string,
+                    eta: string
+                ): string => `v${version} · ${transferred}/${total} · ${speed} · ${eta}`,
+                hintDownloadingUnknown: (
+                    version: string,
+                    transferred: string,
+                    speed: string
+                ): string => `v${version} · 已下载 ${transferred} · ${speed}`,
+                hintDownloaded: '更新已下载，点击重启并安装。',
+                hintError: (message: string): string => `更新下载失败：${message} · 点击重试`,
+                hintInstallError: (message: string): string =>
+                    `更新安装失败：${message} · 点击重试`,
+                ariaAvailable: (version: string): string =>
+                    `发现新版本 v${version}，查看更新说明。`,
+                ariaDownloaded: (version: string): string =>
+                    `更新 v${version} 已下载，重启并安装。`,
+                ariaError: (version: string): string => `更新 v${version} 下载失败，点击重试。`,
+                ariaInstallError: (version: string): string =>
+                    `更新 v${version} 安装失败，点击重试。`,
+                eta: (seconds: number): string =>
+                    seconds >= 60
+                        ? `剩余约 ${Math.ceil(seconds / 60)} 分钟`
+                        : `剩余约 ${Math.max(1, Math.round(seconds))} 秒`,
+            },
         },
     },
 };

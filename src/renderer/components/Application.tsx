@@ -254,6 +254,8 @@ interface Props extends TimerActionTypes, HistoryActionCreatorTypes {
     inTray: boolean;
     /** Shorten the page-unload grace in the tray; see `planPageUnload`. */
     unloadOnCloseToTray: boolean;
+    /** Whether a system notification may be shown; the update chip reads it too. */
+    desktopNotification: boolean;
 
     fetchKanban: () => void;
 }
@@ -467,6 +469,7 @@ class Application extends React.Component<Props, State> {
             setCompactAlwaysOnTop,
             unloadOnCloseToTray,
             inTray,
+            desktopNotification,
         } = this.props;
         // The window mode collapses the three store flags into the one value
         // the unload table is written against; the precedence (tray over mini)
@@ -549,7 +552,11 @@ class Application extends React.Component<Props, State> {
                         main process pushes them once, it does not replay
                         them). The dialog itself creates no DOM until an update
                         arrives. */}
-                    <UpdateController />
+                    <UpdateController
+                        inTray={inTray}
+                        minimize={minimize}
+                        desktopNotification={desktopNotification}
+                    />
                     {!minimize && (
                         <>
                             <UserGuide />
@@ -578,6 +585,7 @@ const ApplicationContainer = connect(
         sessionEnding: state.timer.sessionEnding,
         unloadOnCloseToTray: state.timer.unloadOnCloseToTray,
         inTray: state.timer.inTray,
+        desktopNotification: state.timer.desktopNotification,
     }),
     genMapDispatchToProp<
         TimerActionTypes & HistoryActionCreatorTypes & { fetchKanban: () => void }
@@ -633,7 +641,14 @@ const ThemedApplication: React.FC<React.ComponentProps<typeof ApplicationContain
                 <AntdApp
                     component={false}
                     message={{ getContainer: getPopupContainer }}
-                    notification={{ getContainer: getPopupContainer, placement: 'topRight' }}
+                    notification={{
+                        getContainer: getPopupContainer,
+                        placement: 'topRight',
+                        // Clear the 36px title bar (and the compact 32px one):
+                        // notices used to start inside it and swallow the
+                        // caption buttons.
+                        top: 44,
+                    }}
                 >
                     <FeedbackContextBridge />
                     <ApplicationContainer {...props} />

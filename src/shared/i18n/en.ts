@@ -812,7 +812,8 @@ export const en = {
             volume: 'Volume',
             desktop: 'Desktop',
             desktopNotification: 'Desktop Notification',
-            desktopNotificationHint: 'Shows a system notification every time a session finishes.',
+            desktopNotificationHint:
+                'Shows a system notification when a session finishes or an update finishes downloading.',
             returnToTimerOnSessionEnd: 'Return to the Timer When a Session Ends',
             returnToTimerOnSessionEndHint:
                 'When off, the ending prompt within the app will appear over the old page without switching pages.',
@@ -1049,7 +1050,7 @@ export const en = {
             downloading: 'Downloading Update',
             downloaded: 'Update Downloaded',
             downloadedDescription:
-                'Restart now to install the update, or quit the app to install it later.',
+                'Restart now to install the update, or let it install automatically when you quit.',
             restartAndInstall: 'Restart & Install',
             installing: 'Installing Update',
             installingDescription:
@@ -1063,6 +1064,47 @@ export const en = {
             },
             manualDownloadHint: 'You can download manually from ',
             checkFailed: (detail: string): string => `Failed to check for update: ${detail}`,
+            chip: {
+                update: 'Update',
+                restart: 'Restart to update',
+                restartCompact: 'Restart',
+                retry: 'Retry',
+                downloading: 'Downloading',
+                finishing: 'Finishing…',
+                hintAvailable: (version: string, size?: string): string =>
+                    size
+                        ? `Version v${version} · ${size} · View release notes`
+                        : `Version v${version} · View release notes`,
+                hintDownloading: (
+                    version: string,
+                    transferred: string,
+                    total: string,
+                    speed: string,
+                    eta: string
+                ): string => `v${version} · ${transferred}/${total} · ${speed} · ${eta}`,
+                hintDownloadingUnknown: (
+                    version: string,
+                    transferred: string,
+                    speed: string
+                ): string => `v${version} · ${transferred} downloaded · ${speed}`,
+                hintDownloaded: 'Update downloaded. Click to restart and install.',
+                hintError: (message: string): string =>
+                    `Download failed: ${message} · Click to retry`,
+                hintInstallError: (message: string): string =>
+                    `Install failed: ${message} · Click to retry`,
+                ariaAvailable: (version: string): string =>
+                    `Version v${version} is available. View release notes.`,
+                ariaDownloaded: (version: string): string =>
+                    `Update v${version} downloaded. Restart and install.`,
+                ariaError: (version: string): string =>
+                    `Update v${version} download failed. Click to retry.`,
+                ariaInstallError: (version: string): string =>
+                    `Update v${version} install failed. Click to retry.`,
+                eta: (seconds: number): string =>
+                    seconds >= 60
+                        ? `About ${Math.ceil(seconds / 60)} min left`
+                        : `About ${Math.max(1, Math.round(seconds))}s left`,
+            },
         },
     },
 };

@@ -153,6 +153,96 @@ describe('AutoUpdater', () => {
         expect(events[0].info.releaseNotes).toBe('plain note');
     });
 
+    it('forwards the installer size so the chip can show it before downloading', () => {
+        const { events } = createUpdater();
+
+        mockUpdater.emit('update-available', {
+            version: '1.2.3',
+            files: [{ url: 'PomodoroLogger-Enhanced-Setup-1.2.3.exe', size: 78_100_000 }],
+        });
+
+        expect(events[0].info.size).toBe(78_100_000);
+    });
+
+    it('forwards the update info with the downloaded event', () => {
+        const { events } = createUpdater();
+
+        mockUpdater.emit('update-downloaded', {
+            version: '1.2.3',
+            releaseName: 'v1.2.3',
+            files: [{ url: 'PomodoroLogger-Enhanced-Setup-1.2.3.exe', size: 78_100_000 }],
+        });
+
+        expect(events).toEqual([
+            {
+                type: UpdateEventName.Downloaded,
+                info: {
+                    version: '1.2.3',
+                    releaseName: 'v1.2.3',
+                    size: 78_100_000,
+                },
+            },
+        ]);
+    });
+
+    it('forwards the downloaded bytes and total with the progress', () => {
+        const { events } = createUpdater();
+
+        mockUpdater.emit('download-progress', {
+            percent: 42.5,
+            transferred: 42_500_000,
+            total: 100_000_000,
+            bytesPerSecond: 1_250_000,
+            delta: 1_250_000,
+        });
+
+        expect(events[0].info).toEqual({
+            percent: 42.5,
+            bytesPerSecond: 1_250_000,
+            transferred: 42_500_000,
+            total: 100_000_000,
+        });
+    });
+
+    it('starts only one download at a time', () => {
+        const { updater } = createUpdater();
+
+        updater.download();
+        updater.download();
+
+        expect(mockUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports the speed over the last five seconds, not the average since the start', () => {
+        jest.useFakeTimers();
+        try {
+            jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+            const { updater, events } = createUpdater();
+            updater.download();
+
+            jest.setSystemTime(new Date('2026-01-01T00:00:01Z'));
+            mockUpdater.emit('download-progress', {
+                percent: 1,
+                transferred: 1_000_000,
+                total: 100_000_000,
+                bytesPerSecond: 1_000_000,
+            });
+
+            jest.setSystemTime(new Date('2026-01-01T00:00:02Z'));
+            mockUpdater.emit('download-progress', {
+                percent: 3,
+                transferred: 3_000_000,
+                total: 100_000_000,
+                // Cumulative average: 3 MB in 2s.
+                bytesPerSecond: 1_500_000,
+            });
+
+            expect(events[1].info.bytesPerSecond).toBe(2_000_000);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it('should report a skipped check instead of staying silent in an unpackaged app', () => {
         const { updater, events } = createUpdater();
         // Regression: electron-updater resolves without emitting anything when the

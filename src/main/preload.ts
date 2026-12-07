@@ -187,7 +187,8 @@ const api: ExposedAPI = {
         subscribe(UpdateEventName.NotAvailable, listener),
     onUpdateProgress: (listener: (progress: UpdateProgressPayload) => void) =>
         subscribe(UpdateEventName.Progress, listener),
-    onUpdateDownloaded: (listener: () => void) => subscribe(UpdateEventName.Downloaded, listener),
+    onUpdateDownloaded: (listener: (info: UpdateInfoPayload) => void) =>
+        subscribe(UpdateEventName.Downloaded, listener),
     onUpdateError: (listener: (payload: UpdateErrorPayload) => void) =>
         subscribe(UpdateEventName.Error, listener),
     onWindowMaximizedChanged: (listener: (maximized: boolean) => void) =>

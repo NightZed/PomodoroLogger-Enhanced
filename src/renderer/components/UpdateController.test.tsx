@@ -1,29 +1,62 @@
 import * as React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App as AntdApp, ConfigProvider } from 'antd';
+import type {
+    UpdateErrorPayload,
+    UpdateInfoPayload,
+    UpdateProgressPayload,
+} from '../../main/ipc/type';
 import { UpdateController } from './UpdateController';
-import type { UpdateInfoPayload } from '../../main/ipc/type';
-
-const downloadUpdate = jest.fn();
-const openExternal = jest.fn();
-let reportAvailable: (info: UpdateInfoPayload) => void = () => {};
+import { setWindowAttentionHandler } from './feedback/attention';
+import { FeedbackContextBridge } from './feedback/Feedback';
+import { getPopupContainer, POPUP_CONTAINER_ID } from './popupLayer';
+import {
+    beginDownload,
+    getUpdateStatus,
+    reportAvailable,
+    reportDownloaded,
+    requestInstall,
+    resetUpdateStatus,
+} from './updateStatus';
 
 const originalApi = (window as any).api;
 
+let reportAvailableEvent: (info: UpdateInfoPayload) => void = () => {};
+let reportProgressEvent: (progress: UpdateProgressPayload) => void = () => {};
+let reportDownloadedEvent: (info: UpdateInfoPayload) => void = () => {};
+let reportErrorEvent: (payload: UpdateErrorPayload) => void = () => {};
+
+const downloadUpdate = jest.fn();
+const installUpdate = jest.fn();
+const notify = jest.fn();
+
 beforeEach(() => {
+    resetUpdateStatus();
+    window.localStorage.clear();
     downloadUpdate.mockReset();
-    openExternal.mockReset();
-    reportAvailable = () => {};
+    installUpdate.mockReset();
+    notify.mockReset();
     (window as any).api = {
         onUpdateAvailable: (handler: (info: UpdateInfoPayload) => void) => {
-            reportAvailable = handler;
+            reportAvailableEvent = handler;
             return () => {};
         },
-        onUpdateDownloaded: () => () => {},
-        onUpdateProgress: () => () => {},
-        onUpdateError: () => () => {},
+        onUpdateProgress: (handler: (progress: UpdateProgressPayload) => void) => {
+            reportProgressEvent = handler;
+            return () => {};
+        },
+        onUpdateDownloaded: (handler: (info: UpdateInfoPayload) => void) => {
+            reportDownloadedEvent = handler;
+            return () => {};
+        },
+        onUpdateError: (handler: (payload: UpdateErrorPayload) => void) => {
+            reportErrorEvent = handler;
+            return () => {};
+        },
         downloadUpdate,
-        installUpdate: jest.fn(),
-        openExternal,
+        installUpdate,
+        notify,
+        openExternal: jest.fn(),
     };
 });
 
@@ -31,11 +64,34 @@ afterEach(() => {
     (window as any).api = originalApi;
 });
 
-const announce = (info: UpdateInfoPayload) => act(() => reportAvailable(info));
+const baseProps = { inTray: false, minimize: false, desktopNotification: true };
+
+const announce = (info: UpdateInfoPayload) => act(() => reportAvailableEvent(info));
+const progress = (next: UpdateProgressPayload) => act(() => reportProgressEvent(next));
+const downloaded = (info: UpdateInfoPayload) => act(() => reportDownloadedEvent(info));
+const failed = (payload: UpdateErrorPayload) => act(() => reportErrorEvent(payload));
+
+const renderController = (overrides: Partial<typeof baseProps> = {}) =>
+    render(<UpdateController {...baseProps} {...overrides} />);
+
+/**
+ * The notice/alert channels need the real Ant Design feedback context. The
+ * dialog tests above do not, so they keep the lighter render.
+ */
+const renderWithFeedback = (overrides: Partial<typeof baseProps> = {}) =>
+    render(
+        <ConfigProvider getPopupContainer={getPopupContainer}>
+            <div id={POPUP_CONTAINER_ID} />
+            <AntdApp component={false} notification={{ getContainer: getPopupContainer }}>
+                <FeedbackContextBridge />
+                <UpdateController {...baseProps} {...overrides} />
+            </AntdApp>
+        </ConfigProvider>
+    );
 
 describe('UpdateController', () => {
     it('opens the dialog when the main process reports an update', () => {
-        render(<UpdateController />);
+        renderController();
         expect(screen.queryByText(/is available/)).toBeNull();
 
         announce({ version: '1.2.3', releaseNotes: '### Bug Fixes\n\n* 修复导出失败' });
@@ -44,11 +100,130 @@ describe('UpdateController', () => {
     });
 
     it('starts the download from the dialog', () => {
-        render(<UpdateController />);
+        renderController();
         announce({ version: '1.2.3' });
 
         fireEvent.click(screen.getByRole('button', { name: 'Download' }));
 
         expect(downloadUpdate).toHaveBeenCalledTimes(1);
+        expect(getUpdateStatus().phase).toBe('downloading');
+    });
+
+    // Regression: every download-progress used to reopen the same top-right
+    // notice, so closing it only lasted until the next tick. Progress now lives
+    // in the chip and the notice channel is left to real errors.
+    it('updates the chip state without opening a progress notice', () => {
+        renderController();
+        announce({ version: '1.2.3' });
+        fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+
+        progress({
+            percent: 42,
+            bytesPerSecond: 2_100_000,
+            transferred: 42_500_000,
+            total: 100_000_000,
+        });
+
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'downloading',
+            progress: { percent: 42, bytesPerSecond: 2_100_000 },
+        });
+        expect(screen.queryByText('Downloading Update')).toBeNull();
+    });
+
+    it('notifies when a hidden window has finished downloading', () => {
+        renderController({ inTray: true });
+        announce({ version: '1.2.3' });
+
+        downloaded({ version: '1.2.3' });
+
+        expect(notify).toHaveBeenCalledWith(
+            'Update Downloaded',
+            'Restart now to install the update, or let it install automatically when you quit.'
+        );
+    });
+
+    it('stays quiet when the window is visible', () => {
+        renderController();
+        announce({ version: '1.2.3' });
+
+        downloaded({ version: '1.2.3' });
+
+        expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('recovers the window when notifications are off and the window is hidden', () => {
+        const attention = jest.fn();
+        setWindowAttentionHandler(attention);
+        try {
+            renderController({ inTray: true, desktopNotification: false });
+            announce({ version: '1.2.3' });
+            fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+            attention.mockClear();
+
+            downloaded({ version: '1.2.3' });
+
+            expect(notify).not.toHaveBeenCalled();
+            expect(attention).toHaveBeenCalledWith('confirm');
+        } finally {
+            setWindowAttentionHandler(undefined);
+        }
+    });
+
+    it('opens the release notes only once per version', () => {
+        renderController();
+        announce({ version: '1.2.3' });
+        expect(screen.getByText('Version v1.2.3 is available')).toBeTruthy();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+        announce({ version: '1.2.3' });
+        expect(screen.queryByText('Version v1.2.3 is available')).toBeNull();
+
+        announce({ version: '1.2.4' });
+        expect(screen.getByText('Version v1.2.4 is available')).toBeTruthy();
+    });
+
+    it('shows the install alert and then hands over to the installer', async () => {
+        renderWithFeedback();
+
+        act(() => {
+            reportAvailable({ version: '1.2.3' });
+            beginDownload();
+            reportDownloaded({ version: '1.2.3' });
+            requestInstall();
+        });
+
+        expect((await screen.findAllByText('Installing Update')).length).toBeGreaterThan(0);
+        await waitFor(() => expect(installUpdate).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    });
+
+    it('shows a download failure and closes its notice when a retry starts', async () => {
+        renderWithFeedback();
+        announce({ version: '1.2.3' });
+        fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+
+        failed({ phase: 'download', message: 'network is unreachable' });
+
+        expect(await screen.findByText('Update Download Failed')).toBeTruthy();
+        expect(screen.getByText('network is unreachable')).toBeTruthy();
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'error',
+            failedPhase: 'download',
+        });
+
+        act(() => {
+            beginDownload();
+        });
+
+        await waitFor(() => expect(screen.queryByText('Update Download Failed')).toBeNull());
+    });
+
+    it('keeps a check failure out of the chip', async () => {
+        renderWithFeedback();
+
+        failed({ phase: 'check', message: 'offline' });
+
+        expect(await screen.findByText('Update Check Failed')).toBeTruthy();
+        expect(getUpdateStatus().phase).toBe('idle');
     });
 });

@@ -30,6 +30,25 @@
 
 因此任何仍能到达渲染层的标题栏按下事件都必须同时启动 `windowDrag`，否则滚动之后窗口就拖不动了——见 `src/renderer/components/AppTitleBar/dragRegion.ts` 和 `src/main/ipc/windowDrag.ts`。
 
+## 标题栏更新 chip
+
+`UpdateChip` 放在 `AppTitleBar` 的 `tabBarExtraContent` 里、`WindowControls` 之前。mini 档的 `tabBarExtraContent` 是 `null`，所以 chip 不渲染；不要改成用 CSS 隐藏。它是更新状态唯一的常驻入口：没有下载卡片，也没有“关闭 chip”的语义。
+
+四态：
+
+| 状态   | 内容                                   | 行为                                   |
+| ------ | -------------------------------------- | -------------------------------------- |
+| 可用   | `☁ 更新`                               | 按钮，打开更新说明                     |
+| 下载中 | `○ 42% · 2.1 MB/s`（compact `2.1M/s`） | 状态，不可点；Hint 里有数据量/ETA/版本 |
+| 已下载 | `✓ 重启更新`（compact `重启`）         | 按钮，进入安装                         |
+| 失败   | `! 重试`                               | 按钮，重试失败的阶段                   |
+
+- 22px 高、999 圆角、淡主色底；下载中是药丸状态，不用按钮的 hover 反色，但保留 `pointer-events` 以便 Hint。
+- 可用态用 `cloud-download` 图标；`up` 是看板排序按钮的图标，不要复用。
+- 下载中只放百分比 + 速度；数据量、ETA、版本进 `Hint`，`kind="live"`，其余三态 `static`。
+- 下载中是 `role="status"` + `aria-live="off"`，可见文本就是状态；不要给每秒变化的百分比挂 `aria-label`/live 播报。可用/已下载/失败是真实 `<button>`，`aria-label` 含版本和动作。
+- 下载中固定宽度（normal 126px、compact 104px），`tabular-nums`，进度环不挂 transition；状态最多约 1Hz 更新一次（见 `process-ipc.md`）。100% 到完成事件之间显示“正在完成…”。
+
 ## 标签栏文字与焦点环
 
 标题栏里的页名是界面文字，不是正文：`TitleBar` 对 `.ant-tabs-nav` 关了 `user-select`，按住拖动不会选中页名。

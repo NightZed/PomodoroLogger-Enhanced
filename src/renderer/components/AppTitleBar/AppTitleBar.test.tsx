@@ -14,6 +14,7 @@ import { APP_TABS, nextTabKey } from '../appTabs';
 import { tabType } from '../Timer/action';
 import { t } from '../../i18n';
 import AppTitleBar from './AppTitleBar';
+import { reportAvailable, resetUpdateStatus } from '../updateStatus';
 
 // The window buttons and the title-bar drag talk to the main process through
 // `window.api`.
@@ -77,6 +78,10 @@ const pointerUp = (target: HTMLElement, pointerId = 7) => {
 };
 
 describe('AppTitleBar', () => {
+    beforeEach(() => {
+        resetUpdateStatus();
+    });
+
     APP_TABS.forEach(({ key, titleKey, tourKey }) => {
         it(`renders the ${key} page with its title`, () => {
             const { container } = build(key, () => undefined);
@@ -88,6 +93,21 @@ describe('AppTitleBar', () => {
             // both come from the same list.
             expect(pane?.tourKey).toBe(tourKey);
         });
+    });
+
+    it('puts the update chip before the window controls', () => {
+        // Regression: the chip is an extra-content sibling, not a separate
+        // overlay; putting it after WindowControls pushes it over the caption
+        // buttons (the original notice bug).
+        reportAvailable({ version: '1.2.3' });
+        build('timer', () => undefined);
+
+        const chip = screen.getByRole('button', { name: /v1\.2\.3/ });
+        const minimize = screen.getByRole('button', { name: t('window.minimize') });
+
+        expect(
+            chip.compareDocumentPosition(minimize) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
     });
 
     it('declares exactly the pages the Ctrl+Tab rotation walks through', () => {

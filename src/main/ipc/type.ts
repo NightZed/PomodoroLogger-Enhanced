@@ -223,12 +223,25 @@ export type UpdateInfoPayload = {
     version: string;
     releaseName?: string;
     releaseNotes?: string;
+    /**
+     * Installer size in bytes, from electron-updater's `files[0].size`. The
+     * available chip shows it before the first progress event; a differential
+     * download's progress total can differ and travels separately.
+     */
+    size?: number;
 };
 
 /** Payload of `UpdateEventName.Progress`. */
 export type UpdateProgressPayload = {
     percent: number;
+    /**
+     * Current speed over the main process's 5s window. electron-updater's own
+     * `bytesPerSecond` is the average since the download started, so it lags a
+     * speed change; the chip needs the current value.
+     */
     bytesPerSecond: number;
+    transferred: number;
+    total: number;
 };
 
 /** The icon payload drawn by the renderer and installed by the main process. */
@@ -457,7 +470,7 @@ export type ExposedAPI = {
     onUpdateAvailable(listener: (info: UpdateInfoPayload) => void): () => void;
     onUpdateNotAvailable(listener: (info: string) => void): () => void;
     onUpdateProgress(listener: (progress: UpdateProgressPayload) => void): () => void;
-    onUpdateDownloaded(listener: () => void): () => void;
+    onUpdateDownloaded(listener: (info: UpdateInfoPayload) => void): () => void;
     onUpdateError(listener: (payload: UpdateErrorPayload) => void): () => void;
     onWindowMaximizedChanged(listener: (maximized: boolean) => void): () => void;
     onWindowResizingChanged(listener: (resizing: boolean) => void): () => void;

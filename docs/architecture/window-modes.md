@@ -74,12 +74,12 @@ planPageUnload(page, mode, { currentTab, unloadOnCloseToTray }): {
 
 迷你条隐藏整个 `.ant-modal-root`，notice 的 260px 最小宽度也放不进 200px 窗口。弹窗出现前要把窗口恢复成能显示它的形状，判定集中在 `components/feedback/attention.ts` 的 `planWindowAttention`：
 
-| 弹窗 | normal | compact | mini | tray |
-| --- | --- | --- | --- | --- |
-| toast | 不动 | 不动 | 不动 | 不动 |
-| 普通 notice | 不动 | 不动 | 不动 | 不动 |
-| 错误 notice / confirm / alert | 不动 | 不动 | 1440×960 | 原尺寸 + 聚焦 |
-| 全屏报错（`ErrorScreen`） | 只聚焦 | 1440×960 | 1440×960 | 原尺寸 + 聚焦 |
+| 弹窗                          | normal | compact  | mini     | tray          |
+| ----------------------------- | ------ | -------- | -------- | ------------- |
+| toast                         | 不动   | 不动     | 不动     | 不动          |
+| 普通 notice                   | 不动   | 不动     | 不动     | 不动          |
+| 错误 notice / confirm / alert | 不动   | 不动     | 1440×960 | 原尺寸 + 聚焦 |
+| 全屏报错（`ErrorScreen`）     | 只聚焦 | 1440×960 | 1440×960 | 原尺寸 + 聚焦 |
 
 - `normal` 是主进程把窗口设为 1440×960 并 `keepWindowOnScreen`；`focus` 只 restore / show / focus，尺寸不变——紧凑窗口和用户调过大小的窗口都按关闭时的尺寸回来。
 - 迷你还要 `setMinimize(false)`：只改窗口尺寸会留下迷你布局和 `display: none` 的弹窗根节点，弹窗仍然看不见。
@@ -87,6 +87,15 @@ planPageUnload(page, mode, { currentTab, unloadOnCloseToTray }): {
 - 判定的输入是 store 的三个标志。`AppErrorBoundary` 包在 store 外面，所以渲染层每帧用 `setWindowAttentionFlags` 发布一份快照给它；主进程的 `ShowWindowForAttention` 只执行动作，不做判断。
 
 `toast` 和普通 notice 不动，是有意的：它们是回执和状态，为了它们把窗口从迷你或托盘拉出来会让这两个档位没法用。
+
+### 更新 chip
+
+- normal / compact：标题栏 chip 常驻；下载继续，任务栏进度也可见。
+- mini：`tabBarExtraContent` 为 `null`，chip 不渲染；下载继续。任务栏项被 `setSkipTaskbar(true)` 隐藏，`setProgressBar` 也看不到。
+- tray：窗口不可见；下载继续；完成时按 `desktopNotification` 发系统通知，恢复窗口后 chip 显示“重启更新”。
+- 每版本第一次发现更新仍按 confirm 档恢复窗口一次（更新说明）；之后不再抢焦点，只亮 chip。
+- 下载/安装错误仍走错误 notice，按上表恢复/聚焦；检查失败不改变 chip，由设置页和 notice 处理。
+- chip 本身是状态，不调用 `requestWindowAttention`；不要让下载进度把 mini / tray 拉回普通窗口。
 
 ## 会话结束：托盘默认不弹窗口
 

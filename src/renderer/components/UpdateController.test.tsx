@@ -13,9 +13,10 @@ import { getPopupContainer, POPUP_CONTAINER_ID } from './popupLayer';
 import {
     beginDownload,
     getUpdateStatus,
+    openInstallConfirm,
     reportAvailable,
     reportDownloaded,
-    requestInstall,
+    reportInstallError,
     resetUpdateStatus,
 } from './updateStatus';
 
@@ -183,18 +184,72 @@ describe('UpdateController', () => {
         expect(screen.getByText('Version v1.2.4 is available')).toBeTruthy();
     });
 
-    it('shows the install alert and then hands over to the installer', async () => {
+    it('asks before restarting and installs as soon as it is confirmed', async () => {
         renderWithFeedback();
 
         act(() => {
             reportAvailable({ version: '1.2.3' });
             beginDownload();
             reportDownloaded({ version: '1.2.3' });
-            requestInstall();
+            openInstallConfirm();
         });
 
-        expect((await screen.findAllByText('Installing Update')).length).toBeGreaterThan(0);
-        await waitFor(() => expect(installUpdate).toHaveBeenCalledTimes(1), { timeout: 3000 });
+        expect(
+            (await screen.findAllByText('Restart and install the update?')).length
+        ).toBeGreaterThan(0);
+        expect(screen.getByText(/unconfirmed pomodoro records will not be saved/i)).toBeTruthy();
+        expect(installUpdate).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Restart & Install' }));
+
+        expect(installUpdate).toHaveBeenCalled();
+    });
+
+    it('keeps the finished update when the install prompt is cancelled', async () => {
+        renderWithFeedback();
+
+        act(() => {
+            reportAvailable({ version: '1.2.3' });
+            beginDownload();
+            reportDownloaded({ version: '1.2.3' });
+            openInstallConfirm();
+        });
+
+        await screen.findByRole('button', { name: 'Cancel' });
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+        expect(installUpdate).not.toHaveBeenCalled();
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'downloaded',
+            confirmOpen: false,
+        });
+    });
+
+    it('asks again after an install failure and closes the error notice', async () => {
+        renderWithFeedback();
+
+        act(() => {
+            reportAvailable({ version: '1.2.3' });
+            beginDownload();
+            reportDownloaded({ version: '1.2.3' });
+            reportInstallError('installer failed');
+        });
+
+        expect(await screen.findByText('Update Install Failed')).toBeTruthy();
+
+        act(() => {
+            openInstallConfirm();
+        });
+
+        expect(
+            (await screen.findAllByText('Restart and install the update?')).length
+        ).toBeGreaterThan(0);
+        await waitFor(() => expect(screen.queryByText('Update Install Failed')).toBeNull());
+
+        fireEvent.click(screen.getByRole('button', { name: 'Restart & Install' }));
+
+        expect(installUpdate).toHaveBeenCalled();
+        expect(getUpdateStatus().phase).toBe('installing');
     });
 
     it('shows a download failure and closes its notice when a retry starts', async () => {

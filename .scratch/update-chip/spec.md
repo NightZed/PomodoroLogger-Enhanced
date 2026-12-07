@@ -1,6 +1,6 @@
 # 更新下载状态改为标题栏 chip
 
-Status: implemented（2026-12-07，自动化验证通过；视觉验收进行中）
+Status: implemented（2026-12-07，已审阅）
 
 ## 背景
 
@@ -24,15 +24,15 @@ Status: implemented（2026-12-07，自动化验证通过；视觉验收进行中
 - 下载中显示百分比与速度；数据量、ETA、版本、错误详情放 `Hint`。
 - mini 不渲染 chip，下载继续；完成时在 `inTray || minimize` 且用户开启桌面通知的情况下发系统通知。
 - 更新说明弹窗保留：每版本自动弹一次，之后 chip 可重新打开。
-- 下载/安装失败保留错误 notice（详情 + 手动下载链接）；正在安装保留现有 alert。
+- 下载/安装失败保留错误 notice（详情 + 手动下载链接）；安装前弹确认框，提醒重启会中断专注和丢失未确认的番茄。
 - 状态更新跟随 electron-updater 的 ~1s 事件节奏，不额外加定时器。
 - 下载继续使用 electron-updater/NSIS，不重写下载、校验、替换、提权重启。
 
 ## 非目标
 
 - 不做取消/暂停/断点续传。
-- 不做“安装前检查正在运行的番茄会话”（magpie 的 `waitIdle` 对应物）；单列到后续（见「待决策」）。
-- 不做 30s 停滞看门狗/自动重试；单列到后续。
+- 不检测是否有运行中的会话；安装确认无条件提醒，不读计时状态。
+- 不做 30s 停滞看门狗/自动重试；失败后保持错误态 + 手动重试。
 - 不做忽略此版本/72h quiet；本期 chip 常驻。以后加时按 magpie 的 `Behind` 语义，不用简单布尔隐藏。
 - 不做 tray 菜单「重启以更新」；完成通知是本期通道。
 - 不改 autoUpdate/autoInstallOnAppQuit/更新通道/代理/feed。
@@ -97,12 +97,12 @@ downloading / downloaded / available
 
 ### 四态
 
-| 状态   | normal             | compact          | 点击         | Hint                                                      |
-| ------ | ------------------ | ---------------- | ------------ | --------------------------------------------------------- |
-| 可用   | `☁ 更新`           | `☁ 更新`         | 打开更新说明 | `v1.2.3 · 78.1 MB · 查看更新说明`（static）               |
-| 下载中 | `○ 42% · 2.1 MB/s` | `○ 42% · 2.1M/s` | 无（状态）   | `v1.2.3 · 48.2/78.1 MB · 2.1 MB/s · 剩余约 14 秒`（live） |
-| 已下载 | `✓ 重启更新`       | `✓ 重启`         | 安装确认     | `更新已下载，点击重启并安装`（static）                    |
-| 失败   | `! 重试`           | `! 重试`         | 重试失败阶段 | `更新下载失败：<message> · 点击重试`（static）            |
+| 状态   | normal             | compact          | 点击                     | Hint                                                      |
+| ------ | ------------------ | ---------------- | ------------------------ | --------------------------------------------------------- |
+| 可用   | `☁ 更新`           | `☁ 更新`         | 打开更新说明             | `v1.2.3 · 78.1 MB · 查看更新说明`（static）               |
+| 下载中 | `○ 42% · 2.1 MB/s` | `○ 42% · 2.1M/s` | 无（状态）               | `v1.2.3 · 48.2/78.1 MB · 2.1 MB/s · 剩余约 14 秒`（live） |
+| 已下载 | `✓ 重启更新`       | `✓ 重启`         | 安装确认                 | `更新已下载，点击重启并安装`（static）                    |
+| 失败   | `! 重试`           | `! 重试`         | 下载重试；安装失败先确认 | `更新下载失败：<message> · 点击重试`（static）            |
 
 - 可用态的版本/大小来自 `UpdateInfoPayload`；compact 只写 `更新`，版本放 Hint。
 - 下载中 `percent` 用 `Math.floor`；unknown total 时显示 `下载中 · speed`，不显示百分比。
@@ -228,12 +228,15 @@ export type UpdateProgressPayload = {
 
 ## 安装与错误
 
-- 已下载点 chip：复用现有 `feedback.alert`（“正在安装更新”）→ 1.5s → `installUpdate()`；保留 `autoInstallOnAppQuit`。
-- **已知风险（后续项）**：`InstallUpdate` 先清 `win` 再 `quitAndInstall`，绕过 `before-quit`；若正在专注，会话会丢。magpie 的 `waitIdle` 对应做法是安装前等空闲。本期不改，但要在后续决定“确认”还是“等会话结束”。
+- 已下载点 chip：打开 `feedback.confirm`（warning）。标题「重启并安装更新？」，内容提醒「重启会中断正在进行的专注；未确认的番茄记录不会保存。」，确认「重启并安装」，取消「取消」。
+- 确认后 `requestInstall()` 进入 `installing`，`UpdateController` 立即 `installUpdate()`；取消则 `closeInstallConfirm()`，保持 `downloaded`。删除原来的 1.5s「正在安装」alert。
+- `downloaded` 和 `error(install)` 都有 `confirmOpen`；安装失败后的「重试」也走同一个确认框。
+- 安装失败回传：`AutoUpdater.quitAndInstall()` 返回是否成功；`init.ts` 成功才清 `win`，同步失败保留窗口，`Error` 事件能进 chip 的重试态。异步的安装器启动失败仍只进日志。
 - 下载/安装 error：
     - 写 chip error（phase 记录失败阶段）；
     - 显示现有错误 notice（消息 + GitHub 手动下载链接），`kind: 'error'` 会触发窗口 attention；
-    - chip 点击重试对应阶段；重试前关闭错误 notice；
+    - 下载失败点击重试对应阶段；安装失败点击重试先确认；
+    - 重试前关闭错误 notice；
     - check error 不进 chip；后台检查错误仍静默，手动检查错误仍由设置页 + notice 处理。
 - 错误 notice 的 top 偏移：`Application.tsx:636` 的 `notification` 配置加 `top: 44`（标题栏高度 + 8），让所有 notice 从标题栏下面开始，不再压住窗口按钮。
 - 移除 `PROGRESS_NOTIFICATION_KEY`、`DOWNLOADED_NOTIFICATION_KEY`；`ERROR_NOTIFICATION_KEY` 保留。
@@ -313,17 +316,18 @@ export type UpdateProgressPayload = {
 - [x] 03 控制器改造：删进度/已下载 notice；每版本一次提示；完成通知；错误 notice top 44。
 - [x] 04 文案/文档：i18n、`desktopNotificationHint`、三份 architecture 文档。
 - [x] 05 自动化验证：typecheck、lint、受影响目录测试。
-- [ ] 06 手动走 normal/compact/mini/tray 的视觉、任务栏进度和完成通知（待审阅）。
+- [x] 06 手动走 normal/compact/mini/tray 的视觉、任务栏进度和完成通知。
+- [x] 07 安装确认：`confirmOpen`、会话丢失提醒、确认后立即安装；`AutoUpdater.quitAndInstall()` 返回成功与否，失败保留窗口回传 chip；补测试。
 
 ## 待决策 / 后续
 
-1. **安装前检查正在运行的会话**：`InstallUpdate` 现在会丢正在专注的会话；是加确认（“更新会中断当前专注”）还是等会话结束/确认后再装。magpie 的 `waitIdle` 是参考。
-2. **30s 停滞看门狗 + 重试**：electron-updater 是 60s socket 空闲超时，失败后不自动续传；是否值得在主进程加看门狗/重试，还是保持“错误态 + 手动重试”。
-3. **忽略此版本**：本期常驻；后续若加，按 magpie `Behind` 的 72h quiet / urgent 穿透 / 新版本不重置语义，X 放药丸外侧。
-4. **渲染层重载状态快照**：生产不重载；若要做，加 `getUpdateState()`，避免重载后要等下一个事件才恢复。
-5. **tray 菜单「重启以更新」**：chip 在 tray 不可见；完成通知之外，是否再加一个常驻托盘菜单项（magpie 有）。
-6. **normal 是否常显数据量**：当前决策是只放 Hint；视觉评审后若觉得不够，可只在 normal 加，compact 保持一行百分比+速度。
-7. **自动下载更新**：本期只有“自动检查更新”（`autoUpdate`），`autoDownload` 固定 `false`，下载必须手动点。后续在设置页加“自动下载更新”开关（默认关闭，hint 说明会占用网络流量；`autoUpdate` 关闭时置灰）：发现更新后自动 `beginDownload()` 并 `downloadUpdate()`，chip 从 `更新` 直接进入 `下载中`，安装仍保持手动，不做“自动下载并自动安装”。需补设置字段、i18n、`available → downloading` 的状态跳转与测试。
+1. ~~安装前检查正在运行的会话~~ **已解决**：不检测计时状态，安装确认框无条件提醒「重启会中断正在进行的专注；未确认的番茄记录不会保存」；确认后才重启。
+2. ~~30s 停滞看门狗 + 重试~~ **决定不做**：保持「错误态 + 手动重试」。electron-updater 不支持断点续传（每次下载前删除同名 temp 文件，从头写）；完整下载有 SHA-512 校验，失败报 `ERR_CHECKSUM_MISMATCH`，不会安装。缓存命中时会重新 hash 校验后复用。
+3. ~~忽略此版本~~ **不做**：chip 常驻，没有关闭语义。
+4. **渲染层重载状态快照**：生产不重载；若要做，加 `getUpdateState()`，避免重载后要等下一个事件才恢复。留后续。
+5. ~~tray 菜单「重启以更新」~~ **不做**：完成通知已经覆盖隐藏窗口的通知需求。
+6. ~~normal 是否常显数据量~~ **保持现状**：视觉审阅后决定只放 Hint。
+7. **自动下载更新**：留在后续。本期只有“自动检查更新”（`autoUpdate`），`autoDownload` 固定 `false`，下载必须手动点。以后在设置页加“自动下载更新”开关（默认关闭，hint 说明会占用网络流量；`autoUpdate` 关闭时置灰）：发现更新后自动 `beginDownload()` 并 `downloadUpdate()`，chip 从 `更新` 直接进入 `下载中`，安装仍保持手动，不做“自动下载并自动安装”。需补设置字段、i18n、`available → downloading` 的状态跳转与测试。
 
 ## 参考
 

@@ -4,7 +4,12 @@ import { Hint } from '../../components/common/Hint/Hint';
 import { AntdIcon as Icon } from './antdIcon';
 import { FEEDBACK_MESSAGES } from './feedback';
 import { useI18n } from '../i18n';
-import { beginDownload, openUpdateDialog, requestInstall, useUpdateStatus } from './updateStatus';
+import {
+    beginDownload,
+    openInstallConfirm,
+    openUpdateDialog,
+    useUpdateStatus,
+} from './updateStatus';
 
 export interface UpdateChipProps {
     compact: boolean;
@@ -199,7 +204,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
                         type="button"
                         $compact={compact}
                         aria-label={chip.ariaDownloaded(status.info.version)}
-                        onClick={requestInstall}
+                        onClick={openInstallConfirm}
                     >
                         <Icon type="check" />
                         <span>{compact ? chip.restartCompact : chip.restart}</span>
@@ -213,7 +218,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
     if (status.phase === 'error') {
         const installFailed = status.failedPhase === 'install';
         const retry = installFailed
-            ? requestInstall
+            ? openInstallConfirm
             : () => {
                   if (beginDownload()) {
                       window.api.downloadUpdate();

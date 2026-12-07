@@ -27,9 +27,9 @@ describe('shouldBlockQuit', () => {
     });
 
     it('never blocks a quit whose window is already gone', () => {
-        // `InstallUpdate` clears the window reference before handing over to
-        // electron-updater; a refusal here would keep the process alive with
-        // nothing on screen.
+        // `InstallUpdate` clears the window reference after a successful
+        // hand-off to electron-updater; a refusal here would keep the process
+        // alive with nothing on screen.
         expect(refusal(true, false)).toEqual({
             hasUnconfirmedSession: true,
             windowAlive: false,

@@ -1,7 +1,9 @@
 import {
     beginDownload,
+    closeInstallConfirm,
     closeUpdateDialog,
     getUpdateStatus,
+    openInstallConfirm,
     openUpdateDialog,
     reportAvailable,
     reportDownloaded,
@@ -114,6 +116,48 @@ describe('updateStatus', () => {
 
         expect(requestInstall()).toBe(false);
         expect(getUpdateStatus().phase).toBe('installing');
+    });
+
+    it('asks before installing and keeps the finished download on cancel', () => {
+        reportAvailable({ version: '1.2.3' });
+        beginDownload();
+        reportDownloaded({ version: '1.2.3' });
+
+        openInstallConfirm();
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'downloaded',
+            info: { version: '1.2.3' },
+            confirmOpen: true,
+        });
+
+        closeInstallConfirm();
+
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'downloaded',
+            confirmOpen: false,
+        });
+    });
+
+    it('asks again when the install failed and is retried', () => {
+        reportAvailable({ version: '1.2.3' });
+        beginDownload();
+        reportDownloaded({ version: '1.2.3' });
+        reportInstallError('installer failed');
+
+        openInstallConfirm();
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'error',
+            failedPhase: 'install',
+            confirmOpen: true,
+        });
+
+        closeInstallConfirm();
+
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'error',
+            failedPhase: 'install',
+            confirmOpen: false,
+        });
     });
 
     it('keeps an install failure so the install can be retried', () => {

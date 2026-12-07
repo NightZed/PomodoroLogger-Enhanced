@@ -5,6 +5,7 @@ import { requestWindowAttention } from './feedback/attention';
 import { RELEASE_PAGE, UpdateDialog } from './UpdateDialog';
 import {
     beginDownload,
+    closeInstallConfirm,
     closeUpdateDialog,
     openUpdateDialog,
     reportAvailable,
@@ -12,6 +13,8 @@ import {
     reportDownloadError,
     reportInstallError,
     reportProgress,
+    isInstallPrompting,
+    requestInstall,
     useUpdateStatus,
 } from './updateStatus';
 
@@ -81,8 +84,8 @@ export interface UpdateControllerProps {
  *
  * The chip (`UpdateChip`) is the persistent status; this component owns the
  * decisions and the side effects that need a dialog, a notice or the OS:
- * the release-notes dialog, the failure notice, the install alert and the
- * completion notification. It stays mounted in every window mode, so the
+ * the release-notes dialog, the failure notice, the install confirmation and
+ * the completion notification. It stays mounted in every window mode, so the
  * events keep arriving while the window is in the mini strip or the tray.
  */
 export const UpdateController: React.FC<UpdateControllerProps> = ({
@@ -197,6 +200,40 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
         }
     }, [status.phase, errorFailedPhase, errorMessage]);
 
+    const installPrompting = isInstallPrompting(status);
+    const installConfirmShown = React.useRef(false);
+    React.useEffect(() => {
+        if (!installPrompting) {
+            installConfirmShown.current = false;
+            return;
+        }
+
+        if (installConfirmShown.current) {
+            return;
+        }
+
+        installConfirmShown.current = true;
+        if (errorNoticeOpen.current) {
+            // The confirmation has its own overlay; leaving the error notice
+            // above it would hide the warning the user has to read.
+            feedback.closeNotice(ERROR_NOTIFICATION_KEY);
+            errorNoticeOpen.current = false;
+        }
+        const { update } = FEEDBACK_MESSAGES;
+        feedback.confirm({
+            kind: 'warning',
+            title: update.installConfirmTitle,
+            content: update.installConfirmDescription,
+            okText: update.restartAndInstall,
+            onOk: () => {
+                if (!requestInstall()) {
+                    closeInstallConfirm();
+                }
+            },
+            onCancel: closeInstallConfirm,
+        });
+    }, [installPrompting]);
+
     const installStarted = React.useRef(false);
     React.useEffect(() => {
         if (status.phase !== 'installing') {
@@ -209,19 +246,7 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
         }
 
         installStarted.current = true;
-        const { update } = FEEDBACK_MESSAGES;
-        feedback.alert({
-            kind: 'info',
-            title: update.installing,
-            content: update.installingDescription,
-        });
-        // Explain what is about to happen; the NSIS installer takes over right
-        // after the app quits, and this dialog goes away with the process.
-        const timer = setTimeout(() => {
-            window.api.installUpdate();
-        }, 1500);
-
-        return () => clearTimeout(timer);
+        window.api.installUpdate();
     }, [status.phase]);
 
     return (

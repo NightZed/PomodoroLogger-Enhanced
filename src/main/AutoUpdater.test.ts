@@ -312,6 +312,42 @@ describe('AutoUpdater', () => {
         ]);
     });
 
+    it('reports whether the installer was actually started', () => {
+        const { updater } = createUpdater();
+
+        expect(updater.quitAndInstall()).toBe(true);
+    });
+
+    it('reports a failed install so the renderer can retry', () => {
+        const { updater, events } = createUpdater();
+        mockUpdater.quitAndInstall.mockImplementationOnce(() => {
+            mockUpdater.emit('error', new Error('cannot start installer'));
+        });
+
+        // Regression: `InstallUpdate` used to clear `win` before calling
+        // quitAndInstall, so this synchronous error was dropped and the chip
+        // never showed the retry state.
+        expect(updater.quitAndInstall()).toBe(false);
+        expect(events).toEqual([
+            {
+                type: UpdateEventName.Error,
+                info: { phase: 'install', message: 'cannot start installer' },
+            },
+        ]);
+    });
+
+    it('can start a fresh install after a failure', () => {
+        const { updater } = createUpdater();
+        mockUpdater.quitAndInstall.mockImplementationOnce(() => {
+            mockUpdater.emit('error', new Error('cannot start installer'));
+        });
+
+        expect(updater.quitAndInstall()).toBe(false);
+        // The failure must not leave the wrapper thinking an install is still
+        // in flight; the chip's retry calls this a second time.
+        expect(updater.quitAndInstall()).toBe(true);
+    });
+
     it('gives up after ten seconds so a retry is not swallowed by the guard', async () => {
         jest.useFakeTimers();
         try {

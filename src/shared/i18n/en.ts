@@ -1052,10 +1052,10 @@ export const en = {
             downloadedDescription:
                 'Restart now to install the update, or let it install automatically when you quit.',
             restartAndInstall: 'Restart & Install',
-            installing: 'Installing Update',
-            installingDescription:
-                'The application is quitting to install the update. ' +
-                'It will start again automatically once the installation finishes.',
+            installConfirmTitle: 'Restart and install the update?',
+            installConfirmDescription:
+                'Restarting interrupts the focus session in progress; ' +
+                'unconfirmed pomodoro records will not be saved.',
             failed: (phase: string): string => `Update ${phase} Failed`,
             phase: {
                 check: 'Check',

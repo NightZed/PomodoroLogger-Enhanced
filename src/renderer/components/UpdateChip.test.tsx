@@ -80,7 +80,10 @@ describe('UpdateChip', () => {
 
         fireEvent.click(button);
 
-        expect(getUpdateStatus().phase).toBe('installing');
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'downloaded',
+            confirmOpen: true,
+        });
     });
 
     it('retries a failed download from the chip', () => {
@@ -208,6 +211,10 @@ describe('UpdateChip', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /install failed/i }));
 
-        expect(getUpdateStatus().phase).toBe('installing');
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'error',
+            failedPhase: 'install',
+            confirmOpen: true,
+        });
     });
 });

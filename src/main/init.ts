@@ -856,11 +856,14 @@ function update() {
             return;
         }
 
-        // Drop the window reference first: the win32 `close` handler hides the
-        // window and cancels the close, which would abort the `app.quit()` that
-        // quitAndInstall() triggers right after spawning the installer.
-        win = undefined;
-        autoUpdater.quitAndInstall();
+        // The installer is started synchronously. Keep `win` alive for that
+        // call: a synchronous failure emits its error event, and
+        // `sendStatusToWindow` drops events without a window. Only a successful
+        // hand-off may clear it -- the win32 `close` handler would otherwise
+        // hide the window and cancel the `app.quit()` scheduled right after.
+        if (autoUpdater.quitAndInstall()) {
+            win = undefined;
+        }
     });
 
     return autoUpdater;

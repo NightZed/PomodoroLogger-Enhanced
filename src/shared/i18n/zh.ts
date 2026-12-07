@@ -914,8 +914,8 @@ export const zh: CatalogShape<typeof en> = {
             downloaded: '更新已下载',
             downloadedDescription: '立即重启安装更新，或退出应用时自动安装。',
             restartAndInstall: '重启并安装',
-            installing: '正在安装更新',
-            installingDescription: '应用正在退出以安装更新，安装完成后会自动重新启动。',
+            installConfirmTitle: '重启并安装更新？',
+            installConfirmDescription: '重启会中断正在进行的专注；未确认的番茄记录不会保存。',
             failed: (phase: string): string => `更新${phase}失败`,
             phase: {
                 check: '检查',

@@ -48,6 +48,12 @@ export class AutoUpdater {
      * a duplicate click must not restart them.
      */
     private downloading = false;
+    /**
+     * electron-updater reports install failures through the shared `error`
+     * event. `quitAndInstall` reads this after the synchronous attempt so the
+     * caller knows whether the app is really quitting.
+     */
+    private installFailed = false;
     private readonly sendStatusToWindow: (type: string, info: any) => void;
 
     constructor(sendStatusToWindow: (type: string, info: any) => void) {
@@ -256,9 +262,11 @@ export class AutoUpdater {
      * app must quit before its files can be replaced, and a silent installer
      * (`quitAndInstall(true, true)`) exposes no progress callback at all.
      */
-    quitAndInstall() {
+    quitAndInstall(): boolean {
         this.phase = 'install';
+        this.installFailed = false;
         autoUpdater.quitAndInstall(false);
+        return !this.installFailed;
     }
 
     /**
@@ -280,6 +288,10 @@ export class AutoUpdater {
         // reason have to reach app.log: the UI message only names the phase and
         // a background check never surfaces at all.
         logError('app', `updater: ${this.phase} phase failed`, err);
+
+        if (this.phase === 'install') {
+            this.installFailed = true;
+        }
 
         if (this.phase === 'download') {
             this.downloading = false;

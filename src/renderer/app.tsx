@@ -10,6 +10,7 @@ import { ThemeController } from './components/ThemeController';
 import { applyTheme, GlobalStyle, resolveTheme } from './theme';
 import { applyDocumentLanguage, LanguageController } from './i18n';
 import store from './store';
+import { installUpdatePreview } from './updatePreview';
 
 import './echartsSetup';
 
@@ -37,6 +38,10 @@ const splashElement = document.getElementById('logo-container');
 // document.body.removeChild(splashScreen!);
 // @ts-ignore
 window['__@hello-pangea/dnd-disable-dev-warnings'] = true;
+
+if (process.env.NODE_ENV === 'development') {
+    installUpdatePreview();
+}
 
 // Apply the persisted (or default) theme before the first render. Components
 // that read the theme during their initial render (useThemeTokens) would

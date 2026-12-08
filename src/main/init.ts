@@ -17,7 +17,7 @@ import logo from '../res/icon_sm.png';
 import { NIGHT_THEME_ID } from '../renderer/theme/tokens';
 import packageJson from '../../package.json';
 import { AutoUpdater } from './AutoUpdater';
-import { handleCommand, initialize } from './ipc/ipc';
+import { handle, handleCommand, initialize } from './ipc/ipc';
 import { IpcEventName, TrayEventName, UpdateEventName, WindowEventName } from './ipc/type';
 import type {
     InitialLanguageSetting,
@@ -841,6 +841,11 @@ function update() {
     };
 
     const autoUpdater = new AutoUpdater(sendStatusToWindow);
+
+    // Asked by the renderer on mount. Events only report changes and are not
+    // replayed after a reload, so a finished download would never reach the new
+    // page without this snapshot.
+    handle(IpcEventName.UpdateState, () => autoUpdater.getState());
 
     handleCommand(IpcEventName.DownloadUpdate, () => {
         autoUpdater.download();

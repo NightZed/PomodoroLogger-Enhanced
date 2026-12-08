@@ -1,5 +1,9 @@
 import * as React from 'react';
-import type { UpdateInfoPayload, UpdateProgressPayload } from '../../main/ipc/type';
+import type {
+    UpdateInfoPayload,
+    UpdateProgressPayload,
+    UpdateStatePayload,
+} from '../../main/ipc/type';
 
 /**
  * The update pipeline the renderer draws. Kept outside React (and outside the
@@ -18,6 +22,13 @@ export type UpdateStatus =
           failedPhase: 'download' | 'install';
           message: string;
           confirmOpen: boolean;
+          /**
+           * False until the error notice has been shown. A snapshot restored
+           * after a reload sets it to true: the user already saw that notice,
+           * and showing it again would also pull the window out of the mini
+           * strip or the tray.
+           */
+          notified: boolean;
       };
 
 const EMPTY_PROGRESS: UpdateProgressPayload = {
@@ -96,6 +107,7 @@ export function reportDownloadError(message: string): boolean {
         failedPhase: 'download',
         message,
         confirmOpen: false,
+        notified: false,
     };
     emit();
     return true;
@@ -103,6 +115,13 @@ export function reportDownloadError(message: string): boolean {
 
 export function reportProgress(progress: UpdateProgressPayload): void {
     if (status.phase !== 'downloading') {
+        return;
+    }
+
+    // A queued event can land after the snapshot a reload restored; the
+    // snapshot is the newer value, so a lower percentage on the same total is
+    // stale and must not pull the bar backwards.
+    if (progress.total === status.progress.total && progress.percent < status.progress.percent) {
         return;
     }
 
@@ -128,6 +147,7 @@ export function reportInstallError(message: string): boolean {
         failedPhase: 'install',
         message,
         confirmOpen: false,
+        notified: false,
     };
     emit();
     return true;
@@ -197,6 +217,52 @@ export function closeUpdateDialog(): void {
 
     status = { ...status, dialogOpen: false };
     emit();
+}
+
+/**
+ * Applies the main process snapshot after a reload.
+ *
+ * Only an idle store takes it: the event subscription is registered before the
+ * snapshot request, so an event that already arrived is newer than the
+ * snapshot it raced. The snapshot carries no UI state, so the dialog and the
+ * install confirmation always come back closed — a reload must not open a
+ * window on its own.
+ */
+export function restoreUpdateStatus(snapshot: UpdateStatePayload | null): boolean {
+    if (snapshot === null || status.phase !== 'idle') {
+        return false;
+    }
+
+    switch (snapshot.phase) {
+        case 'available':
+            status = { phase: 'available', info: snapshot.info, dialogOpen: false };
+            break;
+        case 'downloading':
+            status = {
+                phase: 'downloading',
+                info: snapshot.info,
+                progress: { ...snapshot.progress },
+            };
+            break;
+        case 'downloaded':
+            status = { phase: 'downloaded', info: snapshot.info, confirmOpen: false };
+            break;
+        case 'error':
+            status = {
+                phase: 'error',
+                info: snapshot.info,
+                failedPhase: snapshot.failedPhase,
+                message: snapshot.message,
+                confirmOpen: false,
+                // The failure notice already reached the user before the
+                // reload; the restored chip is the reminder, not a new alert.
+                notified: true,
+            };
+            break;
+    }
+
+    emit();
+    return true;
 }
 
 /** Test and development-preview support: each suite starts from a fresh pipeline. */

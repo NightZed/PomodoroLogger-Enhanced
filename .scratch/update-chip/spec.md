@@ -318,13 +318,14 @@ export type UpdateProgressPayload = {
 - [x] 05 自动化验证：typecheck、lint、受影响目录测试。
 - [x] 06 手动走 normal/compact/mini/tray 的视觉、任务栏进度和完成通知。
 - [x] 07 安装确认：`confirmOpen`、会话丢失提醒、确认后立即安装；`AutoUpdater.quitAndInstall()` 返回成功与否，失败保留窗口回传 chip；补测试。
+- [x] 08 重载快照：主进程 `getState()` + `IpcEventName.UpdateState` + 渲染层 `restoreUpdateStatus`（只在 idle 时应用）；补测试。
 
 ## 待决策 / 后续
 
 1. ~~安装前检查正在运行的会话~~ **已解决**：不检测计时状态，安装确认框无条件提醒「重启会中断正在进行的专注；未确认的番茄记录不会保存」；确认后才重启。
 2. ~~30s 停滞看门狗 + 重试~~ **决定不做**：保持「错误态 + 手动重试」。electron-updater 不支持断点续传（每次下载前删除同名 temp 文件，从头写）；完整下载有 SHA-512 校验，失败报 `ERR_CHECKSUM_MISMATCH`，不会安装。缓存命中时会重新 hash 校验后复用。
 3. ~~忽略此版本~~ **不做**：chip 常驻，没有关闭语义。
-4. **渲染层重载状态快照**：生产不重载；若要做，加 `getUpdateState()`，避免重载后要等下一个事件才恢复。留后续。
+4. ~~渲染层重载状态快照~~ **已解决**：主进程 `AutoUpdater.getState()` 保存 `UpdateStatePayload`，`UpdateController` 挂载时先订阅事件、再 `window.api.updateState()` 拉取；`restoreUpdateStatus` 只在 idle 时应用，`available`/`downloading`/`downloaded`/`error` 都能恢复，`installing` 不恢复。恢复不弹说明、不弹安装确认框、不重弹错误 notice，也不抢焦点。同版本的重新检查不会把 `downloaded` 降级回 `available`。
 5. ~~tray 菜单「重启以更新」~~ **不做**：完成通知已经覆盖隐藏窗口的通知需求。
 6. ~~normal 是否常显数据量~~ **保持现状**：视觉审阅后决定只放 Hint。
 7. **自动下载更新**：留在后续。本期只有“自动检查更新”（`autoUpdate`），`autoDownload` 固定 `false`，下载必须手动点。以后在设置页加“自动下载更新”开关（默认关闭，hint 说明会占用网络流量；`autoUpdate` 关闭时置灰）：发现更新后自动 `beginDownload()` 并 `downloadUpdate()`，chip 从 `更新` 直接进入 `下载中`，安装仍保持手动，不做“自动下载并自动安装”。需补设置字段、i18n、`available → downloading` 的状态跳转与测试。

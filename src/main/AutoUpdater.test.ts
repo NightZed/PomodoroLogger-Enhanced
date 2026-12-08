@@ -367,4 +367,146 @@ describe('AutoUpdater', () => {
             jest.useRealTimers();
         }
     });
+
+    describe('state snapshot for a reloaded renderer', () => {
+        it('has nothing to restore before any check', () => {
+            const { updater } = createUpdater();
+
+            expect(updater.getState()).toBeNull();
+        });
+
+        it('remembers the available update and its installer size', () => {
+            const { updater } = createUpdater();
+
+            mockUpdater.emit('update-available', {
+                version: '1.2.3',
+                files: [{ url: 'PomodoroLogger-Enhanced-Setup-1.2.3.exe', size: 78_100_000 }],
+            });
+
+            expect(updater.getState()).toEqual({
+                phase: 'available',
+                info: { version: '1.2.3', size: 78_100_000 },
+            });
+        });
+
+        it('carries the progress and the version while downloading', () => {
+            const { updater } = createUpdater();
+            mockUpdater.emit('update-available', { version: '1.2.3' });
+
+            mockUpdater.emit('download-progress', {
+                percent: 42.5,
+                transferred: 42_500_000,
+                total: 100_000_000,
+                bytesPerSecond: 1_250_000,
+                delta: 1_250_000,
+            });
+
+            expect(updater.getState()).toMatchObject({
+                phase: 'downloading',
+                info: { version: '1.2.3' },
+                progress: { percent: 42.5, transferred: 42_500_000, total: 100_000_000 },
+            });
+        });
+
+        it('records the download start before the first progress event', () => {
+            const { updater } = createUpdater();
+            mockUpdater.emit('update-available', { version: '1.2.3' });
+
+            updater.download();
+
+            expect(updater.getState()).toMatchObject({
+                phase: 'downloading',
+                info: { version: '1.2.3' },
+                progress: { percent: 0, transferred: 0, total: 0 },
+            });
+        });
+
+        it('marks the finished download', () => {
+            const { updater } = createUpdater();
+            mockUpdater.emit('update-available', { version: '1.2.3' });
+
+            mockUpdater.emit('update-downloaded', { version: '1.2.3' });
+
+            expect(updater.getState()).toMatchObject({
+                phase: 'downloaded',
+                info: { version: '1.2.3' },
+            });
+        });
+
+        it('keeps a download failure with the version', () => {
+            const { updater } = createUpdater();
+            mockUpdater.emit('update-available', { version: '1.2.3' });
+            updater.download();
+
+            mockUpdater.emit('error', new Error('network dropped'));
+
+            expect(updater.getState()).toMatchObject({
+                phase: 'error',
+                failedPhase: 'download',
+                message: 'network dropped',
+                info: { version: '1.2.3' },
+            });
+        });
+
+        it('keeps an install failure with the version', () => {
+            const { updater } = createUpdater();
+            mockUpdater.emit('update-available', { version: '1.2.3' });
+            mockUpdater.emit('update-downloaded', { version: '1.2.3' });
+
+            updater.quitAndInstall();
+            mockUpdater.emit('error', new Error('cannot start installer'));
+
+            expect(updater.getState()).toMatchObject({
+                phase: 'error',
+                failedPhase: 'install',
+                info: { version: '1.2.3' },
+            });
+        });
+
+        it('keeps the finished download when the same version is re-checked', () => {
+            const { updater } = createUpdater();
+            mockUpdater.emit('update-available', { version: '1.2.3' });
+            mockUpdater.emit('update-downloaded', { version: '1.2.3' });
+
+            mockUpdater.emit('update-available', { version: '1.2.3' });
+
+            // A re-check from the Settings page must not turn the restored
+            // "restart to update" chip back into "update available".
+            expect(updater.getState()).toMatchObject({ phase: 'downloaded' });
+        });
+
+        it('offers a newer release even after an older one was downloaded', () => {
+            const { updater } = createUpdater();
+            mockUpdater.emit('update-available', { version: '1.2.3' });
+            mockUpdater.emit('update-downloaded', { version: '1.2.3' });
+
+            mockUpdater.emit('update-available', { version: '1.2.4' });
+
+            expect(updater.getState()).toMatchObject({
+                phase: 'available',
+                info: { version: '1.2.4' },
+            });
+        });
+
+        it('clears the snapshot when the release is gone', () => {
+            const { updater } = createUpdater();
+            mockUpdater.emit('update-available', { version: '1.2.3' });
+
+            mockUpdater.emit('update-not-available', { version: '1.2.3' });
+
+            expect(updater.getState()).toBeNull();
+        });
+
+        it('leaves the snapshot alone when a check fails', () => {
+            const { updater } = createUpdater();
+            mockUpdater.emit('update-available', { version: '1.2.3' });
+
+            updater.checkUpdate(true);
+            mockUpdater.emit('error', new Error('network is unreachable'));
+
+            // Regression: a failed re-check used to be able to wipe the update
+            // the chip was still showing.
+            expect(updater.getState()).toMatchObject({ phase: 'available' });
+        });
+    });
 });

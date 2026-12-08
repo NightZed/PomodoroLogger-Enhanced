@@ -12,6 +12,7 @@ import {
     reportProgress,
     requestInstall,
     resetUpdateStatus,
+    restoreUpdateStatus,
 } from './updateStatus';
 
 beforeEach(() => {
@@ -175,5 +176,113 @@ describe('updateStatus', () => {
 
         expect(requestInstall()).toBe(true);
         expect(getUpdateStatus().phase).toBe('installing');
+    });
+});
+
+describe('restoring the update state after a reload', () => {
+    it('restores a running download with its progress', () => {
+        expect(
+            restoreUpdateStatus({
+                phase: 'downloading',
+                info: { version: '1.2.3' },
+                progress: {
+                    percent: 42,
+                    bytesPerSecond: 2_100_000,
+                    transferred: 42_500_000,
+                    total: 100_000_000,
+                },
+            })
+        ).toBe(true);
+
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'downloading',
+            info: { version: '1.2.3' },
+            progress: { percent: 42, transferred: 42_500_000, total: 100_000_000 },
+        });
+    });
+
+    it('restores an available update with the dialog closed', () => {
+        restoreUpdateStatus({ phase: 'available', info: { version: '1.2.3' } });
+
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'available',
+            info: { version: '1.2.3' },
+            dialogOpen: false,
+        });
+    });
+
+    it('restores a finished download without reopening the install prompt', () => {
+        restoreUpdateStatus({ phase: 'downloaded', info: { version: '1.2.3' } });
+
+        // A restored chip is a silent entry point; nothing may be put on screen
+        // by the reload itself.
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'downloaded',
+            info: { version: '1.2.3' },
+            confirmOpen: false,
+        });
+    });
+
+    it('restores a download failure', () => {
+        restoreUpdateStatus({
+            phase: 'error',
+            info: { version: '1.2.3' },
+            failedPhase: 'download',
+            message: 'network dropped',
+        });
+
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'error',
+            failedPhase: 'download',
+            message: 'network dropped',
+            confirmOpen: false,
+            // Already reported before the reload; the chip is the reminder.
+            notified: true,
+        });
+    });
+
+    it('ignores a progress event older than the restored snapshot', () => {
+        restoreUpdateStatus({
+            phase: 'downloading',
+            info: { version: '1.2.3' },
+            progress: {
+                percent: 50,
+                bytesPerSecond: 1,
+                transferred: 50_000_000,
+                total: 100_000_000,
+            },
+        });
+
+        reportProgress({
+            percent: 30,
+            bytesPerSecond: 1,
+            transferred: 30_000_000,
+            total: 100_000_000,
+        });
+
+        // Regression: a queued event replayed after the snapshot used to pull
+        // the progress bar back to an older percentage.
+        expect(getUpdateStatus()).toMatchObject({ progress: { percent: 50 } });
+    });
+
+    it('does nothing without a snapshot', () => {
+        expect(restoreUpdateStatus(null)).toBe(false);
+
+        expect(getUpdateStatus().phase).toBe('idle');
+    });
+
+    it('keeps the state an event already delivered', () => {
+        reportAvailable({ version: '1.2.3' });
+
+        const restored = restoreUpdateStatus({
+            phase: 'downloading',
+            info: { version: '1.2.3' },
+            progress: { percent: 0, bytesPerSecond: 0, transferred: 0, total: 0 },
+        });
+
+        // The subscription runs before the snapshot request; an event that got
+        // through first is newer than the snapshot it raced.
+        expect(restored).toBe(false);
+        expect(getUpdateStatus().phase).toBe('available');
     });
 });

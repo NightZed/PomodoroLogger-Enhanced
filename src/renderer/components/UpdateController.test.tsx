@@ -30,6 +30,7 @@ let reportErrorEvent: (payload: UpdateErrorPayload) => void = () => {};
 const downloadUpdate = jest.fn();
 const installUpdate = jest.fn();
 const notify = jest.fn();
+const updateState = jest.fn();
 
 beforeEach(() => {
     resetUpdateStatus();
@@ -37,6 +38,8 @@ beforeEach(() => {
     downloadUpdate.mockReset();
     installUpdate.mockReset();
     notify.mockReset();
+    updateState.mockReset();
+    updateState.mockResolvedValue(null);
     (window as any).api = {
         onUpdateAvailable: (handler: (info: UpdateInfoPayload) => void) => {
             reportAvailableEvent = handler;
@@ -57,6 +60,7 @@ beforeEach(() => {
         downloadUpdate,
         installUpdate,
         notify,
+        updateState,
         openExternal: jest.fn(),
     };
 });
@@ -91,6 +95,65 @@ const renderWithFeedback = (overrides: Partial<typeof baseProps> = {}) =>
     );
 
 describe('UpdateController', () => {
+    it('restores the update the main process already holds', async () => {
+        updateState.mockResolvedValue({
+            phase: 'downloaded',
+            info: { version: '1.2.3' },
+        });
+
+        renderController();
+
+        await waitFor(() => expect(getUpdateStatus().phase).toBe('downloaded'));
+        // The restored chip is silent: a reload must not reopen the install
+        // confirmation or the release notes on its own.
+        expect(screen.queryByText('Restart and install the update?')).toBeNull();
+    });
+
+    it('keeps an event that arrived before the snapshot', async () => {
+        let resolveSnapshot: (value: unknown) => void = () => {};
+        updateState.mockReturnValue(
+            new Promise((resolve) => {
+                resolveSnapshot = resolve;
+            })
+        );
+
+        renderController();
+        announce({ version: '1.2.3' });
+
+        // The snapshot resolves after the event, so the state it carries is
+        // older; the store must keep the event's phase.
+        await act(async () => {
+            resolveSnapshot({
+                phase: 'downloading',
+                info: { version: '1.2.3' },
+                progress: { percent: 10, bytesPerSecond: 1, transferred: 10, total: 100 },
+            });
+            await Promise.resolve();
+        });
+
+        expect(getUpdateStatus().phase).toBe('available');
+    });
+
+    it('does not report a restored failure again', async () => {
+        updateState.mockResolvedValue({
+            phase: 'error',
+            info: { version: '1.2.3' },
+            failedPhase: 'download',
+            message: 'network dropped',
+        });
+
+        renderWithFeedback();
+
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+
+        expect(getUpdateStatus().phase).toBe('error');
+        // Regression: re-opening the error notice after a reload also pulled
+        // the window out of the mini strip or the tray.
+        expect(screen.queryByText(/Update Download Failed/)).toBeNull();
+    });
+
     it('opens the dialog when the main process reports an update', () => {
         renderController();
         expect(screen.queryByText(/is available/)).toBeNull();

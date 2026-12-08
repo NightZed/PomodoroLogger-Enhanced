@@ -211,7 +211,7 @@ function logIssueChunks(
  * belongs to the call that made it, and a thrown error rejects the renderer's
  * promise instead of being smuggled through a magic string.
  */
-function handle(
+export function handle(
     name: string,
     callback: (...args: any[]) => Promise<void> | any,
     validators: Validator[] = []

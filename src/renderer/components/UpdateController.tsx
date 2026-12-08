@@ -15,6 +15,7 @@ import {
     reportProgress,
     isInstallPrompting,
     requestInstall,
+    restoreUpdateStatus,
     useUpdateStatus,
 } from './updateStatus';
 
@@ -175,7 +176,21 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
             }),
         ];
 
+        let cancelled = false;
+        // The subscription above runs first on purpose: an event that arrives
+        // before the snapshot resolves is newer than the snapshot it raced, and
+        // `restoreUpdateStatus` refuses to overwrite a live state.
+        window.api
+            .updateState()
+            .then((snapshot) => {
+                if (!cancelled) {
+                    restoreUpdateStatus(snapshot);
+                }
+            })
+            .catch(() => undefined);
+
         return () => {
+            cancelled = true;
             for (const unsubscribe of unsubscribers) {
                 unsubscribe();
             }
@@ -184,8 +199,11 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
 
     const errorMessage = status.phase === 'error' ? status.message : '';
     const errorFailedPhase = status.phase === 'error' ? status.failedPhase : undefined;
+    // A failure restored from the snapshot was already reported before the
+    // reload. Showing it again would also pull the window back from mini/tray.
+    const errorNotified = status.phase === 'error' ? status.notified : true;
     React.useEffect(() => {
-        if (status.phase === 'error' && errorFailedPhase !== undefined) {
+        if (status.phase === 'error' && errorFailedPhase !== undefined && !errorNotified) {
             showErrorNotice({
                 phase: errorFailedPhase,
                 message: errorMessage,
@@ -198,7 +216,7 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
             feedback.closeNotice(ERROR_NOTIFICATION_KEY);
             errorNoticeOpen.current = false;
         }
-    }, [status.phase, errorFailedPhase, errorMessage]);
+    }, [status.phase, errorFailedPhase, errorMessage, errorNotified]);
 
     const installPrompting = isInstallPrompting(status);
     const installConfirmShown = React.useRef(false);

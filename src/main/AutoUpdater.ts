@@ -1,6 +1,13 @@
 import { autoUpdater, UpdateInfo } from 'electron-updater';
 import { GithubOptions } from 'builder-util-runtime';
-import { UpdateErrorPayload, UpdateEventName, UpdateInfoPayload, UpdatePhase } from './ipc/type';
+import {
+    UpdateErrorPayload,
+    UpdateEventName,
+    UpdateInfoPayload,
+    UpdatePhase,
+    UpdateProgressPayload,
+    UpdateStatePayload,
+} from './ipc/type';
 import { m } from './i18n';
 import { log, logError } from './log';
 
@@ -18,6 +25,14 @@ const CHECK_TIMEOUT_MS = 10_000;
  * the chip the current rate instead.
  */
 const SPEED_WINDOW_MS = 5_000;
+
+/** The progress a download starts with, before the first progress event. */
+const ZERO_PROGRESS: UpdateProgressPayload = {
+    percent: 0,
+    bytesPerSecond: 0,
+    transferred: 0,
+    total: 0,
+};
 
 /**
  * Thin wrapper around electron-updater.
@@ -54,6 +69,12 @@ export class AutoUpdater {
      * caller knows whether the app is really quitting.
      */
     private installFailed = false;
+    /**
+     * The latest state, kept so a renderer that reloads can ask for it instead
+     * of waiting for an event that may never come (the download runs in this
+     * process, and `update-downloaded` is sent exactly once).
+     */
+    private state: UpdateStatePayload | null = null;
     private readonly sendStatusToWindow: (type: string, info: any) => void;
 
     constructor(sendStatusToWindow: (type: string, info: any) => void) {
@@ -93,7 +114,16 @@ export class AutoUpdater {
             }
             log('app', 'info', `updater: check found ${info.version}`);
             console.log('update available');
-            this.sendStatusToWindow(UpdateEventName.Available, toUpdateInfoPayload(info));
+            const payload = toUpdateInfoPayload(info);
+            // A re-check after the same version finished downloading must not
+            // downgrade the snapshot back to "available": a reload would then
+            // lose the "restart to update" chip.
+            const alreadyDownloaded =
+                this.state?.phase === 'downloaded' && this.state.info.version === payload.version;
+            if (!alreadyDownloaded) {
+                this.state = { phase: 'available', info: payload };
+            }
+            this.sendStatusToWindow(UpdateEventName.Available, payload);
         });
         autoUpdater.on('update-not-available', (info) => {
             if (this.staleCheck) {
@@ -101,6 +131,7 @@ export class AutoUpdater {
             }
             log('app', 'info', `updater: check finished, ${info.version} is the latest`);
             console.log('update not available');
+            this.state = null;
             this.sendStatusToWindow(
                 UpdateEventName.NotAvailable,
                 m('native.updater.notAvailable', info.version)
@@ -119,19 +150,31 @@ export class AutoUpdater {
             log_message =
                 log_message + ' (' + progressObj.transferred + '/' + progressObj.total + ')';
             console.log(log_message);
-            this.sendStatusToWindow(UpdateEventName.Progress, {
+            const progress: UpdateProgressPayload = {
                 percent: progressObj.percent,
                 bytesPerSecond: this.speedOf(progressObj.transferred, progressObj.bytesPerSecond),
                 transferred: progressObj.transferred,
                 total: progressObj.total,
-            });
+            };
+            const info = this.state?.info;
+            if (info) {
+                this.state = { phase: 'downloading', info, progress };
+            }
+            this.sendStatusToWindow(UpdateEventName.Progress, progress);
         });
         autoUpdater.on('update-downloaded', (info) => {
             console.log(info);
             this.downloading = false;
             this.progressSamples = [];
-            this.sendStatusToWindow(UpdateEventName.Downloaded, toUpdateInfoPayload(info));
+            const payload = toUpdateInfoPayload(info);
+            this.state = { phase: 'downloaded', info: payload };
+            this.sendStatusToWindow(UpdateEventName.Downloaded, payload);
         });
+    }
+
+    /** The latest state, or `null` when there is nothing to restore. */
+    getState(): UpdateStatePayload | null {
+        return this.state;
     }
 
     /**
@@ -216,6 +259,14 @@ export class AutoUpdater {
         this.phase = 'download';
         this.downloading = true;
         this.progressSamples = [];
+        const info = this.state?.info;
+        if (info) {
+            this.state = {
+                phase: 'downloading',
+                info,
+                progress: { ...ZERO_PROGRESS },
+            };
+        }
         autoUpdater.autoInstallOnAppQuit = true;
         autoUpdater.downloadUpdate().catch(() => undefined);
     }
@@ -314,11 +365,24 @@ export class AutoUpdater {
         }
 
         const isChannelFileMissing = err?.code === 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND';
+        const message = isChannelFileMissing
+            ? m('native.updater.artifactsMissing')
+            : (err?.message ?? String(err));
+        const failedPhase: UpdatePhase = this.phase;
+        const info = this.state?.info;
+        if (info && failedPhase !== 'check') {
+            // A failed check is not a chip state: the release may simply not be
+            // published yet, and the available/downloaded state is still valid.
+            this.state = {
+                phase: 'error',
+                info,
+                failedPhase,
+                message,
+            };
+        }
         const payload: UpdateErrorPayload = {
             phase: this.phase,
-            message: isChannelFileMissing
-                ? m('native.updater.artifactsMissing')
-                : (err?.message ?? String(err)),
+            message,
         };
         this.sendStatusToWindow(UpdateEventName.Error, payload);
     }

@@ -114,6 +114,11 @@ export enum IpcEventName {
     /** Window state, asked once when the renderer mounts (see `WindowState`). */
     WindowState = 'windowState',
     /**
+     * The update state the main process holds, asked once when the renderer
+     * mounts so a reload restores the chip (see `UpdateStatePayload`).
+     */
+    UpdateState = 'updateState',
+    /**
      * Tracks whether a finished pomodoro is still waiting for its confirmation:
      * the app refuses to quit while it is, because the staged record is not
      * written to the database until then.
@@ -243,6 +248,27 @@ export type UpdateProgressPayload = {
     transferred: number;
     total: number;
 };
+
+/**
+ * What the main process can hand to a renderer that mounts after the page
+ * reloaded.
+ *
+ * A renderer that reloads loses the update store, while the download keeps
+ * running in the main process. Events only report changes, so a finished
+ * download would never reach the new page; this snapshot is the one value it
+ * asks for on mount instead. `installing` is absent on purpose: the app is on
+ * its way out, and a reload that raced it has nothing useful to restore.
+ */
+export type UpdateStatePayload =
+    | { phase: 'available'; info: UpdateInfoPayload }
+    | { phase: 'downloading'; info: UpdateInfoPayload; progress: UpdateProgressPayload }
+    | { phase: 'downloaded'; info: UpdateInfoPayload }
+    | {
+          phase: 'error';
+          info: UpdateInfoPayload;
+          failedPhase: 'download' | 'install';
+          message: string;
+      };
 
 /** The icon payload drawn by the renderer and installed by the main process. */
 export type TrayIconPayload = {
@@ -432,6 +458,7 @@ export type ExposedAPI = {
     [IpcEventName.WindowAction](action: WindowAction): Promise<void>;
     [IpcEventName.WindowDrag](phase: WindowDragPhase): Promise<void>;
     [IpcEventName.WindowState](): Promise<WindowState>;
+    [IpcEventName.UpdateState](): Promise<UpdateStatePayload | null>;
 
     quit(): void;
     restart(): void;

@@ -19,6 +19,7 @@ import type {
     UpdateErrorPayload,
     UpdateInfoPayload,
     UpdateProgressPayload,
+    UpdateStatePayload,
     WindowAction,
     WindowDragPhase,
     WindowState,
@@ -157,6 +158,7 @@ const api: ExposedAPI = {
     [IpcEventName.WindowDrag]: (phase: WindowDragPhase) =>
         invoke<void>(IpcEventName.WindowDrag, phase),
     [IpcEventName.WindowState]: () => invoke<WindowState>(IpcEventName.WindowState),
+    [IpcEventName.UpdateState]: () => invoke<UpdateStatePayload | null>(IpcEventName.UpdateState),
 
     quit: () => send(IpcEventName.Quit),
     setUnconfirmedSession: (has: boolean) => send(IpcEventName.SetUnconfirmedSession, has),

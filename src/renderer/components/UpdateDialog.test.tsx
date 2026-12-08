@@ -32,8 +32,15 @@ const releaseNotes = [
     '* **timer:** 应用时长与会话总时长保持一致 ([abc1234](https://github.com/x/commit/abc1234))',
 ].join('\n');
 
-const renderDialog = (info: UpdateInfoPayload) =>
-    render(<UpdateDialog info={info} onDownload={onDownload} onDismiss={onDismiss} />);
+const renderDialog = (info: UpdateInfoPayload, showDownload?: boolean) =>
+    render(
+        <UpdateDialog
+            info={info}
+            showDownload={showDownload}
+            onDownload={onDownload}
+            onDismiss={onDismiss}
+        />
+    );
 
 describe('UpdateDialog', () => {
     it('names the new version once, next to the installed one', () => {
@@ -79,6 +86,17 @@ describe('UpdateDialog', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Download' }));
 
         expect(onDownload).toHaveBeenCalledTimes(1);
+    });
+
+    // Automatic download starts from the controller, so a Download button here
+    // would be a button that does nothing. The notes stay; the actions are
+    // "Later" and the release page.
+    it('offers no download button while auto-download runs the download', () => {
+        renderDialog({ version: '1.2.3', releaseNotes }, false);
+
+        expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Later' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Download from GitHub' })).toBeTruthy();
     });
 
     it('asks to dismiss', () => {

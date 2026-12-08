@@ -894,3 +894,63 @@ describe('label palette setting', () => {
         }
     });
 });
+
+describe('autoDownload setting', () => {
+    // The default is the background download magpie starts as soon as it finds
+    // a release; switching to opt-in has to change this expectation on purpose.
+    it('downloads updates by default', () => {
+        expect(defaultState.autoDownload).toBe(true);
+    });
+
+    it('persists the auto-download choice', async () => {
+        let state: TimerState = { ...defaultState };
+        const dispatch = ((action: any) => {
+            state = reducer(state, action);
+        }) as unknown as Dispatch;
+
+        await actions.setAutoDownload(false)(dispatch);
+        expect(state.autoDownload).toBe(false);
+
+        // The store is not the record: read the row back the way a launch does.
+        state = { ...defaultState };
+        await actions.fetchSettings()(dispatch);
+        expect(state.autoDownload).toBe(false);
+    });
+
+    it('keeps the default when an older install has no stored value', async () => {
+        // Upgrades carry rows written before this field existed; `fetchSettings`
+        // has to leave the factory default alone rather than write `undefined`.
+        await dbs.settingDB.update(
+            { name: 'setting' },
+            { $set: { name: 'setting' } },
+            { upsert: true }
+        );
+        await dbs.settingDB.update(
+            { name: 'setting' },
+            { $unset: { autoDownload: true } },
+            { upsert: true }
+        );
+
+        let state: TimerState = { ...defaultState };
+        const dispatch = ((action: any) => {
+            state = reducer(state, action);
+        }) as unknown as Dispatch;
+        await actions.fetchSettings()(dispatch);
+
+        expect(state.autoDownload).toBe(true);
+    });
+
+    it('knows when the stored settings have been read', async () => {
+        // The renderer's defaults are not the user's values; a background
+        // download must wait until the row has been replayed.
+        expect(defaultState.settingsLoaded).toBe(false);
+
+        let state: TimerState = { ...defaultState };
+        const dispatch = ((action: any) => {
+            state = reducer(state, action);
+        }) as unknown as Dispatch;
+        await actions.fetchSettings()(dispatch);
+
+        expect(state.settingsLoaded).toBe(true);
+    });
+});

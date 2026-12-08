@@ -491,6 +491,7 @@ const settingUiStates = [
     'focusDuration',
     'restDuration',
     'autoUpdate',
+    'autoDownload',
     'longBreakDuration',
     'minFinishDuration',
     'monitorInterval',
@@ -588,6 +589,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
             followSystemTheme,
             resetSettings,
             setAutoUpdate,
+            setAutoDownload,
             setCalendarBaseColor,
             setContentOpacity,
             setThemeBackgroundOpacity,
@@ -745,6 +747,13 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                 setAutoUpdate(v);
             },
             [setAutoUpdate]
+        );
+
+        const switchAutoDownload = React.useCallback(
+            (v: boolean) => {
+                setAutoDownload(v);
+            },
+            [setAutoDownload]
         );
 
         /** Rendered under "Updates" in the about pane; see `UpdateCheckState`. */
@@ -1870,6 +1879,22 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                                     checked={props.autoUpdate}
                                                     onChange={switchAutoUpdate}
                                                     label={t('settings.system.autoUpdate')}
+                                                />
+                                            }
+                                        />
+                                        <SettingsRow
+                                            title={t('settings.system.autoDownload')}
+                                            description={t('settings.system.autoDownloadHint')}
+                                            control={
+                                                <SettingSwitch
+                                                    checked={props.autoDownload}
+                                                    onChange={switchAutoDownload}
+                                                    label={t('settings.system.autoDownload')}
+                                                    // Without the check there is nothing to
+                                                    // download; letting the switch stand on
+                                                    // its own would promise a background
+                                                    // download that never starts.
+                                                    disabled={!props.autoUpdate}
                                                 />
                                             }
                                         />

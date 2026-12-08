@@ -34,10 +34,12 @@ jest.mock('./History', () => ({ __esModule: true, default: () => null }));
 jest.mock('./Setting', () => ({ __esModule: true, default: () => null }));
 jest.mock('./UserGuide/UserGuide', () => ({ __esModule: true, UserGuide: () => null }));
 const mockUpdateControllerMounts = jest.fn();
+const mockUpdateControllerProps = jest.fn();
 jest.mock('./UpdateController', () => ({
     __esModule: true,
-    UpdateController: () => {
+    UpdateController: (props: any) => {
         mockUpdateControllerMounts();
+        mockUpdateControllerProps(props);
         return null;
     },
 }));
@@ -79,7 +81,14 @@ jest.mock('../workers', () => ({
     },
 }));
 import { rootReducer, RootState } from '../reducers';
-import { setCompact, setMinimize, setUnloadOnCloseToTray } from './Timer/action';
+import {
+    setAutoDownload,
+    setAutoUpdate,
+    setCompact,
+    setMinimize,
+    setSettingsLoaded,
+    setUnloadOnCloseToTray,
+} from './Timer/action';
 import { feedback } from './feedback';
 import { requestWindowAttention } from './feedback/attention';
 import ConnectedApplication from './Application';
@@ -361,6 +370,36 @@ describe('Application page switching', () => {
                 store.dispatch(setMinimize(false));
             });
         }
+    });
+
+    it('does not auto-download before the stored settings are read', () => {
+        act(() => {
+            store.dispatch(setSettingsLoaded(false));
+            store.dispatch(setAutoDownload(true));
+            store.dispatch(setAutoUpdate(true));
+        });
+
+        // The store starts on the factory defaults; a user who turned the
+        // download off would otherwise get one background download per launch
+        // whenever the update check wins the race against `fetchSettings`.
+        expect(mockUpdateControllerProps.mock.lastCall?.[0]?.autoDownload).toBe(false);
+    });
+
+    it('does not auto-download while automatic checks are off', () => {
+        act(() => {
+            store.dispatch(setSettingsLoaded(true));
+            store.dispatch(setAutoDownload(true));
+            store.dispatch(setAutoUpdate(false));
+        });
+
+        // The settings page greys the switch out in this state; a stored `true`
+        // that still drove downloads would make the grey a lie.
+        expect(mockUpdateControllerProps.mock.lastCall?.[0]?.autoDownload).toBe(false);
+
+        act(() => {
+            store.dispatch(setAutoUpdate(true));
+        });
+        expect(mockUpdateControllerProps.mock.lastCall?.[0]?.autoDownload).toBe(true);
     });
 
     it('keeps the update listener mounted while the window is the mini strip', async () => {

@@ -69,7 +69,12 @@ afterEach(() => {
     (window as any).api = originalApi;
 });
 
-const baseProps = { inTray: false, minimize: false, desktopNotification: true };
+const baseProps = {
+    inTray: false,
+    minimize: false,
+    desktopNotification: true,
+    autoDownload: false,
+};
 
 const announce = (info: UpdateInfoPayload) => act(() => reportAvailableEvent(info));
 const progress = (next: UpdateProgressPayload) => act(() => reportProgressEvent(next));
@@ -95,15 +100,84 @@ const renderWithFeedback = (overrides: Partial<typeof baseProps> = {}) =>
     );
 
 describe('UpdateController', () => {
+    it('downloads a new version in the background when auto-download is on', () => {
+        renderController({ autoDownload: true });
+
+        announce({ version: '1.2.3', releaseNotes: '### Bug Fixes\n\n* 修复导出失败' });
+
+        expect(downloadUpdate).toHaveBeenCalledTimes(1);
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'downloading',
+            dialogOpen: true,
+        });
+        // The notes are still readable while the download runs; the dialog is
+        // not the download entry point any more.
+        expect(screen.getByText('Version v1.2.3 is available')).toBeTruthy();
+    });
+
+    it('does not offer a download button while the download is already running', () => {
+        const { rerender } = render(<UpdateController {...baseProps} autoDownload={true} />);
+        announce({ version: '1.2.3' });
+
+        // The user turns the setting off mid-download; the footer must not
+        // grow a Download button that `beginDownload` would refuse.
+        rerender(<UpdateController {...baseProps} autoDownload={false} />);
+
+        expect(getUpdateStatus().phase).toBe('downloading');
+        expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+    });
+
+    it('waits for the download button when auto-download is off', () => {
+        renderController({ autoDownload: false });
+
+        announce({ version: '1.2.3' });
+
+        expect(downloadUpdate).not.toHaveBeenCalled();
+        expect(getUpdateStatus()).toMatchObject({ phase: 'available', dialogOpen: true });
+    });
+
+    it('downloads silently for a version whose notes were already shown', () => {
+        window.localStorage.setItem('pl-update-prompted-version', '1.2.3');
+        renderController({ autoDownload: true });
+
+        announce({ version: '1.2.3' });
+
+        expect(downloadUpdate).toHaveBeenCalledTimes(1);
+        // No dialog: the notes for this version were shown at an earlier launch.
+        expect(getUpdateStatus()).toMatchObject({ phase: 'downloading', dialogOpen: false });
+        expect(screen.queryByText('Version v1.2.3 is available')).toBeNull();
+    });
+
+    it('resumes a pending update a reload restored without a download', async () => {
+        updateState.mockResolvedValue({ phase: 'available', info: { version: '1.2.3' } });
+
+        renderController({ autoDownload: true });
+
+        await waitFor(() => expect(downloadUpdate).toHaveBeenCalledTimes(1));
+        expect(getUpdateStatus().phase).toBe('downloading');
+    });
+
+    it('leaves a restored pending update waiting when auto-download is off', async () => {
+        updateState.mockResolvedValue({ phase: 'available', info: { version: '1.2.3' } });
+
+        renderController({ autoDownload: false });
+
+        await waitFor(() => expect(getUpdateStatus().phase).toBe('available'));
+        expect(downloadUpdate).not.toHaveBeenCalled();
+    });
+
     it('restores the update the main process already holds', async () => {
         updateState.mockResolvedValue({
             phase: 'downloaded',
             info: { version: '1.2.3' },
         });
 
-        renderController();
+        // Auto-download on purpose: a finished download must not be restarted
+        // by the reload, only a pending one (which is waiting to start) is.
+        renderController({ autoDownload: true });
 
         await waitFor(() => expect(getUpdateStatus().phase).toBe('downloaded'));
+        expect(downloadUpdate).not.toHaveBeenCalled();
         // The restored chip is silent: a reload must not reopen the install
         // confirmation or the release notes on its own.
         expect(screen.queryByText('Restart and install the update?')).toBeNull();

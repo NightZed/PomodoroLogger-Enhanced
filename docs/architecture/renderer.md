@@ -43,6 +43,8 @@
 | 已下载 | `✓ 重启更新`（compact `重启`）         | 按钮，打开安装确认                       |
 | 失败   | `! 重试`                               | 按钮，下载重试；安装失败也先打开安装确认 |
 
+- 自动下载（默认开启）会让 chip 在说明弹窗出现后立刻进入「下载中」；说明弹窗跨 `available → downloading → downloaded` 保持打开，关闭只收起。自动下载时弹窗没有「下载」按钮。`dialogOpen` 是 store 里所有非 idle 状态共有的字段，不要放回 `available` 分支。
+
 - 已下载和安装失败的重试都先弹 `feedback.confirm`（warning），提醒重启会中断专注、未确认的番茄不保存；确认后才 `installUpdate()`，取消则停在原状态。确认框的打开状态是 store 的 `confirmOpen`，不要再加第二个“正在安装”弹窗。
 - 22px 高、999 圆角、淡主色底；下载中是药丸状态，不用按钮的 hover 反色，但保留 `pointer-events` 以便 Hint。
 - 可用态用 `cloud-download` 图标；`up` 是看板排序按钮的图标，不要复用。

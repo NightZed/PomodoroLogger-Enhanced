@@ -256,6 +256,12 @@ interface Props extends TimerActionTypes, HistoryActionCreatorTypes {
     unloadOnCloseToTray: boolean;
     /** Whether a system notification may be shown; the update chip reads it too. */
     desktopNotification: boolean;
+    /**
+     * Whether a found update downloads by itself. Derived from both switches:
+     * the settings page greys the download switch out while checks are off, so
+     * a stored `true` must not keep driving downloads then.
+     */
+    autoDownload: boolean;
 
     fetchKanban: () => void;
 }
@@ -470,6 +476,7 @@ class Application extends React.Component<Props, State> {
             unloadOnCloseToTray,
             inTray,
             desktopNotification,
+            autoDownload,
         } = this.props;
         // The window mode collapses the three store flags into the one value
         // the unload table is written against; the precedence (tray over mini)
@@ -556,6 +563,7 @@ class Application extends React.Component<Props, State> {
                         inTray={inTray}
                         minimize={minimize}
                         desktopNotification={desktopNotification}
+                        autoDownload={autoDownload}
                     />
                     {!minimize && (
                         <>
@@ -586,6 +594,11 @@ const ApplicationContainer = connect(
         unloadOnCloseToTray: state.timer.unloadOnCloseToTray,
         inTray: state.timer.inTray,
         desktopNotification: state.timer.desktopNotification,
+        // The stored values only count once they have been read: the store
+        // starts on the factory defaults, and a background download must not
+        // act on them before the user's own row has been replayed.
+        autoDownload:
+            state.timer.autoDownload && state.timer.autoUpdate && state.timer.settingsLoaded,
     }),
     genMapDispatchToProp<
         TimerActionTypes & HistoryActionCreatorTypes & { fetchKanban: () => void }

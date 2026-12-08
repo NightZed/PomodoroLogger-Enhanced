@@ -85,6 +85,11 @@ export type tabType = 'timer' | 'kanban' | 'history' | 'setting';
 export type DistractingRow = { app?: string; title?: string };
 export interface Setting {
     autoUpdate: boolean;
+    /**
+     * Whether a found update downloads without waiting for the dialog's
+     * Download button. Install is separate and always manual.
+     */
+    autoDownload: boolean;
     focusDuration: number;
     restDuration: number;
     longBreakDuration: number;
@@ -251,6 +256,12 @@ export interface TimerState extends Setting {
      * have to read it too.
      */
     sessionEnding: boolean;
+    /**
+     * Whether `fetchSettings` has replayed the stored row. The store starts on
+     * the factory defaults, so anything that must not act on a user's saved
+     * choice before it is read (the background update download) waits for this.
+     */
+    settingsLoaded: boolean;
     boardId?: string;
     iBreak: number; // i-th break session, if i can be divided by 4, start longer break
     minimize: boolean;
@@ -295,6 +306,7 @@ export const defaultState: TimerState = {
     isRunning: false,
     isFocusing: true,
     sessionEnding: false,
+    settingsLoaded: false,
     minimize: false,
     compact: false,
     inTray: false,
@@ -345,6 +357,8 @@ export const setMinimize = createAction<boolean>('[Timer]SET_MINIMIZE');
  * confirmed. See `TimerState.sessionEnding` for why this is app-wide state.
  */
 export const setSessionEnding = createAction<boolean>('[Timer]SET_SESSION_ENDING');
+/** The stored settings row has been replayed into the store. */
+export const setSettingsLoaded = createAction<boolean>('[Setting]SET_SETTINGS_LOADED');
 export const setWallpaperDataUrl = createAction(
     '[Setting]SET_WALLPAPER_DATA_URL',
     (value?: string) => ({ payload: value })
@@ -362,6 +376,7 @@ export const setWallpaperPath = createAction('[Setting]SET_WALLPAPER_PATH', (val
 }));
 export const setWallpaperOpacity = createAction<number>('[Setting]SET_WALLPAPER_OPACITY');
 export const setAutoUpdate = createAction<boolean>('[Timer]SET_AUTO_UPDATE');
+export const setAutoDownload = createAction<boolean>('[Timer]SET_AUTO_DOWNLOAD');
 export const setTimerManager = createAction(
     '[Timer]StartOrResumeTimer',
     (manager?: TimerManager) => ({ payload: { manager } })
@@ -460,6 +475,9 @@ export const actions = {
     switchFocusRestMode,
     fetchSettings: () => async (dispatch: Dispatch) => {
         const settings: Partial<Setting> = await settingDB.findOne({ name: 'setting' });
+        // Set before the early return: a fresh install has no row, and the
+        // factory defaults are then the user's values too.
+        dispatch(setSettingsLoaded(true));
         if (settings == null) {
             return;
         }
@@ -507,6 +525,7 @@ export const actions = {
             // on every launch. Stored values are normalized on the way in.
             ['labelColors', (value: unknown) => setLabelColors(normalizeLabelColors(value))],
             ['autoUpdate', setAutoUpdate],
+            ['autoDownload', setAutoDownload],
             ['calendarBaseColor', setCalendarBaseColor],
             ['themeId', setThemeId],
             ['followSystemTheme', setFollowSystemTheme],
@@ -536,6 +555,14 @@ export const actions = {
         await settingDB.update(
             { name: 'setting' },
             { $set: { autoUpdate: value } },
+            { upsert: true }
+        );
+    },
+    setAutoDownload: (value: boolean) => async (dispatch: Dispatch) => {
+        dispatch(setAutoDownload(value));
+        await settingDB.update(
+            { name: 'setting' },
+            { $set: { autoDownload: value } },
             { upsert: true }
         );
     },
@@ -957,6 +984,14 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
         .addCase(setAutoUpdate, (state, { payload }) => ({
             ...state,
             autoUpdate: payload,
+        }))
+        .addCase(setAutoDownload, (state, { payload }) => ({
+            ...state,
+            autoDownload: payload,
+        }))
+        .addCase(setSettingsLoaded, (state, { payload }) => ({
+            ...state,
+            settingsLoaded: payload,
         }))
         .addCase(setMonitorInterval, (state, { payload }) => ({
             ...state,

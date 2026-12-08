@@ -58,6 +58,8 @@
 - `download-progress` 本身约 1Hz（`builder-util-runtime` 的 `ProgressCallbackTransform`），**不要在渲染层再加定时器**；按整数百分比门控会让慢速下载的速度文本冻结。100% 到 `Downloaded` 之间 chip 显示“正在完成…”。
 - `UpdateController` 在所有窗口档位保持挂载，把事件写进 `updateStatus` 这个 module-level store（`useSyncExternalStore`）。它只负责更新说明弹窗、失败 notice、安装确认框和隐藏窗口的完成通知；进度与已下载不再发 notice。挂载时先订阅事件、再拉一次快照，`restoreUpdateStatus` 只在 store 仍为 `idle` 时应用，先到的事件不会被旧快照覆盖。恢复出来的状态是静默的：不重开说明、安装确认框或错误 notice（错误状态带 `notified: true`），避免重载时抢焦点或把窗口从 mini/tray 拉出来。
 - `available` 不因“稍后”消失；`localStorage` 的 `pl-update-prompted-version` 让说明每个版本只自动弹一次。`UpdateChip`（标题栏）是唯一常驻入口，四态见 `renderer.md`。
+- 自动下载由渲染层触发（`autoDownload` 设置，默认开启）：`onUpdateAvailable` 先 `reportAvailable`、再按需打开说明，最后 `beginDownload()` + `downloadUpdate()`。顺序不能反——`beginDownload` 要把 `dialogOpen` 带进 `downloading`，弹窗才会在下载中留着。重载恢复成 `available` 时补一次同样的触发，其他 phase 不重试。主进程不读这个设置。`Application` 下发的有效值是 `autoDownload && autoUpdate && settingsLoaded`：设置页在检查关闭时把下载开关置灰，行为也要跟着关；`settingsLoaded` 挡住启动竞态（store 初值是工厂默认，真实设置要等 `fetchSettings` 读回，启动检查可能先发出 `Available`）。
+- 弹窗 footer 的「下载」按钮只在 `canBeginDownload(status)` 为真时出现（`available` 或下载失败的重试），不是按开关值隐藏：自动下载跑起来后它是死的，下载中把开关关掉也不该冒出来。关闭弹窗后下载继续，chip 显示进度；说明弹窗本身不会被状态变化关掉。
 - 下载/安装失败进 chip 的错误态并保留 notice；检查失败不进 chip，交给设置页和 notice。隐藏窗口的完成通知条件是 `inTray || minimize` 且 `desktopNotification` 开启；通知关闭时改为恢复窗口，让 chip 可见。
 - 安装走 `feedback.confirm`：确认后立即 `installUpdate()`，不再有 1.5 秒的“正在安装”alert。`InstallUpdate` 先调用 `autoUpdater.quitAndInstall()`，成功才清 `win`；同步失败保留窗口，错误走 `Error` 事件进 chip 的重试态，异步的安装器启动失败仍只进日志。
 - `Application` 的 notification 配置有 `top: 44`：所有 notice 从标题栏下方开始，不再盖住最小化/最大化/关闭。

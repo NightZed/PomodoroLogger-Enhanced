@@ -45,6 +45,9 @@ export const DEFAULT_DISTRACTING_LIST: DistractingRow[] = [
 export function createDefaultSettings(): Omit<Setting, NullableSettingKey | 'wallpaperDataUrl'> {
     return {
         autoUpdate: true,
+        // The update downloads in the background as soon as a release is found;
+        // the install still waits for the user. See `updateStatus`.
+        autoDownload: true,
         focusDuration: 25 * 60,
         restDuration: 5 * 60,
         longBreakDuration: 15 * 60,

@@ -9,27 +9,36 @@ import type {
  * The update pipeline the renderer draws. Kept outside React (and outside the
  * Redux root) so a progress tick re-renders the title-bar chip alone instead of
  * the whole window.
+ *
+ * `dialogOpen` belongs to every non-idle phase: an automatic download flips
+ * `available` to `downloading` while the release-notes dialog is still being
+ * read, and the dialog must survive it.
  */
 export type UpdateStatus =
     | { phase: 'idle' }
-    | { phase: 'available'; info: UpdateInfoPayload; dialogOpen: boolean }
-    | { phase: 'downloading'; info: UpdateInfoPayload; progress: UpdateProgressPayload }
-    | { phase: 'downloaded'; info: UpdateInfoPayload; confirmOpen: boolean }
-    | { phase: 'installing'; info: UpdateInfoPayload }
-    | {
-          phase: 'error';
-          info: UpdateInfoPayload;
-          failedPhase: 'download' | 'install';
-          message: string;
-          confirmOpen: boolean;
-          /**
-           * False until the error notice has been shown. A snapshot restored
-           * after a reload sets it to true: the user already saw that notice,
-           * and showing it again would also pull the window out of the mini
-           * strip or the tray.
-           */
-          notified: boolean;
-      };
+    | ({
+          /** The release notes dialog is on screen. */
+          dialogOpen: boolean;
+      } & (
+          | { phase: 'available'; info: UpdateInfoPayload }
+          | { phase: 'downloading'; info: UpdateInfoPayload; progress: UpdateProgressPayload }
+          | { phase: 'downloaded'; info: UpdateInfoPayload; confirmOpen: boolean }
+          | { phase: 'installing'; info: UpdateInfoPayload }
+          | {
+                phase: 'error';
+                info: UpdateInfoPayload;
+                failedPhase: 'download' | 'install';
+                message: string;
+                confirmOpen: boolean;
+                /**
+                 * False until the error notice has been shown. A snapshot restored
+                 * after a reload sets it to true: the user already saw that notice,
+                 * and showing it again would also pull the window out of the mini
+                 * strip or the tray.
+                 */
+                notified: boolean;
+            }
+      ));
 
 const EMPTY_PROGRESS: UpdateProgressPayload = {
     percent: 0,
@@ -73,18 +82,30 @@ export function reportAvailable(info: UpdateInfoPayload): boolean {
     status = {
         phase: 'available',
         info,
-        dialogOpen: status.phase === 'available' ? status.dialogOpen : false,
+        dialogOpen: status.phase === 'idle' ? false : status.dialogOpen,
     };
     emit();
     return true;
 }
 
+/** Whether a download could start right now (fresh update or failed attempt). */
+export function canBeginDownload(
+    status: UpdateStatus
+): status is Extract<UpdateStatus, { phase: 'available' | 'error' }> {
+    return status.phase === 'available' || isDownloadRetry(status);
+}
+
 export function beginDownload(): boolean {
-    if (status.phase !== 'available' && !isDownloadRetry(status)) {
+    if (!canBeginDownload(status)) {
         return false;
     }
 
-    status = { phase: 'downloading', info: status.info, progress: { ...EMPTY_PROGRESS } };
+    status = {
+        phase: 'downloading',
+        info: status.info,
+        progress: { ...EMPTY_PROGRESS },
+        dialogOpen: status.dialogOpen,
+    };
     emit();
     return true;
 }
@@ -108,6 +129,7 @@ export function reportDownloadError(message: string): boolean {
         message,
         confirmOpen: false,
         notified: false,
+        dialogOpen: status.dialogOpen,
     };
     emit();
     return true;
@@ -131,7 +153,12 @@ export function reportProgress(progress: UpdateProgressPayload): void {
 
 export function reportDownloaded(info: UpdateInfoPayload): void {
     if (status.phase === 'downloading' || status.phase === 'available') {
-        status = { phase: 'downloaded', info, confirmOpen: false };
+        status = {
+            phase: 'downloaded',
+            info,
+            confirmOpen: false,
+            dialogOpen: status.dialogOpen,
+        };
         emit();
     }
 }
@@ -148,6 +175,7 @@ export function reportInstallError(message: string): boolean {
         message,
         confirmOpen: false,
         notified: false,
+        dialogOpen: status.dialogOpen,
     };
     emit();
     return true;
@@ -196,12 +224,14 @@ export function requestInstall(): boolean {
         return false;
     }
 
-    status = { phase: 'installing', info: status.info };
+    status = { phase: 'installing', info: status.info, dialogOpen: status.dialogOpen };
     emit();
     return true;
 }
 
 export function openUpdateDialog(): void {
+    // Only a pending update has notes to show; the chip is not clickable while
+    // downloading, so there is no second entry point.
     if (status.phase !== 'available' || status.dialogOpen) {
         return;
     }
@@ -211,7 +241,7 @@ export function openUpdateDialog(): void {
 }
 
 export function closeUpdateDialog(): void {
-    if (status.phase !== 'available' || !status.dialogOpen) {
+    if (status.phase === 'idle' || !status.dialogOpen) {
         return;
     }
 
@@ -242,10 +272,16 @@ export function restoreUpdateStatus(snapshot: UpdateStatePayload | null): boolea
                 phase: 'downloading',
                 info: snapshot.info,
                 progress: { ...snapshot.progress },
+                dialogOpen: false,
             };
             break;
         case 'downloaded':
-            status = { phase: 'downloaded', info: snapshot.info, confirmOpen: false };
+            status = {
+                phase: 'downloaded',
+                info: snapshot.info,
+                confirmOpen: false,
+                dialogOpen: false,
+            };
             break;
         case 'error':
             status = {
@@ -257,6 +293,7 @@ export function restoreUpdateStatus(snapshot: UpdateStatePayload | null): boolea
                 // The failure notice already reached the user before the
                 // reload; the restored chip is the reminder, not a new alert.
                 notified: true,
+                dialogOpen: false,
             };
             break;
     }

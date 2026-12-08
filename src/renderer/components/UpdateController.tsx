@@ -5,8 +5,10 @@ import { requestWindowAttention } from './feedback/attention';
 import { RELEASE_PAGE, UpdateDialog } from './UpdateDialog';
 import {
     beginDownload,
+    canBeginDownload,
     closeInstallConfirm,
     closeUpdateDialog,
+    getUpdateStatus,
     openUpdateDialog,
     reportAvailable,
     reportDownloaded,
@@ -71,6 +73,13 @@ function markPrompted(version: string): void {
     }
 }
 
+/** Starts a download the store still allows, and tells the main process. */
+function startDownload(): void {
+    if (beginDownload()) {
+        window.api.downloadUpdate();
+    }
+}
+
 export interface UpdateControllerProps {
     /** The window is in the tray; a completed download has no chip to show. */
     inTray?: boolean;
@@ -78,6 +87,8 @@ export interface UpdateControllerProps {
     minimize?: boolean;
     /** Whether a system notification is allowed at all. */
     desktopNotification?: boolean;
+    /** Start the download as soon as a release is found; install stays manual. */
+    autoDownload: boolean;
 }
 
 /**
@@ -85,14 +96,16 @@ export interface UpdateControllerProps {
  *
  * The chip (`UpdateChip`) is the persistent status; this component owns the
  * decisions and the side effects that need a dialog, a notice or the OS:
- * the release-notes dialog, the failure notice, the install confirmation and
- * the completion notification. It stays mounted in every window mode, so the
- * events keep arriving while the window is in the mini strip or the tray.
+ * the release-notes dialog, the failure notice, the install confirmation, the
+ * background download and the completion notification. It stays mounted in
+ * every window mode, so the events keep arriving while the window is in the
+ * mini strip or the tray.
  */
 export const UpdateController: React.FC<UpdateControllerProps> = ({
     inTray = false,
     minimize = false,
     desktopNotification = true,
+    autoDownload,
 }) => {
     const status = useUpdateStatus();
     /**
@@ -112,6 +125,15 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
         hiddenRef.current = { inTray, minimize, desktopNotification };
     }, [inTray, minimize, desktopNotification]);
 
+    /**
+     * Read when a release arrives, so flipping the setting takes effect
+     * immediately without re-subscribing the IPC handlers.
+     */
+    const autoDownloadRef = React.useRef(autoDownload);
+    React.useEffect(() => {
+        autoDownloadRef.current = autoDownload;
+    }, [autoDownload]);
+
     React.useEffect(() => {
         const unsubscribers = [
             window.api.onUpdateAvailable((info) => {
@@ -123,6 +145,13 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
                     markPrompted(info.version);
                     openUpdateDialog();
                     requestWindowAttention('confirm');
+                }
+
+                // After `openUpdateDialog` on purpose: `beginDownload` carries
+                // `dialogOpen` into the downloading phase, which is what keeps
+                // the notes on screen while the download runs.
+                if (autoDownloadRef.current) {
+                    startDownload();
                 }
             }),
             window.api.onUpdateProgress((progress) => reportProgress(progress)),
@@ -183,8 +212,17 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
         window.api
             .updateState()
             .then((snapshot) => {
-                if (!cancelled) {
-                    restoreUpdateStatus(snapshot);
+                if (cancelled || !restoreUpdateStatus(snapshot)) {
+                    return;
+                }
+
+                // A reload during the check leaves the main process holding an
+                // un-started update. Without this the background download would
+                // wait until the next launch; do not reopen the notes either,
+                // a reload is silent. Only `available` starts a download: the
+                // other phases either already run or are waiting for the user.
+                if (autoDownloadRef.current && getUpdateStatus().phase === 'available') {
+                    startDownload();
                 }
             })
             .catch(() => undefined);
@@ -267,14 +305,16 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
         window.api.installUpdate();
     }, [status.phase]);
 
+    const dialogInfo = status.phase !== 'idle' && status.dialogOpen ? status.info : undefined;
+
     return (
         <UpdateDialog
-            info={status.phase === 'available' && status.dialogOpen ? status.info : undefined}
-            onDownload={() => {
-                if (beginDownload()) {
-                    window.api.downloadUpdate();
-                }
-            }}
+            info={dialogInfo}
+            // Tied to whether a download could actually start, not to the
+            // setting: turning the setting off mid-download must not bring
+            // back a button whose click `beginDownload` refuses.
+            showDownload={canBeginDownload(status)}
+            onDownload={startDownload}
             onDismiss={closeUpdateDialog}
         />
     );

@@ -77,6 +77,47 @@ describe('updateStatus', () => {
         expect(getUpdateStatus().phase).toBe('downloaded');
     });
 
+    it('keeps the release-notes dialog open while the download starts', () => {
+        reportAvailable({ version: '1.2.3' });
+        openUpdateDialog();
+
+        beginDownload();
+
+        // Automatic download flips the phase before the user can read the
+        // notes; the dialog has to survive it, or the notes flash away.
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'downloading',
+            dialogOpen: true,
+        });
+    });
+
+    it('keeps the release-notes dialog open when the download finishes', () => {
+        reportAvailable({ version: '1.2.3' });
+        openUpdateDialog();
+        beginDownload();
+        reportDownloaded({ version: '1.2.3' });
+
+        // The notes are still readable after the bytes arrive, and the chip is
+        // hidden behind the dialog until the user closes it.
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'downloaded',
+            dialogOpen: true,
+        });
+    });
+
+    it('closes the dialog during the download', () => {
+        reportAvailable({ version: '1.2.3' });
+        openUpdateDialog();
+        beginDownload();
+
+        closeUpdateDialog();
+
+        expect(getUpdateStatus()).toMatchObject({
+            phase: 'downloading',
+            dialogOpen: false,
+        });
+    });
+
     it('keeps a download failure for the retry action', () => {
         reportAvailable({ version: '1.2.3' });
         beginDownload();

@@ -88,6 +88,7 @@ const props = (): any => ({
     minFinishDuration: 600,
     monitorInterval: 1000,
     autoUpdate: false,
+    autoDownload: true,
     screenShotInterval: undefined,
     workSoundPath: undefined,
     workSoundEnabled: true,
@@ -121,6 +122,7 @@ const props = (): any => ({
     setLongBreakDuration: jest.fn(),
     setMinFinishDuration: jest.fn(),
     setAutoUpdate: jest.fn(),
+    setAutoDownload: jest.fn(),
     setScreenShotInterval: jest.fn(),
     setWarnBeforeFocusStart: jest.fn(),
     setAutoStartWork: jest.fn(),
@@ -314,6 +316,51 @@ describe('minimum focus time before Finish', () => {
         expect(sliders[3].value).toBe('25');
         // Rendering must never rewrite the setting on its own.
         expect(p.setMinFinishDuration).not.toHaveBeenCalled();
+    });
+});
+
+describe('automatic update download', () => {
+    const showSystem = () => {
+        const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+        fireEvent.click(within(nav).getByRole('button', { name: /System/ }));
+    };
+
+    it('offers the switch under the update card and saves it', async () => {
+        const p = { ...props(), autoUpdate: true, autoDownload: true };
+        render(<Setting {...p} />);
+        showSystem();
+
+        const toggle = await screen.findByRole('switch', {
+            name: 'Download updates automatically',
+        });
+        expect(toggle.getAttribute('aria-checked')).toBe('true');
+
+        fireEvent.click(toggle);
+
+        expect(p.setAutoDownload).toHaveBeenCalledWith(false);
+    });
+
+    it('tells the user it costs bandwidth, in plain text', async () => {
+        render(<Setting {...props()} />);
+        showSystem();
+
+        // A row description, not a hover hint: the reminder has to be readable
+        // without pointing at anything.
+        expect(
+            await screen.findByText(
+                'Updates use network bandwidth; turn this off on a metered connection.'
+            )
+        ).toBeTruthy();
+    });
+
+    it('cannot be turned on while update checks are off', async () => {
+        render(<Setting {...{ ...props(), autoUpdate: false }} />);
+        showSystem();
+
+        const toggle = await screen.findByRole('switch', {
+            name: 'Download updates automatically',
+        });
+        expect((toggle as HTMLButtonElement).disabled).toBe(true);
     });
 });
 
@@ -989,7 +1036,7 @@ describe('Setting about links', () => {
     };
 
     it.each([
-        ['Release notes', 'https://github.com/NightZed/PomodoroLogger-Enhanced/releases/latest'],
+        ['Release page', 'https://github.com/NightZed/PomodoroLogger-Enhanced/releases/latest'],
         ['Feedback', 'https://github.com/NightZed/PomodoroLogger-Enhanced/issues/'],
         ['License', 'https://www.gnu.org/licenses/gpl-3.0.html'],
     ])('opens %s in the system browser', (label, url) => {

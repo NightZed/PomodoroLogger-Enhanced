@@ -723,6 +723,9 @@ export const en = {
             update: 'Update',
             autoUpdate: 'Automatically check for updates',
             autoUpdateHint: 'Looks for a new version when the app starts.',
+            autoDownload: 'Download updates automatically',
+            autoDownloadHint:
+                'Updates use network bandwidth; turn this off on a metered connection.',
             checkUpdate: 'Check Update',
             dataManagement: 'Data Management',
             dataBackup: 'Backup & Maintenance',
@@ -829,7 +832,7 @@ export const en = {
             github: 'View the project on GitHub',
             version: (version: string): string => `Version v${version}`,
             updates: 'Updates',
-            releaseNotes: 'Release notes',
+            releaseNotes: 'Release page',
             license: 'License',
             licenseName: 'GPL-3.0 License',
             updateChecking: 'Checking for updates…',

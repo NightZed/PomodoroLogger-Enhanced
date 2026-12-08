@@ -38,6 +38,12 @@ const stripVersionHeading = (notes: string, version: string): string => {
 export interface UpdateDialogProps {
     /** The pending update; `undefined` keeps the dialog closed. */
     info?: UpdateInfoPayload;
+    /**
+     * Whether the footer offers the Download button. Automatic download starts
+     * from the controller as soon as the release is found, so the button would
+     * be dead; the dialog then only explains and links to the release page.
+     */
+    showDownload?: boolean;
     onDownload: () => void;
     onDismiss: () => void;
 }
@@ -51,7 +57,12 @@ export interface UpdateDialogProps {
  * and scroll on their own, so a 30-entry changelog never stretches the panel
  * past the window.
  */
-export const UpdateDialog: React.FC<UpdateDialogProps> = ({ info, onDownload, onDismiss }) => {
+export const UpdateDialog: React.FC<UpdateDialogProps> = ({
+    info,
+    showDownload = true,
+    onDownload,
+    onDismiss,
+}) => {
     // Subscribes to language changes; FEEDBACK_MESSAGES reads the active one.
     useI18n();
     const { update } = FEEDBACK_MESSAGES;
@@ -80,9 +91,11 @@ export const UpdateDialog: React.FC<UpdateDialogProps> = ({ info, onDownload, on
                         <Button type="link" onClick={() => window.api.openExternal(RELEASE_PAGE)}>
                             {update.downloadFromGithub}
                         </Button>
-                        <Button type="primary" onClick={onDownload}>
-                            {update.download}
-                        </Button>
+                        {showDownload && (
+                            <Button type="primary" onClick={onDownload}>
+                                {update.download}
+                            </Button>
+                        )}
                     </FooterActions>
                 </Footer>
             }

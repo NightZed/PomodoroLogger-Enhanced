@@ -46,12 +46,17 @@
 - 自动下载（默认开启）会让 chip 在说明弹窗出现后立刻进入「下载中」；说明弹窗跨 `available → downloading → downloaded` 保持打开，关闭只收起。自动下载时弹窗没有「下载」按钮。`dialogOpen` 是 store 里所有非 idle 状态共有的字段，不要放回 `available` 分支。
 
 - 已下载和安装失败的重试都先弹 `feedback.confirm`（warning），提醒重启会中断专注、未确认的番茄不保存；确认后才 `installUpdate()`，取消则停在原状态。确认框的打开状态是 store 的 `confirmOpen`，不要再加第二个“正在安装”弹窗。
-- 22px 高、999 圆角、淡主色底；下载中是药丸状态，不用按钮的 hover 反色，但保留 `pointer-events` 以便 Hint。
+- 22px 高、999 圆角、淡主色底；字号 normal 11.5px / compact 10.5px，内边距 `0 8px`、gap 4px。下载中是药丸状态，不用按钮的 hover 反色，但保留 `pointer-events` 以便 Hint。
+- 下载中的进度环是 12–14px 的 SVG，track 用 `--pl-border`、进度用 `--pl-primary`；小面积可以用 `color-mix()` 调淡主色底，满窗口平面不行。
 - 可用态用 `cloud-download` 图标；`up` 是看板排序按钮的图标，不要复用。
 - 下载中只放百分比 + 速度；数据量、ETA、版本进 `Hint`，`kind="live"`，其余三态 `static`。
+- 格式化规则：百分比 `Math.floor`；速度 ≥ 1 MB/s 写 `x.x MB/s`，否则 `max(1, round(KB/s)) KB/s`，0 显示 `—`；数据量不足 1 MB 用 KB；ETA 取整到秒、未知显示 `—`；`total` 未知时 chip 写「下载中 · 速度」，不显示百分比。
 - `progress.total` 是**本次实际要下载的字节数**：electron-updater 默认走差分下载，只取变化的块，所以它远小于可用态 Hint 里的 `info.size`（完整安装包）。不知道总量、或 `total < info.size` 时，Hint 给 `x/y MB` 加「本次更新包」前缀；只有确认是完整安装包（`info.size` 已发布且 `total >= info.size`，也覆盖差分失败后的回退）才保留裸 `x/y MB`。两个数字并排比较会被当成下漏了。
 - 下载中是 `role="status"` + `aria-live="off"`，可见文本就是状态；不要给每秒变化的百分比挂 `aria-label`/live 播报。可用/已下载/失败是真实 `<button>`，`aria-label` 含版本和动作。
+- 阶段变化靠一个视觉隐藏的 `role="status"` 播报（主要给「更新已下载」）；下载本身不逐百分比播报，否则读屏会被每秒刷屏。
 - 下载中固定宽度（normal 126px、compact 104px），`tabular-nums`，进度环不挂 transition；状态最多约 1Hz 更新一次（见 `process-ipc.md`）。100% 到完成事件之间显示“正在完成…”。
+
+**开发预览**：`src/renderer/updatePreview.ts` 在 `NODE_ENV === 'development'` 时把 `__plUpdatePreview` 挂到 `window`，可驱动四态、模拟下载进度和通知外观；生产构建不挂。真实更新链路需要打包与 release，开发时看不到 chip，这个钩子是唯一的视觉验证方式，改 chip 后先用它看四个档位。
 
 ## 标签栏文字与焦点环
 

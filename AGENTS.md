@@ -44,6 +44,7 @@ Electron 桌面应用（番茄钟 + 看板 + 桌面活动追踪 + 统计）。
 - 悬停提示走 `components/common/Hint`：按钮动作一类（开始、停止、添加）用默认 `static`，停留 0.4s 再显示；标签跟着数据变的（卡片标题、看板名、番茄时间、计数）必须写 `kind="live"`，否则用户要多等 0.4s 才能读到已经变过的内容。迷你窗的计时盘也属于这一类：盘面颜色只表达专注/休息/暂停，标签里的今日番茄数只能靠文字读。
 - `kind: 'error'` 只能出现在 `alert` 或 `notice`；走 notice 前必须先落盘。
 - 更新下载状态只走标题栏 `UpdateChip`，不要再开进度/已下载 notice；`available` 跨“稍后”保留，chip 没有关闭语义。`download-progress` 约 1Hz，不要加渲染层定时器。
+- 更新说明弹窗的 `dialogOpen` 是所有非 idle 状态共有的字段，不要放回 `available` 分支——自动下载一开始 phase 就变了，弹窗会当场消失。footer 的「下载」按钮按 `canBeginDownload(status)` 决定，不看开关值：下载中它必然点不动。
 - `AppErrorBoundary` 必须留在 `Application` 外面；Timer 的内层边界不能被包装组件替代。
 - 新增全窗口浮层先在 `renderer/components/layers.ts` 的 `LAYER` 里定层，不要就地写数字。页面/组件内部的局部 z-index 留在原地，不要塞进表里（它们不在同一堆叠上下文）。
 

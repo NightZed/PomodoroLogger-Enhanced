@@ -53,6 +53,24 @@
 
 ## 更新下载状态
 
+**状态机**（`updateStatus` store；chip 画其中四种，不含 `idle` 与 `installing`）：
+
+```
+idle → available → downloading → downloaded → installing
+          ↘            ↘             ↘
+                     error（failedPhase: download / install）
+```
+
+- `error` 只来自下载和安装；**检查失败不进 chip**——后台检查静默，手动检查的错误由设置页和错误 notice 承担。失败的原因可能是发布还没上传，不代表已发现的更新失效，所以 `check` 失败不能清掉 `available`/`downloaded`。
+- `available` 跨「稍后」和跨重载都要保留；`installing` 不写进快照（只用于防重复安装，进程马上退出）。
+- `error(install)` 和 `downloaded` 一样带 `confirmOpen`：重试安装同样会重启，同样要提醒会话会丢。
+
+**electron-updater 的三条事实**，决定了「错误态 + 手动重试」就够，不要自己写下载器：
+
+- **不支持断点续传**：`DownloadedUpdateHelper.createTempUpdateFile` 每次下载前先删除同名临时文件，重试等于从头再下一遍。
+- **完整下载有 SHA-512 校验**：流式哈希与 `latest.yml` 对不上就报 `ERR_CHECKSUM_MISMATCH`，临时文件不会改名为安装包、也不会安装；缓存命中时会重新 hash 后再复用。
+- **差分失败自动回退全量**：回退后 `total` 变成完整安装包大小、`transferred` 从 0 重新计，进度看起来像重新开始——这是预期行为。渲染层的单调保护只在 `total` 相同时比较，所以回退会被接受，不要把它当成倒退 bug 修掉。
+
 - 主进程 `AutoUpdater` 只负责把 electron-updater 的事件变成 IPC：`Available` 带 `version / releaseNotes / size`，`Progress` 带 `percent / transferred / total / bytesPerSecond`，`Downloaded` 带同一份 update info。`bytesPerSecond` 是主进程用 5 秒滚动窗口算出的当前速度，不是 electron-updater 的累计平均。
 - 主进程同时保存一份 `UpdateStatePayload` 快照（`AutoUpdater.getState()`），渲染层挂载时通过 `IpcEventName.UpdateState` 拉取。事件只报告变化、重载后不会重放，所以下载完成的 chip 只能靠快照恢复；`installing` 不在快照里（进程正在退出）。
 - `download-progress` 本身约 1Hz（`builder-util-runtime` 的 `ProgressCallbackTransform`），**不要在渲染层再加定时器**；按整数百分比门控会让慢速下载的速度文本冻结。100% 到 `Downloaded` 之间 chip 显示“正在完成…”。

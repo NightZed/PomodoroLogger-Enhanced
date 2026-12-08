@@ -275,24 +275,40 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
         const transferredText = formatBytes(progress.transferred) ?? '—';
         const totalText = percentKnown ? formatBytes(progress.total) : undefined;
         const speedText = formatSpeed(progress.bytesPerSecond, false);
+        const etaText =
+            percentKnown && progress.bytesPerSecond > 0
+                ? chip.eta((progress.total - progress.transferred) / progress.bytesPerSecond)
+                : '—';
+        /**
+         * A differential download fetches only the changed blocks, so its total
+         * is far below the installer size the available state just quoted.
+         * Spell that out instead of showing two numbers the user will compare.
+         * Only a download that is known to be the whole installer (which also
+         * covers the fallback after a failed differential) keeps the plain form;
+         * without a published size the package label is the honest default.
+         */
+        const fullInstaller = info.size !== undefined && progress.total >= info.size;
 
         return (
             <Hint
                 label={
-                    totalText
-                        ? chip.hintDownloading(
-                              info.version,
-                              transferredText,
-                              totalText,
-                              speedText,
-                              progress.bytesPerSecond > 0
-                                  ? chip.eta(
-                                        (progress.total - progress.transferred) /
-                                            progress.bytesPerSecond
-                                    )
-                                  : '—'
-                          )
-                        : chip.hintDownloadingUnknown(info.version, transferredText, speedText)
+                    !totalText
+                        ? chip.hintDownloadingUnknown(info.version, transferredText, speedText)
+                        : fullInstaller
+                          ? chip.hintDownloading(
+                                info.version,
+                                transferredText,
+                                totalText,
+                                speedText,
+                                etaText
+                            )
+                          : chip.hintDifferential(
+                                info.version,
+                                transferredText,
+                                totalText,
+                                speedText,
+                                etaText
+                            )
                 }
                 kind="live"
                 maxWidth={280}

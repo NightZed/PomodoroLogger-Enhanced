@@ -944,6 +944,14 @@ export const zh: CatalogShape<typeof en> = {
                     speed: string,
                     eta: string
                 ): string => `v${version} · ${transferred}/${total} · ${speed} · ${eta}`,
+                /** 差分下载只取变化块，总量远小于可用态显示的安装包大小。 */
+                hintDifferential: (
+                    version: string,
+                    transferred: string,
+                    total: string,
+                    speed: string,
+                    eta: string
+                ): string => `v${version} · 本次更新包 ${transferred}/${total} · ${speed} · ${eta}`,
                 hintDownloadingUnknown: (
                     version: string,
                     transferred: string,

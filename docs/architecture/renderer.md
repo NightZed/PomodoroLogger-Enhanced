@@ -49,6 +49,7 @@
 - 22px 高、999 圆角、淡主色底；下载中是药丸状态，不用按钮的 hover 反色，但保留 `pointer-events` 以便 Hint。
 - 可用态用 `cloud-download` 图标；`up` 是看板排序按钮的图标，不要复用。
 - 下载中只放百分比 + 速度；数据量、ETA、版本进 `Hint`，`kind="live"`，其余三态 `static`。
+- `progress.total` 是**本次实际要下载的字节数**：electron-updater 默认走差分下载，只取变化的块，所以它远小于可用态 Hint 里的 `info.size`（完整安装包）。不知道总量、或 `total < info.size` 时，Hint 给 `x/y MB` 加「本次更新包」前缀；只有确认是完整安装包（`info.size` 已发布且 `total >= info.size`，也覆盖差分失败后的回退）才保留裸 `x/y MB`。两个数字并排比较会被当成下漏了。
 - 下载中是 `role="status"` + `aria-live="off"`，可见文本就是状态；不要给每秒变化的百分比挂 `aria-label`/live 播报。可用/已下载/失败是真实 `<button>`，`aria-label` 含版本和动作。
 - 下载中固定宽度（normal 126px、compact 104px），`tabular-nums`，进度环不挂 transition；状态最多约 1Hz 更新一次（见 `process-ipc.md`）。100% 到完成事件之间显示“正在完成…”。
 

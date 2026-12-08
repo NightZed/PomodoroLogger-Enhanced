@@ -1085,6 +1085,15 @@ export const en = {
                     speed: string,
                     eta: string
                 ): string => `v${version} · ${transferred}/${total} · ${speed} · ${eta}`,
+                /** A differential download only fetches the changed blocks. */
+                hintDifferential: (
+                    version: string,
+                    transferred: string,
+                    total: string,
+                    speed: string,
+                    eta: string
+                ): string =>
+                    `v${version} · This update package ${transferred}/${total} · ${speed} · ${eta}`,
                 hintDownloadingUnknown: (
                     version: string,
                     transferred: string,

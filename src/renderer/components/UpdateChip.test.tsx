@@ -187,8 +187,67 @@ describe('UpdateChip', () => {
         render(<UpdateChip compact={false} />);
         fireEvent.mouseEnter(screen.getByRole('status'));
 
-        expect(screen.getByText(/42\.5 MB\/100\.0 MB/)).toBeTruthy();
+        // No published installer size, so the package label is the honest
+        // default rather than two numbers that may not be comparable.
+        expect(screen.getByText(/This update package 42\.5 MB\/100\.0 MB/)).toBeTruthy();
         expect(screen.getByText(/About 27s left/)).toBeTruthy();
+    });
+
+    // Regression: a differential download only fetches the changed blocks, so
+    // its `total` is far below the installer size `available` just quoted.
+    // "2.1 MB/5.1 MB" next to "78.1 MB available" read as a broken download.
+    it('names the smaller download as this update package', () => {
+        reportAvailable({ version: '1.2.3', size: 78_100_000 });
+        beginDownload();
+        reportProgress({
+            percent: 42,
+            bytesPerSecond: 2_000_000,
+            transferred: 1_700_000,
+            total: 5_100_000,
+        });
+
+        render(<UpdateChip compact={false} />);
+        fireEvent.mouseEnter(screen.getByRole('status'));
+
+        expect(screen.getByText(/This update package 1\.7 MB\/5\.1 MB/)).toBeTruthy();
+        // The bare "1.7 MB/5.1 MB" form must not be the one rendered: that is
+        // the shape that reads as a short download next to the quoted installer.
+        expect(screen.queryByText(/· 1\.7 MB\/5\.1 MB ·/)).toBeNull();
+    });
+
+    it('keeps the plain totals when the whole installer is downloaded', () => {
+        reportAvailable({ version: '1.2.3', size: 100_000_000 });
+        beginDownload();
+        reportProgress({
+            percent: 42,
+            bytesPerSecond: 2_100_000,
+            transferred: 42_000_000,
+            total: 100_000_000,
+        });
+
+        render(<UpdateChip compact={false} />);
+        fireEvent.mouseEnter(screen.getByRole('status'));
+
+        expect(screen.getByText(/42\.0 MB\/100\.0 MB/)).toBeTruthy();
+        expect(screen.queryByText(/update package/i)).toBeNull();
+    });
+
+    it('keeps the plain totals when a failed differential falls back to the full installer', () => {
+        reportAvailable({ version: '1.2.3', size: 100_000_000 });
+        beginDownload();
+        // The fallback re-downloads the whole file; its total is the installer.
+        reportProgress({
+            percent: 21,
+            bytesPerSecond: 2_100_000,
+            transferred: 21_000_000,
+            total: 100_000_000,
+        });
+
+        render(<UpdateChip compact={false} />);
+        fireEvent.mouseEnter(screen.getByRole('status'));
+
+        expect(screen.getByText(/21\.0 MB\/100\.0 MB/)).toBeTruthy();
+        expect(screen.queryByText(/update package/i)).toBeNull();
     });
 
     it('announces a completed download to assistive technology', () => {

@@ -110,7 +110,7 @@ downloading / downloaded / available
 - 已下载的文案可复用 `restartAndInstall`；compact 用短键 `重启`。
 - 失败态的错误信息可来自 `UpdateErrorPayload.message`；长文本进 Hint，不塞 chip。
 - 速度格式：≥ 1 MB/s 用 `x.x MB/s`，否则 `max(1, round(KB/s)) KB/s`；0 显示 `—`。
-- 数据量：`x.x/y.y MB`；< 1 MB 用 KB；total 未知时只显示已下载。
+- 数据量：`x.x/y.y MB`；< 1 MB 用 KB；total 未知时只显示已下载。差分下载的 total 是变化块总量，远小于可用态的安装包大小，此时给数据量加「本次更新包」前缀；只有确认是完整安装包（`info.size` 已发布且 `total >= info.size`）才用裸 `x/y`。
 - ETA：`(total - transferred) / bytesPerSecond`，四舍五入到秒；未知/0 显示 `—`。
 
 ### 交互

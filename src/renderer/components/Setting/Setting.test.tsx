@@ -99,6 +99,7 @@ const props = (): any => ({
     soundVolume: 0.5,
     desktopNotification: true,
     warnBeforeFocusStart: false,
+    warnBeforeStop: false,
     autoStartWork: false,
     autoStartBreak: false,
     returnToTimerOnSessionEnd: true,
@@ -125,6 +126,7 @@ const props = (): any => ({
     setAutoDownload: jest.fn(),
     setScreenShotInterval: jest.fn(),
     setWarnBeforeFocusStart: jest.fn(),
+    setWarnBeforeStop: jest.fn(),
     setAutoStartWork: jest.fn(),
     setAutoStartBreak: jest.fn(),
     setReturnToTimerOnSessionEnd: jest.fn(),
@@ -727,6 +729,20 @@ describe('Setting return-to-timer option', () => {
         );
 
         expect(returnProps.setReturnToTimerOnSessionEnd).toHaveBeenCalledWith(false);
+    });
+});
+
+describe('Setting stop warning option', () => {
+    it('offers the toggle in the notification section and reports the choice', () => {
+        const stopProps = props();
+        render(<Setting {...stopProps} />);
+
+        const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+        fireEvent.click(within(nav).getByRole('button', { name: /Notifications/ }));
+
+        fireEvent.click(screen.getByRole('switch', { name: 'Stop Warning' }));
+
+        expect(stopProps.setWarnBeforeStop).toHaveBeenCalledWith(true);
     });
 });
 

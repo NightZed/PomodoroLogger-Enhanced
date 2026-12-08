@@ -137,6 +137,13 @@ export interface Setting {
      */
     warnBeforeFocusStart: boolean;
     /**
+     * When on, the Stop entry (page button, mini strip, tray menu) asks for a
+     * confirmation before a live focus session is discarded. Breaks never ask:
+     * stopping one loses no recorded time. Turned off from the "Don't remind
+     * me again" check box or in the settings.
+     */
+    warnBeforeStop: boolean;
+    /**
      * When on, a break that ends starts the next focus session by itself. The
      * ending mask is skipped, so there is nothing to click in the normal,
      * compact, mini or tray window. Off by default: it is a new behaviour, not
@@ -322,6 +329,7 @@ export const uiStateNames = [
     'monitorInterval',
     'screenShotInterval',
     'warnBeforeFocusStart',
+    'warnBeforeStop',
     'chosenRecord',
     'targetTime',
     'leftTime',
@@ -438,6 +446,7 @@ export const setLongBreakSoundEnabled = createAction<boolean>(
 export const setSoundVolume = createAction<number>('[Setting]SET_SOUND_VOLUME');
 export const setDesktopNotification = createAction<boolean>('[Setting]SET_DESKTOP_NOTIFICATION');
 export const setWarnBeforeFocusStart = createAction<boolean>('[Timer]SET_WARN_BEFORE_FOCUS_START');
+export const setWarnBeforeStop = createAction<boolean>('[Timer]SET_WARN_BEFORE_STOP');
 export const setAutoStartWork = createAction<boolean>('[Timer]SET_AUTO_START_WORK');
 export const setAutoStartBreak = createAction<boolean>('[Timer]SET_AUTO_START_BREAK');
 export const setReturnToTimerOnSessionEnd = createAction<boolean>(
@@ -505,6 +514,7 @@ export const actions = {
             ['soundVolume', setSoundVolume],
             ['desktopNotification', setDesktopNotification],
             ['warnBeforeFocusStart', setWarnBeforeFocusStart],
+            ['warnBeforeStop', setWarnBeforeStop],
             ['autoStartWork', setAutoStartWork],
             ['autoStartBreak', setAutoStartBreak],
             ['returnToTimerOnSessionEnd', setReturnToTimerOnSessionEnd],
@@ -714,6 +724,10 @@ export const actions = {
             { $set: { warnBeforeFocusStart } },
             { upsert: true }
         );
+    },
+    setWarnBeforeStop: (warnBeforeStop: boolean) => async (dispatch: Dispatch) => {
+        dispatch(setWarnBeforeStop(warnBeforeStop));
+        await settingDB.update({ name: 'setting' }, { $set: { warnBeforeStop } }, { upsert: true });
     },
     setAutoStartWork: (autoStartWork: boolean) => async (dispatch: Dispatch) => {
         dispatch(setAutoStartWork(autoStartWork));
@@ -1069,6 +1083,10 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
         .addCase(setWarnBeforeFocusStart, (state, { payload }) => ({
             ...state,
             warnBeforeFocusStart: payload,
+        }))
+        .addCase(setWarnBeforeStop, (state, { payload }) => ({
+            ...state,
+            warnBeforeStop: payload,
         }))
         .addCase(setAutoStartWork, (state, { payload }) => ({
             ...state,

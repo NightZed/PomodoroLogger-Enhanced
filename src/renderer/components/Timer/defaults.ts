@@ -62,6 +62,9 @@ export function createDefaultSettings(): Omit<Setting, NullableSettingKey | 'wal
         soundVolume: 0.5,
         desktopNotification: true,
         warnBeforeFocusStart: true,
+        // A Stop click throws the session away; a confirmation is the safe
+        // default, and the dialog carries "Don't remind me again".
+        warnBeforeStop: true,
         // Automatic continuation is opt-in: it skips the ending mask, which is
         // where a finished session is normally credited to a card.
         autoStartWork: false,

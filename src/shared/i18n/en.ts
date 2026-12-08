@@ -158,6 +158,9 @@ export const en = {
             noFocusCardsContent:
                 'The "In Progress" list of the selected project is empty. ' +
                 'The focus session cannot be linked to any card. Click OK to start anyway.',
+            stopTitle: 'Stop this focus session?',
+            stopContent:
+                'Stopping discards the focus time collected so far, and it cannot be recovered.',
             dontRemindAgain: "Don't remind me again",
         },
         /** Names the ending mask; a background click on it dismisses the mask. */
@@ -802,6 +805,9 @@ export const en = {
             focusStartWarning: 'Focus Start Warning',
             focusStartWarningHint:
                 'Asks for a confirmation before starting a focus session without a project.',
+            stopWarning: 'Stop Warning',
+            stopWarningHint:
+                'Asks for a confirmation before stopping a running focus session, so a stray click does not lose its progress.',
             audio: 'Sound',
             workSound: 'Focus Completion Alert',
             shortBreakSound: 'Short Break Completion Alert',

@@ -455,6 +455,10 @@ class Timer extends Component<Props, State> {
      * destroys the previous dialog instead of stacking another one on top.
      */
     private focusStartWarningModal?: ReturnType<typeof feedback.confirm>;
+    /** The open "stop this session?" confirmation, if any. */
+    private stopWarningModal?: ReturnType<typeof feedback.confirm>;
+    /** Reflects the "Don't remind me again" box of the stop dialog. */
+    private stopWarningDontRemind = false;
     /** Unsubscribe function returned by the preload tray-event bridge. */
     private unsubscribeTrayAction?: () => void;
     /**
@@ -622,7 +626,7 @@ class Timer extends Component<Props, State> {
                 this.onFinishButtonClick();
                 return;
             case 'stop':
-                this.onStop();
+                this.requestStop();
                 return;
         }
     };
@@ -642,6 +646,18 @@ class Timer extends Component<Props, State> {
     }
 
     componentDidUpdate(prevProps: Props): void {
+        if (
+            this.stopWarningModal &&
+            (!hasSession(this.props.timer) || this.props.timer.sessionEnding)
+        ) {
+            // The session it asked about is gone (it ended by itself):
+            // answering now would stop whatever the automatic continuation
+            // started next.
+            this.stopWarningModal.destroy();
+            this.stopWarningModal = undefined;
+            this.stopWarningDontRemind = false;
+        }
+
         if (prevProps.timer.sessionEnding !== this.props.timer.sessionEnding) {
             this.syncUnconfirmedSession(this.props.timer.sessionEnding);
         }
@@ -1120,8 +1136,9 @@ class Timer extends Component<Props, State> {
     /**
      * Discard the current session: stop the timer, drop what the monitor
      * collected for it (including its screenshot files, which nothing
-     * references any more) and reset the display. This is what the "Stop"
-     * button, the tray entry and the mini window call; pausing is `onPause`.
+     * references any more) and reset the display. The user-facing Stop entries
+     * reach this through `requestStop`, which may ask first; internal switches
+     * call it directly. Pausing is `onPause`.
      */
     onStop = () => {
         this.props.stopTimer();
@@ -1131,6 +1148,73 @@ class Timer extends Component<Props, State> {
 
         this.resetStat();
         this.extendedTimeInMinute = 0;
+    };
+
+    /**
+     * The user-facing Stop entry: the page button, the mini strip and the tray
+     * menu. Stopping throws the session away (see `onStop`), so a click that
+     * would discard a live focus session asks first while `warnBeforeStop` is
+     * on. `onStop` itself stays unguarded -- the internal switches that
+     * discard a session (a board's "Start Focusing" replacing a running break)
+     * must not stop and ask.
+     *
+     * Breaks never ask: stopping one loses no recorded time.
+     */
+    private requestStop = () => {
+        if (
+            !hasSession(this.props.timer) ||
+            !this.props.timer.isFocusing ||
+            !this.props.timer.warnBeforeStop
+        ) {
+            this.onStop();
+            return;
+        }
+
+        if (this.stopWarningModal) {
+            // Already asking; a second click must not stack another dialog.
+            return;
+        }
+
+        this.stopWarningDontRemind = false;
+        this.stopWarningModal = feedback.confirm({
+            kind: 'warning',
+            title: t('timer.warning.stopTitle'),
+            content: t('timer.warning.stopContent'),
+            checkbox: {
+                label: t('timer.warning.dontRemindAgain'),
+                checked: false,
+                onChange: this.onToggleStopDontRemind,
+            },
+            okText: t('timer.controls.stop'),
+            cancelText: t('common.cancel'),
+            onOk: this.confirmStop,
+            onCancel: this.cancelStop,
+        });
+    };
+
+    private onToggleStopDontRemind = (checked: boolean) => {
+        this.stopWarningDontRemind = checked;
+    };
+
+    private confirmStop = () => {
+        this.stopWarningModal = undefined;
+        this.applyStopDontRemindSetting();
+        this.onStop();
+    };
+
+    private cancelStop = () => {
+        this.stopWarningModal = undefined;
+        this.applyStopDontRemindSetting();
+    };
+
+    /**
+     * Persist the "Don't remind me again" check box. Honoured whether the user
+     * stops the session anyway or keeps it running.
+     */
+    private applyStopDontRemindSetting = () => {
+        if (this.stopWarningDontRemind && this.props.timer.warnBeforeStop) {
+            this.props.setWarnBeforeStop(false);
+        }
     };
 
     onDone = async (shouldRemind: boolean = true, isRotten?: boolean) => {
@@ -1864,7 +1948,7 @@ class Timer extends Component<Props, State> {
                 <Layout style={{ backgroundColor: 'transparent' }} ref={this.selfRef}>
                     <Hotkeys keyName={'f5,f6,shift+s'} onKeyDown={this.onKeyDown} />
                     <MiniLogger
-                        stop={this.onStop}
+                        stop={this.requestStop}
                         finish={this.onFinishButtonClick}
                         expand={this.minimize}
                         /* One predicate for "a session exists", shared with the
@@ -2065,7 +2149,7 @@ class Timer extends Component<Props, State> {
                                         shape="circle"
                                         icon={<Icon type="close" />}
                                         aria-label={t('timer.controls.stop')}
-                                        onClick={this.onStop}
+                                        onClick={this.requestStop}
                                     />
                                 </Hint>
                             </div>

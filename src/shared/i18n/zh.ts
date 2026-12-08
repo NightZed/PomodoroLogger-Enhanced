@@ -145,6 +145,8 @@ export const zh: CatalogShape<typeof en> = {
             noFocusCardsContent:
                 '所选项目的「进行中」列表为空，该专注会话无法关联到任何卡片。' +
                 '点击「确定」仍然开始。',
+            stopTitle: '停止当前专注？',
+            stopContent: '停止会丢弃本次会话已记录的专注时间，且无法恢复。',
             dontRemindAgain: '不再提醒',
         },
         /** 结束遮罩的可访问名称：点击遮罩空白处会关闭它。 */
@@ -736,6 +738,8 @@ export const zh: CatalogShape<typeof en> = {
             screenshotHint: '会话运行期间每 5 分钟截一次图。',
             focusStartWarning: '开始专注前提醒',
             focusStartWarningHint: '在没有选择项目时开始专注会话，会先请求确认。',
+            stopWarning: '停止前提醒',
+            stopWarningHint: '停止正在进行的专注会话前请求确认，避免误点丢失当前进度。',
             audio: '音频设置',
             workSound: '工作结束提醒',
             shortBreakSound: '短休结束提醒',

@@ -505,6 +505,7 @@ const settingUiStates = [
     'soundVolume',
     'desktopNotification',
     'warnBeforeFocusStart',
+    'warnBeforeStop',
     'autoStartWork',
     'autoStartBreak',
     'returnToTimerOnSessionEnd',
@@ -606,6 +607,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
             setUnloadOnCloseToTray: setUnloadOnCloseToTrayAction,
             setWallpaperPath,
             setWarnBeforeFocusStart,
+            setWarnBeforeStop,
         } = props;
         // Subscribes this component to language changes even though the
         // `React.memo` comparator below would otherwise bail out (`language`
@@ -873,6 +875,13 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                 setWarnBeforeFocusStart(v);
             },
             [setWarnBeforeFocusStart]
+        );
+
+        const onToggleStopWarning = useCallback(
+            (v: boolean) => {
+                setWarnBeforeStop(v);
+            },
+            [setWarnBeforeStop]
         );
 
         const resetCalendarColor = useCallback(() => {
@@ -1613,6 +1622,17 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                                     label={t(
                                                         'settings.notification.focusStartWarning'
                                                     )}
+                                                />
+                                            }
+                                        />
+                                        <SettingsRow
+                                            title={t('settings.notification.stopWarning')}
+                                            description={t('settings.notification.stopWarningHint')}
+                                            control={
+                                                <SettingSwitch
+                                                    checked={props.warnBeforeStop}
+                                                    onChange={onToggleStopWarning}
+                                                    label={t('settings.notification.stopWarning')}
                                                 />
                                             }
                                         />

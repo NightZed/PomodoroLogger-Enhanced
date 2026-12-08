@@ -10,6 +10,7 @@ import {
     setSessionEnding,
     pauseTimer,
     setWarnBeforeFocusStart,
+    setWarnBeforeStop,
     resetSettingsToDefaults,
     startTimer,
     timerFinished,
@@ -216,6 +217,31 @@ describe('Reducer', () => {
         expect(reducer(state, setWarnBeforeFocusStart(true)).warnBeforeFocusStart).toBe(true);
     });
 
+    it('reminds before stopping a focus session by default and can be turned off', () => {
+        const state = reducer(undefined, pauseTimer());
+        expect(state.warnBeforeStop).toBe(true);
+        expect(reducer(state, setWarnBeforeStop(false)).warnBeforeStop).toBe(false);
+    });
+
+    it('persists the stop reminder switch and reads it back after a restart', async () => {
+        let state: TimerState = { ...defaultState };
+        const dispatch = ((action: any) => {
+            state = reducer(state, action);
+        }) as unknown as Dispatch;
+        await actions.setWarnBeforeStop(false)(dispatch);
+
+        expect(state.warnBeforeStop).toBe(false);
+        expect((await dbs.settingDB.findOne({ name: 'setting' }))?.warnBeforeStop).toBe(false);
+
+        let reloaded: TimerState = { ...defaultState };
+        const reloadDispatch = ((action: any) => {
+            reloaded = reducer(reloaded, action);
+        }) as unknown as Dispatch;
+        await actions.fetchSettings()(reloadDispatch);
+
+        expect(reloaded.warnBeforeStop).toBe(false);
+    });
+
     it('records break count', async () => {
         let state: TimerState = reducer(undefined, setLongBreakDuration(100));
         expect(state.longBreakDuration).toBe(100);
@@ -264,6 +290,8 @@ describe('Reducer', () => {
         expect(state.screenShotInterval).toBe(91111);
         await actions.setWarnBeforeFocusStart(false)(dispatch);
         expect(state.warnBeforeFocusStart).toBeFalsy();
+        await actions.setWarnBeforeStop(false)(dispatch);
+        expect(state.warnBeforeStop).toBeFalsy();
         await actions.setReturnToTimerOnSessionEnd(false)(dispatch);
         expect(state.returnToTimerOnSessionEnd).toBeFalsy();
         await dispatch(actions.startTimer());
@@ -296,6 +324,7 @@ describe('Reducer', () => {
             'longBreakDuration',
             'minFinishDuration',
             'warnBeforeFocusStart',
+            'warnBeforeStop',
             'returnToTimerOnSessionEnd',
         ];
         for (const setting of settings) {

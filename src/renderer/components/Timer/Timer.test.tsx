@@ -149,6 +149,7 @@ const baseTimer = {
     longBreakDuration: 15 * 60,
     minFinishDuration: 0,
     warnBeforeFocusStart: false,
+    warnBeforeStop: false,
     returnToTimerOnSessionEnd: true,
     openWindowOnSessionEnd: false,
     screenShotInterval: undefined,
@@ -175,6 +176,7 @@ const actionNames = [
     'setBoardId',
     'setChosenRecord',
     'setWarnBeforeFocusStart',
+    'setWarnBeforeStop',
     'startTimer',
     'pauseTimer',
     'continueTimer',
@@ -693,6 +695,147 @@ describe('Timer page', () => {
         expect(actions.stopTimer).toHaveBeenCalled();
         // Back to the app icon: the idle branch draws the bundled image.
         expect(trayIcons().some((src) => src.includes('image'))).toBe(true);
+    });
+
+    it('asks before stopping a focus session with progress', async () => {
+        const { getByRole, actions } = await renderTimer({
+            isRunning: true,
+            targetTime: Date.now() + 60_000,
+            warnBeforeStop: true,
+        });
+        const { feedback } = require('../feedback');
+
+        fireEvent.click(getByRole('button', { name: 'Stop' }));
+
+        // The session must survive the click until the dialog is answered.
+        expect(actions.stopTimer).not.toHaveBeenCalled();
+        expect(feedback.confirm).toHaveBeenCalledTimes(1);
+
+        const options = (feedback.confirm as jest.Mock).mock.calls[0][0];
+        expect(options).toMatchObject({
+            kind: 'warning',
+            title: 'Stop this focus session?',
+            checkbox: { label: "Don't remind me again" },
+        });
+
+        act(() => options.checkbox.onChange(true));
+        act(() => options.onOk());
+
+        expect(actions.stopTimer).toHaveBeenCalledTimes(1);
+        expect(actions.setWarnBeforeStop).toHaveBeenCalledWith(false);
+    });
+
+    it('keeps the session when the stop confirmation is cancelled', async () => {
+        const { getByRole, actions } = await renderTimer({
+            isRunning: true,
+            targetTime: Date.now() + 60_000,
+            warnBeforeStop: true,
+        });
+        const { feedback } = require('../feedback');
+
+        fireEvent.click(getByRole('button', { name: 'Stop' }));
+        const options = (feedback.confirm as jest.Mock).mock.calls[0][0];
+
+        act(() => options.checkbox.onChange(true));
+        act(() => options.onCancel());
+
+        expect(actions.stopTimer).not.toHaveBeenCalled();
+        // The check box is honoured even when the session is kept.
+        expect(actions.setWarnBeforeStop).toHaveBeenCalledWith(false);
+    });
+
+    it('stops immediately when the stop warning is switched off', async () => {
+        const { getByRole, actions } = await renderTimer({
+            isRunning: true,
+            targetTime: Date.now() + 60_000,
+            warnBeforeStop: false,
+        });
+        const { feedback } = require('../feedback');
+
+        fireEvent.click(getByRole('button', { name: 'Stop' }));
+
+        expect(feedback.confirm).not.toHaveBeenCalled();
+        expect(actions.stopTimer).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks before the tray stop entry discards a focus session', async () => {
+        const { actions } = await renderTimer({
+            isRunning: true,
+            targetTime: Date.now() + 60_000,
+            warnBeforeStop: true,
+        });
+        const { feedback } = require('../feedback');
+        const trayHandler = api.onTrayAction.mock.calls[0][0];
+
+        act(() => trayHandler('stop'));
+
+        // The discard is identical wherever the click came from.
+        expect(feedback.confirm).toHaveBeenCalledTimes(1);
+        expect(actions.stopTimer).not.toHaveBeenCalled();
+    });
+
+    it('asks before the mini strip stop entry discards a focus session', async () => {
+        const { getByRole, actions } = await renderTimer({
+            minimize: true,
+            isRunning: true,
+            targetTime: Date.now() + 60_000,
+            warnBeforeStop: true,
+        });
+        const { feedback } = require('../feedback');
+
+        fireEvent.click(getByRole('button', { name: 'Stop' }));
+
+        // The mini strip is where a stray click is easiest; the dialog asks
+        // through the shared feedback layer, which restores the window.
+        expect(feedback.confirm).toHaveBeenCalledTimes(1);
+        expect(actions.stopTimer).not.toHaveBeenCalled();
+    });
+
+    it('stops a break without asking', async () => {
+        const { getByRole, actions } = await renderTimer({
+            isFocusing: false,
+            isRunning: true,
+            targetTime: Date.now() + 60_000,
+            warnBeforeStop: true,
+        });
+        const { feedback } = require('../feedback');
+
+        fireEvent.click(getByRole('button', { name: 'Stop' }));
+
+        // A break records nothing, so there is no progress to protect.
+        expect(feedback.confirm).not.toHaveBeenCalled();
+        expect(actions.stopTimer).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask when there is no session to discard', async () => {
+        const { getByRole, actions } = await renderTimer({ warnBeforeStop: true });
+        const { feedback } = require('../feedback');
+
+        fireEvent.click(getByRole('button', { name: 'Stop' }));
+
+        expect(feedback.confirm).not.toHaveBeenCalled();
+        expect(actions.stopTimer).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the stop confirmation when the session ends by itself', async () => {
+        const view = await renderTimer({
+            isRunning: true,
+            targetTime: Date.now() + 60_000,
+            warnBeforeStop: true,
+        });
+        const { feedback } = require('../feedback');
+
+        fireEvent.click(view.getByRole('button', { name: 'Stop' }));
+        const modal = (feedback.confirm as jest.Mock).mock.results[0].value;
+
+        // The clock can run out while the question is on screen; answering it
+        // afterwards would discard the next session (automatic continuation).
+        await rerenderTimer(view, {
+            ...view.props,
+            timer: { ...view.props.timer, isRunning: false, sessionEnding: true },
+        });
+
+        expect(modal.destroy).toHaveBeenCalled();
     });
 
     it('pauses or resumes from the tray and page hotkeys', async () => {

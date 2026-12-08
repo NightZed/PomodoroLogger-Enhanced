@@ -328,7 +328,7 @@ export type UpdateProgressPayload = {
 4. ~~渲染层重载状态快照~~ **已解决**：主进程 `AutoUpdater.getState()` 保存 `UpdateStatePayload`，`UpdateController` 挂载时先订阅事件、再 `window.api.updateState()` 拉取；`restoreUpdateStatus` 只在 idle 时应用，`available`/`downloading`/`downloaded`/`error` 都能恢复，`installing` 不恢复。恢复不弹说明、不弹安装确认框、不重弹错误 notice，也不抢焦点。同版本的重新检查不会把 `downloaded` 降级回 `available`。
 5. ~~tray 菜单「重启以更新」~~ **不做**：完成通知已经覆盖隐藏窗口的通知需求。
 6. ~~normal 是否常显数据量~~ **保持现状**：视觉审阅后决定只放 Hint。
-7. **自动下载更新**：留在后续。本期只有“自动检查更新”（`autoUpdate`），`autoDownload` 固定 `false`，下载必须手动点。以后在设置页加“自动下载更新”开关（默认关闭，hint 说明会占用网络流量；`autoUpdate` 关闭时置灰）：发现更新后自动 `beginDownload()` 并 `downloadUpdate()`，chip 从 `更新` 直接进入 `下载中`，安装仍保持手动，不做“自动下载并自动安装”。需补设置字段、i18n、`available → downloading` 的状态跳转与测试。
+7. ~~**自动下载更新**~~ **已解决**（`.scratch/update-auto-download/spec.md`）：`autoDownload` 默认开启，发现更新后由渲染层 `beginDownload()` + `downloadUpdate()`，说明弹窗保留但没有下载按钮，安装仍保持手动。实现里另外补了 `settingsLoaded`，避免启动检查先于设置读回时误下载。
 
 ## 参考
 

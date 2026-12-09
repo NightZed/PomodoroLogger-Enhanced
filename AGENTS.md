@@ -224,6 +224,8 @@ pnpm run dist-win # 或 dist-mac / dist-linux / dist-all（每个都是独立脚
 - 需求有歧义或关键信息缺失时，**先追问、后动手**：不确定要改什么就提问澄清，弄清楚需求之前不要开始改代码；基于猜测写出的代码返工成本高于一次提问。
 - 提交信息必须符合 Conventional Commits（commitlint）；类型决定 semantic-release 的版本号。
 - 用户可感知的改动才用 `feat` / `fix` / `perf`：它们进发布说明、决定版本号（`feat` minor，其余 patch）。内部重构、测试、文档、构建、依赖用 `refactor` / `test` / `docs` / `chore` / `build` / `ci`——这些默认 hidden，不进发布说明。把内部改动写成 `fix` 会让用户读到一条看不懂的「修复」，下次发布还会再出现一次。
+- 发布说明的每条只有 `type(scope): subject` 一行——generator 不渲染正文（`.releaserc.json`），这一行就是用户最终读到的全部。subject 写「在哪个界面、发生了什么变化、用户能感知到什么」，不写「重载」「回传」「恢复状态」这类内部视角的说法；≤50 个汉字，一行读完，句末不加句号。
+  正文首段写用户视角的结果（为什么改、改完是什么样），第二段起再写实现与取舍；`-` 列表只列具体改动点，不要用它替代首段。
 - `type` 和 `scope` 保持英文小写（`fix(timer): …`）。
   Husky + lint-staged 会对暂存文件跑 prettier 和 `eslint --fix`。
 - 撤销未推送的提交要重写，而不是 revert：`git reset --soft <base>`（工作可丢弃时用 `git reset --hard`），然后重新提交想要的改动。

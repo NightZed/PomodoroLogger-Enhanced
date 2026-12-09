@@ -117,8 +117,11 @@ tooltip 已移除：实测它的弹层链占一次快速拖动主线程时间的
 
 - hero 是 `AboutHero`，它自己画下边框（`rowSeparator` 只在两个 `RowShell` 相邻时才画线），所以不要把它挪到卡片外面。
 - 卡片里第一行是更新状态，后面四个 `LinkRow`（更新内容、发布页面、反馈、许可证协议）整行可点。`src/shared/links.ts` 是这些 URL 的唯一来源。
-- 「更新内容」打开应用内弹窗（`UpdateNotesDialog`），读 `localStorage` 的 `pl-update-notes`，不发网络请求；发布页面、反馈、许可证三行仍然打开外部链接。应用内那行传 `external={false}`，`LinkRow` 因此不画外链箭头，否则会被读成「点了会离开应用」。
-- 缓存由 `UpdateController` 在 `update-available` / `update-not-available` 时写入，只保留最近一次检查的版本说明；页面没有历史列表，完整历史只能在发布页看。
+- 「更新内容」打开应用内弹窗（`UpdateNotesDialog`，`UpdateNotes.tsx`），读 `localStorage` 的 `pl-update-notes`，不发网络请求；发布页面、反馈、许可证三行仍然打开外部链接。应用内那行传 `external={false}`，`LinkRow` 因此不画外链箭头，否则会被读成「点了会离开应用」。
+- 弹窗与更新说明弹窗共用 `releaseNotes.tsx` 的排版和标题/footer 样式（680px、`stripVersionHeading`、可聚焦滚动区）。标题「更新内容」，副标题是缓存版本；只有缓存版本等于 `pkg.version` 才追加「当前版本」，不等时不猜。footer 左「完成」、右「查看完整更新内容」（`ALL_RELEASES_URL`）；空态也给同一条链接，不显示单薄的错误页。
+- 缓存由 `UpdateController` 在 `update-available` / `update-not-available` 时写入，只保留最近一次检查的版本说明（覆盖写，一条），页面没有历史列表，完整历史只能在发布页看。`not-available` 的 info 是远端最新发布版本：正常情况下等于运行版本，本地版本更高时会显示较旧的一份，页面只如实标版本号。
+- **未打包构建不会产生缓存**：那里的更新检查被跳过（`skipped`），入口照常显示但页面是空态。不要为它放假数据或额外请求 GitHub。
+- 存储不可用（隐私模式）时读写都失败静默，页面落到空态，不影响检查与下载。
 - **检查更新只有关于页一个入口**。系统分区的「更新」留「自动检查更新」和「自动下载更新」两个开关：前者只管启动时的后台检查，后者管发现新版本后是否立刻在后台下载（默认开启，`autoUpdate` 关闭时置灰）。进入关于页属于用户主动查看版本，无论开关如何都会检查一次。
 - 「自动下载更新」的说明是 `SettingsRow` 的 `description`，一行普通文字（提醒计量流量时可以关闭），**不要包 `Hint`**：这是需要默认读到的信息，不能靠悬停。置灰只是 UI，`Application` 下发的有效值还要 `&& autoUpdate && settingsLoaded`，见 `process-ipc.md`。
 - 检查结果是一个 `UpdateCheckState`：`checking` / `latest` / `available`（带版本号）/ `skipped`（未打包的构建，不是失败）/ `failed`（含 10 秒超时）。原来「已是最新版本」用 toast 提示，现在显示在状态行里，不要再加 toast。

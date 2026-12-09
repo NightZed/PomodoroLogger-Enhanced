@@ -838,6 +838,7 @@ export const en = {
             github: 'View the project on GitHub',
             version: (version: string): string => `Version v${version}`,
             updates: 'Updates',
+            whatsNew: "What's new",
             releaseNotes: 'Release page',
             license: 'License',
             licenseName: 'GPL-3.0 License',
@@ -892,8 +893,6 @@ export const en = {
             ' (check that the file was not renamed from .json)',
         updater: {
             notPackaged: 'Update check is only available in the installed application',
-            notAvailable: (version: string): string =>
-                `You are using the latest version (v${version})`,
             artifactsMissing:
                 'The release artifacts are still being uploaded, please try again later',
         },
@@ -1056,6 +1055,12 @@ export const en = {
             later: 'Later',
             releaseNotesTitle: 'Release notes',
             noReleaseNotes: 'This version does not come with release notes.',
+            notesTitle: "What's new",
+            notesCurrent: 'Current version',
+            notesEmpty: 'No update details yet',
+            notesEmptyHint: 'Once a version is found, its release notes appear here.',
+            notesFull: 'View full release notes',
+            notesDone: 'Done',
             downloading: 'Downloading Update',
             downloaded: 'Update Downloaded',
             downloadedDescription:

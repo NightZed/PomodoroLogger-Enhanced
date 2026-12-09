@@ -254,6 +254,8 @@ interface LinkRowProps {
     title: React.ReactNode;
     /** Secondary text before the arrow (the licence name, for instance). */
     value?: React.ReactNode;
+    /** False for rows that stay in the app; the outward arrow would lie. */
+    external?: boolean;
     onClick: () => void;
 }
 
@@ -299,16 +301,22 @@ const LinkArrow = styled(ExportOutlined)`
 `;
 
 /**
- * A whole row that opens something outside the app. The arrow is decorative:
- * the button's name is the title, and the value is already read out as part of
- * the same button, so a screen reader hears "Release notes, link" in one go.
+ * A whole row that opens something. The arrow marks an outward link: the
+ * button's name is the title, and the value is already read out as part of the
+ * same button, so a screen reader hears "Release notes, link" in one go. Rows
+ * that open an in-app dialog pass `external={false}` and keep no arrow.
  */
-export const LinkRow: React.FunctionComponent<LinkRowProps> = ({ title, value, onClick }) => (
+export const LinkRow: React.FunctionComponent<LinkRowProps> = ({
+    title,
+    value,
+    external = true,
+    onClick,
+}) => (
     <RowShell>
         <LinkBody type="button" onClick={onClick}>
             <span>{title}</span>
             {value && <LinkValue>{value}</LinkValue>}
-            <LinkArrow aria-hidden="true" />
+            {external && <LinkArrow aria-hidden="true" />}
         </LinkBody>
     </RowShell>
 );

@@ -132,10 +132,7 @@ export class AutoUpdater {
             log('app', 'info', `updater: check finished, ${info.version} is the latest`);
             console.log('update not available');
             this.state = null;
-            this.sendStatusToWindow(
-                UpdateEventName.NotAvailable,
-                m('native.updater.notAvailable', info.version)
-            );
+            this.sendStatusToWindow(UpdateEventName.NotAvailable, toUpdateInfoPayload(info));
         });
 
         autoUpdater.on('error', (err) => {

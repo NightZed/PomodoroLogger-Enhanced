@@ -185,7 +185,7 @@ const api: ExposedAPI = {
 
     onUpdateAvailable: (listener: (info: UpdateInfoPayload) => void) =>
         subscribe(UpdateEventName.Available, listener),
-    onUpdateNotAvailable: (listener: (info: string) => void) =>
+    onUpdateNotAvailable: (listener: (info: UpdateInfoPayload) => void) =>
         subscribe(UpdateEventName.NotAvailable, listener),
     onUpdateProgress: (listener: (progress: UpdateProgressPayload) => void) =>
         subscribe(UpdateEventName.Progress, listener),

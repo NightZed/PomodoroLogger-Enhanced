@@ -164,6 +164,31 @@ describe('AutoUpdater', () => {
         expect(events[0].info.size).toBe(78_100_000);
     });
 
+    // Regression: the "you are up to date" event used to carry a ready-made
+    // sentence, so the renderer never saw the notes of the version it is
+    // actually running. The What's New dialog could only ever be empty in the
+    // most common case.
+    it('forwards the release notes with the not-available event', () => {
+        const { events } = createUpdater();
+
+        mockUpdater.emit('update-not-available', {
+            version: '1.2.3',
+            releaseName: 'v1.2.3',
+            releaseNotes: 'the notes of the installed version',
+        });
+
+        expect(events).toEqual([
+            {
+                type: UpdateEventName.NotAvailable,
+                info: {
+                    version: '1.2.3',
+                    releaseName: 'v1.2.3',
+                    releaseNotes: 'the notes of the installed version',
+                },
+            },
+        ]);
+    });
+
     it('forwards the update info with the downloaded event', () => {
         const { events } = createUpdater();
 

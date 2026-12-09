@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { RELEASE_PAGE, UpdateDialog } from './UpdateDialog';
+import { ALL_RELEASES_URL } from '../../shared/links';
+import { UpdateDialog } from './UpdateDialog';
 import type { UpdateInfoPayload } from '../../main/ipc/type';
 
 const onDownload = jest.fn();
@@ -77,7 +78,7 @@ describe('UpdateDialog', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Download from GitHub' }));
 
-        expect(openExternal).toHaveBeenCalledWith(RELEASE_PAGE);
+        expect(openExternal).toHaveBeenCalledWith(ALL_RELEASES_URL);
     });
 
     it('asks to download', () => {

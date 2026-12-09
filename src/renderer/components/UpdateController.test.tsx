@@ -19,10 +19,12 @@ import {
     reportInstallError,
     resetUpdateStatus,
 } from './updateStatus';
+import { readCachedReleaseNotes } from './updateNotesCache';
 
 const originalApi = (window as any).api;
 
 let reportAvailableEvent: (info: UpdateInfoPayload) => void = () => {};
+let reportNotAvailableEvent: (info: UpdateInfoPayload) => void = () => {};
 let reportProgressEvent: (progress: UpdateProgressPayload) => void = () => {};
 let reportDownloadedEvent: (info: UpdateInfoPayload) => void = () => {};
 let reportErrorEvent: (payload: UpdateErrorPayload) => void = () => {};
@@ -43,6 +45,10 @@ beforeEach(() => {
     (window as any).api = {
         onUpdateAvailable: (handler: (info: UpdateInfoPayload) => void) => {
             reportAvailableEvent = handler;
+            return () => {};
+        },
+        onUpdateNotAvailable: (handler: (info: UpdateInfoPayload) => void) => {
+            reportNotAvailableEvent = handler;
             return () => {};
         },
         onUpdateProgress: (handler: (progress: UpdateProgressPayload) => void) => {
@@ -77,6 +83,7 @@ const baseProps = {
 };
 
 const announce = (info: UpdateInfoPayload) => act(() => reportAvailableEvent(info));
+const upToDate = (info: UpdateInfoPayload) => act(() => reportNotAvailableEvent(info));
 const progress = (next: UpdateProgressPayload) => act(() => reportProgressEvent(next));
 const downloaded = (info: UpdateInfoPayload) => act(() => reportDownloadedEvent(info));
 const failed = (payload: UpdateErrorPayload) => act(() => reportErrorEvent(payload));
@@ -100,6 +107,30 @@ const renderWithFeedback = (overrides: Partial<typeof baseProps> = {}) =>
     );
 
 describe('UpdateController', () => {
+    it('caches the notes of the version the check found', () => {
+        renderController();
+
+        announce({ version: '1.2.3', releaseNotes: '### Features\n\n* 新增更新内容页' });
+
+        expect(readCachedReleaseNotes()).toEqual({
+            version: '1.2.3',
+            releaseNotes: '### Features\n\n* 新增更新内容页',
+        });
+    });
+
+    // Regression: "up to date" used to carry no notes, so the What's New dialog
+    // had nothing to show for the version the user is actually running.
+    it('caches the notes when the app is already up to date', () => {
+        renderController();
+
+        upToDate({ version: '1.2.3', releaseNotes: 'the notes of the running version' });
+
+        expect(readCachedReleaseNotes()).toEqual({
+            version: '1.2.3',
+            releaseNotes: 'the notes of the running version',
+        });
+    });
+
     it('downloads a new version in the background when auto-download is on', () => {
         renderController({ autoDownload: true });
 

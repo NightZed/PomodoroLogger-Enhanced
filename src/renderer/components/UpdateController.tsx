@@ -2,7 +2,9 @@ import * as React from 'react';
 import type { UpdateErrorPayload } from '../../main/ipc/type';
 import { feedback, FEEDBACK_MESSAGES } from './feedback';
 import { requestWindowAttention } from './feedback/attention';
-import { RELEASE_PAGE, UpdateDialog } from './UpdateDialog';
+import { cacheReleaseNotes } from './updateNotesCache';
+import { ALL_RELEASES_URL } from '../../shared/links';
+import { UpdateDialog } from './UpdateDialog';
 import {
     beginDownload,
     canBeginDownload,
@@ -47,8 +49,8 @@ function showErrorNotice(payload: UpdateErrorPayload): void {
                 <div style={{ marginBottom: 4 }}>{payload.message}</div>
                 <div>
                     {update.manualDownloadHint}{' '}
-                    <a href={RELEASE_PAGE} target="_blank" rel="noreferrer">
-                        {RELEASE_PAGE}
+                    <a href={ALL_RELEASES_URL} target="_blank" rel="noreferrer">
+                        {ALL_RELEASES_URL}
                     </a>
                 </div>
             </div>
@@ -137,6 +139,11 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
     React.useEffect(() => {
         const unsubscribers = [
             window.api.onUpdateAvailable((info) => {
+                // Cache before anything can reject: the What's New dialog must
+                // show this version's notes even when a download of the same
+                // version is already running.
+                cacheReleaseNotes(info);
+
                 if (!reportAvailable(info)) {
                     return;
                 }
@@ -154,6 +161,9 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
                     startDownload();
                 }
             }),
+            // The running version's notes: "up to date" is the most common
+            // result, and it is the only way What's New has something to show.
+            window.api.onUpdateNotAvailable((info) => cacheReleaseNotes(info)),
             window.api.onUpdateProgress((progress) => reportProgress(progress)),
             window.api.onUpdateDownloaded((info) => {
                 reportDownloaded(info);

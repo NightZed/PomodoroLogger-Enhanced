@@ -495,7 +495,7 @@ export type ExposedAPI = {
     dbRequest(name: DbName, operation: string, args: unknown[]): Promise<unknown>;
 
     onUpdateAvailable(listener: (info: UpdateInfoPayload) => void): () => void;
-    onUpdateNotAvailable(listener: (info: string) => void): () => void;
+    onUpdateNotAvailable(listener: (info: UpdateInfoPayload) => void): () => void;
     onUpdateProgress(listener: (progress: UpdateProgressPayload) => void): () => void;
     onUpdateDownloaded(listener: (info: UpdateInfoPayload) => void): () => void;
     onUpdateError(listener: (payload: UpdateErrorPayload) => void): () => void;

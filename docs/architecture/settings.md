@@ -113,10 +113,12 @@ tooltip 已移除：实测它的弹层链占一次快速拖动主线程时间的
 
 ## 关于页与更新检查
 
-关于页是**一张卡片**：顶部是居中的 hero（图标、名称、版本、说明、GitHub 图标），下面接更新状态行与三个链接行。整张卡片靠 `SettingsContent` 的 `$center` 开关垂直居中：`min-height` 取 `100vh - TITLE_BAR_HEIGHT`，内容不满一屏时卡片落在可见区域正中，超过一屏照常滚动。其他分区不要打开它，列表从顶部开始才是可预期的。
+关于页是**一张卡片**：顶部是居中的 hero（图标、名称、版本、说明、GitHub 图标），下面接更新状态行与四个链接行。整张卡片靠 `SettingsContent` 的 `$center` 开关垂直居中：`min-height` 取 `100vh - TITLE_BAR_HEIGHT`，内容不满一屏时卡片落在可见区域正中，超过一屏照常滚动。其他分区不要打开它，列表从顶部开始才是可预期的。
 
 - hero 是 `AboutHero`，它自己画下边框（`rowSeparator` 只在两个 `RowShell` 相邻时才画线），所以不要把它挪到卡片外面。
-- 卡片里第一行是更新状态，后面三个 `LinkRow`（发布页面、反馈、许可证协议）整行可点，右侧箭头是装饰。`src/shared/links.ts` 是这些 URL 的唯一来源。
+- 卡片里第一行是更新状态，后面四个 `LinkRow`（更新内容、发布页面、反馈、许可证协议）整行可点。`src/shared/links.ts` 是这些 URL 的唯一来源。
+- 「更新内容」打开应用内弹窗（`UpdateNotesDialog`），读 `localStorage` 的 `pl-update-notes`，不发网络请求；发布页面、反馈、许可证三行仍然打开外部链接。应用内那行传 `external={false}`，`LinkRow` 因此不画外链箭头，否则会被读成「点了会离开应用」。
+- 缓存由 `UpdateController` 在 `update-available` / `update-not-available` 时写入，只保留最近一次检查的版本说明；页面没有历史列表，完整历史只能在发布页看。
 - **检查更新只有关于页一个入口**。系统分区的「更新」留「自动检查更新」和「自动下载更新」两个开关：前者只管启动时的后台检查，后者管发现新版本后是否立刻在后台下载（默认开启，`autoUpdate` 关闭时置灰）。进入关于页属于用户主动查看版本，无论开关如何都会检查一次。
 - 「自动下载更新」的说明是 `SettingsRow` 的 `description`，一行普通文字（提醒计量流量时可以关闭），**不要包 `Hint`**：这是需要默认读到的信息，不能靠悬停。置灰只是 UI，`Application` 下发的有效值还要 `&& autoUpdate && settingsLoaded`，见 `process-ipc.md`。
 - 检查结果是一个 `UpdateCheckState`：`checking` / `latest` / `available`（带版本号）/ `skipped`（未打包的构建，不是失败）/ `failed`（含 10 秒超时）。原来「已是最新版本」用 toast 提示，现在显示在状态行里，不要再加 toast。

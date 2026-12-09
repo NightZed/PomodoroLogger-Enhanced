@@ -72,6 +72,7 @@ idle → available → downloading → downloaded → installing
 - **差分失败自动回退全量**：回退后 `total` 变成完整安装包大小、`transferred` 从 0 重新计，进度看起来像重新开始——这是预期行为。渲染层的单调保护只在 `total` 相同时比较，所以回退会被接受，不要把它当成倒退 bug 修掉。
 
 - 主进程 `AutoUpdater` 只负责把 electron-updater 的事件变成 IPC：`Available` 带 `version / releaseNotes / size`，`Progress` 带 `percent / transferred / total / bytesPerSecond`，`Downloaded` 带同一份 update info。`bytesPerSecond` 是主进程用 5 秒滚动窗口算出的当前速度，不是 electron-updater 的累计平均。
+- `NotAvailable` 也带同一份 `UpdateInfoPayload`，不要退回「已是最新版本」的文案字符串：关于页的「更新内容」弹窗要显示**正在运行**那个版本的说明，而「已是最新」是最常见的结果。载入的 info 来自远端最新发布版本，正常情况下就等于运行版本；本地版本高于发布版本时会显示较旧的一份，页面用版本号如实标注，不要试图猜。渲染层在 `Available` / `NotAvailable` 时把 notes 写进 `localStorage` 的 `pl-update-notes`（只留最新一条），弹窗打开时读它，不请求 GitHub；「查看完整更新内容」才跳发布页。弹窗同时订阅这两个事件，但只用结果填充空页（`prev ?? next`），不替换用户正在读的内容。
 - 主进程同时保存一份 `UpdateStatePayload` 快照（`AutoUpdater.getState()`），渲染层挂载时通过 `IpcEventName.UpdateState` 拉取。事件只报告变化、重载后不会重放，所以下载完成的 chip 只能靠快照恢复；`installing` 不在快照里（进程正在退出）。
 - `download-progress` 本身约 1Hz（`builder-util-runtime` 的 `ProgressCallbackTransform`），**不要在渲染层再加定时器**；按整数百分比门控会让慢速下载的速度文本冻结。100% 到 `Downloaded` 之间 chip 显示“正在完成…”。
 - `UpdateController` 在所有窗口档位保持挂载，把事件写进 `updateStatus` 这个 module-level store（`useSyncExternalStore`）。它只负责更新说明弹窗、失败 notice、安装确认框和隐藏窗口的完成通知；进度与已下载不再发 notice。挂载时先订阅事件、再拉一次快照，`restoreUpdateStatus` 只在 store 仍为 `idle` 时应用，先到的事件不会被旧快照覆盖。恢复出来的状态是静默的：不重开说明、安装确认框或错误 notice（错误状态带 `notified: true`），避免重载时抢焦点或把窗口从 mini/tray 拉出来。

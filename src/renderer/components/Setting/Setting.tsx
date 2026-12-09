@@ -28,6 +28,7 @@ import { DEFAULT_SECTION, SectionId, SHORTCUTS } from './sections';
 import { DataRepairDialog } from './DataRepairDialog';
 import { AppHoursCalibrationDialog } from './AppHoursCalibrationDialog';
 import { ImportReportDialog } from './ImportReportDialog';
+import { UpdateNotesDialog } from '../UpdateNotes';
 import { useSliderChange } from './useSliderChange';
 import Segmented from './Segmented';
 import SettingSwitch from './SettingSwitch';
@@ -1185,7 +1186,8 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
         }, [onImportClick, t]);
 
         const [section, setSection] = useState<SectionId>(DEFAULT_SECTION);
-
+        /** The in-app "What's new" dialog; its content comes from the cache. */
+        const [notesOpen, setNotesOpen] = useState(false);
         /*
          * Opening the about pane is a request to see the version, so it checks
          * by itself -- the auto-check switch only governs the background check
@@ -2030,6 +2032,11 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                         }
                                     />
                                     <LinkRow
+                                        title={t('settings.about.whatsNew')}
+                                        external={false}
+                                        onClick={() => setNotesOpen(true)}
+                                    />
+                                    <LinkRow
                                         title={t('settings.about.releaseNotes')}
                                         onClick={openReleasesPage}
                                     />
@@ -2043,6 +2050,10 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                         onClick={openLicensePage}
                                     />
                                 </Card>
+                                <UpdateNotesDialog
+                                    open={notesOpen}
+                                    onClose={() => setNotesOpen(false)}
+                                />
                             </AboutWrap>
                         )}
                     </SettingsContent>

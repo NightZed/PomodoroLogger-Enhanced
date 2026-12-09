@@ -960,17 +960,19 @@ describe('Setting update check', () => {
     });
 
     it('reports the latest version in the updates row', async () => {
-        let answer: ((info: string) => void) | undefined;
-        (window as any).api.onUpdateNotAvailable = jest.fn((listener: (info: string) => void) => {
-            answer = listener;
-            return jest.fn();
-        });
+        let answer: ((info: { version: string }) => void) | undefined;
+        (window as any).api.onUpdateNotAvailable = jest.fn(
+            (listener: (info: { version: string }) => void) => {
+                answer = listener;
+                return jest.fn();
+            }
+        );
 
         render(<Setting {...props()} />);
         openAbout();
 
         await act(async () => {
-            answer?.('up to date');
+            answer?.({ version: '1.2.3' });
         });
 
         expect(screen.getByText('You are on the latest version')).toBeTruthy();
@@ -1073,6 +1075,19 @@ describe('Setting about links', () => {
         expect(window.api.openExternal).toHaveBeenCalledWith(
             'https://github.com/NightZed/PomodoroLogger-Enhanced'
         );
+    });
+
+    it('opens the release notes dialog in the app', () => {
+        render(<Setting {...props()} />);
+        openAbout();
+
+        fireEvent.click(button("What's new"));
+
+        expect(screen.getByText('No update details yet')).toBeTruthy();
+        // The in-app dialog must not be mistaken for an external link, and
+        // opening it must not start a second check.
+        expect(window.api.openExternal).not.toHaveBeenCalled();
+        expect((window as any).api.checkUpdate).toHaveBeenCalledTimes(1);
     });
 });
 

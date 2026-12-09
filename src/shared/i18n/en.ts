@@ -236,8 +236,8 @@ export const en = {
             startNext: 'Start Next Session',
             expand: 'Expand (F12)',
             noProject: 'No Focusing Project',
-            working: 'Working',
-            breaking: 'Breaking',
+            focusing: 'Focus',
+            break: 'Break',
             finish: 'Finish',
             statePaused: (phase: string): string => `${phase} - Paused`,
             stateRunning: (phase: string): string => `${phase} - Running`,
@@ -770,8 +770,13 @@ export const en = {
             shortBreak: 'Short Break',
             longBreak: 'Long Break',
             minFinish: 'Minimum Focus Time before Finish',
-            autoStartWork: 'Auto-start Focus',
-            autoStartWorkHint:
+            /**
+             * Keyed for what the user sees; the persisted setting is still
+             * `autoStartWork` (see `docs/i18n.md`). Rename that field only
+             * together with a migration, or existing settings are dropped.
+             */
+            autoStartFocus: 'Auto-start Focus',
+            autoStartFocusHint:
                 'Starts the next focus session when a break ends, with nothing to confirm.',
             autoStartBreak: 'Auto-start Break',
             autoStartBreakHint:
@@ -809,7 +814,8 @@ export const en = {
             stopWarningHint:
                 'Asks for a confirmation before stopping a running focus session, so a stray click does not lose its progress.',
             audio: 'Sound',
-            workSound: 'Focus Completion Alert',
+            /** Persisted field is still `workSoundPath`; see `settings.timer.autoStartFocus`. */
+            focusSound: 'Focus Completion Alert',
             shortBreakSound: 'Short Break Completion Alert',
             longBreakSound: 'Long Break Completion Alert',
             testSound: 'Test',

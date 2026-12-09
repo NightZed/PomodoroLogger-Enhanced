@@ -181,7 +181,7 @@ pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Applicat
   - 自定义专注、短休、长休时长
   - 自定义结束番茄会话前最短专注时间
   - 结束番茄会话时可延长 5 / 10 分钟
-  - 自动开始工作、休息
+  - 自动开始专注、休息
   - 自定义三种会话提示音
   - 桌面通知
   - 未选项目提示

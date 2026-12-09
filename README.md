@@ -181,7 +181,7 @@ The **chart** shows the share of time per project / app, and the **word cloud** 
   - Custom focus, short break and long break durations
   - Custom minimum focus time before finishing a session
   - Extend a session by 5 / 10 minutes when finishing
-  - Auto-start work and breaks
+  - Auto-start focus and breaks
   - Custom sounds for the three session types
   - Desktop notifications
   - Warning when no project is selected

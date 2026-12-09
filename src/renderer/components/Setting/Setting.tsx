@@ -1309,15 +1309,15 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                     <GroupTitle>{t('settings.group.auto')}</GroupTitle>
                                     <Card>
                                         <SettingsRow
-                                            title={t('settings.timer.autoStartWork')}
-                                            description={t('settings.timer.autoStartWorkHint')}
+                                            title={t('settings.timer.autoStartFocus')}
+                                            description={t('settings.timer.autoStartFocusHint')}
                                             control={
                                                 <SettingSwitch
                                                     checked={props.autoStartWork}
                                                     onChange={(value) =>
                                                         props.setAutoStartWork(value)
                                                     }
-                                                    label={t('settings.timer.autoStartWork')}
+                                                    label={t('settings.timer.autoStartFocus')}
                                                 />
                                             }
                                         />
@@ -1645,7 +1645,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                     <GroupTitle>{t('settings.notification.audio')}</GroupTitle>
                                     <Card>
                                         <SoundOption
-                                            label={t('settings.notification.workSound')}
+                                            label={t('settings.notification.focusSound')}
                                             path={props.workSoundPath}
                                             enabled={props.workSoundEnabled}
                                             volume={props.soundVolume}

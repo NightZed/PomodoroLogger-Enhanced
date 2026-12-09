@@ -67,7 +67,7 @@ Electron 桌面应用（番茄钟 + 看板 + 桌面活动追踪 + 统计）。
 - 托盘里会话结束默认不拉窗口；只有 `openWindowOnSessionEnd` 打开时才等同托盘「打开」，按原档位恢复。
 - 托盘扇形按 30 档重绘（每档至少 2 秒墙钟，短会话自动降档），不要退回「显示分钟变化时才画」：那样任何时长都是 60 秒一跳，只有每跳幅度跟时长走。暂停/继续复用 `paintedTrayProgress`，不要拿主盘的档位值去画。
 - 主计时盘固定 60 档：1/60 圈在 300px 环上 14.4px，1 分钟会话正好每秒一档，25 分钟 25 秒一档。不要按会话时长动态加档；`state.percent` 存的就是吸附值，迷你窗 18 段靠它对齐，也不要退回「精确百分比 + 2% 节流」。
-- 自动衔接（`autoStartWork` / `autoStartBreak`）跳过结束遮罩，但不能跳过确认：工作会话先经 `onSessionConfirmed` 落库，再由 `nextSessionStarter` 启动下一场。
+- 自动衔接（`autoStartWork` / `autoStartBreak`）跳过结束遮罩，但不能跳过确认：专注会话先经 `onSessionConfirmed` 落库，再由 `nextSessionStarter` 启动下一场。
 
 **构建与提交**
 

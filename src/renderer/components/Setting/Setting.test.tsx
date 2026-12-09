@@ -165,7 +165,7 @@ const button = (label: string) => screen.getByRole('button', { name: new RegExp(
  * about which row a click affects; the words themselves are covered by
  * `catalog.test.ts`, not by each behaviour test.
  */
-const soundLabel = (row: 'workSound' | 'shortBreakSound' | 'longBreakSound') =>
+const soundLabel = (row: 'focusSound' | 'shortBreakSound' | 'longBreakSound') =>
     t(`settings.notification.${row}`);
 const soundAction = (action: 'testSound' | 'chooseSound' | 'restoreSound') =>
     t(`settings.notification.${action}`);
@@ -1184,7 +1184,7 @@ describe('notification sounds', () => {
 
         expect(
             screen.getByRole('button', {
-                name: `${soundLabel('workSound')} ${soundAction('chooseSound')}`,
+                name: `${soundLabel('focusSound')} ${soundAction('chooseSound')}`,
             })
         ).toBeTruthy();
         expect(
@@ -1197,7 +1197,7 @@ describe('notification sounds', () => {
                 name: `${soundLabel('longBreakSound')} ${soundAction('chooseSound')}`,
             })
         ).toBeTruthy();
-        expect(screen.getByRole('switch', { name: soundLabel('workSound') })).toBeTruthy();
+        expect(screen.getByRole('switch', { name: soundLabel('focusSound') })).toBeTruthy();
         expect(
             screen.getByRole('switch', { name: t('settings.notification.desktopNotification') })
         ).toBeTruthy();
@@ -1213,7 +1213,7 @@ describe('notification sounds', () => {
 
         fireEvent.click(
             screen.getByRole('button', {
-                name: `${soundLabel('workSound')} ${soundAction('chooseSound')}`,
+                name: `${soundLabel('focusSound')} ${soundAction('chooseSound')}`,
             })
         );
 
@@ -1232,7 +1232,7 @@ describe('notification sounds', () => {
 
         fireEvent.click(
             screen.getByRole('button', {
-                name: `${soundLabel('workSound')} ${soundAction('chooseSound')}`,
+                name: `${soundLabel('focusSound')} ${soundAction('chooseSound')}`,
             })
         );
         await act(async () => {
@@ -1249,7 +1249,7 @@ describe('notification sounds', () => {
 
         fireEvent.click(
             screen.getByRole('button', {
-                name: `${soundLabel('workSound')} ${soundAction('restoreSound')}`,
+                name: `${soundLabel('focusSound')} ${soundAction('restoreSound')}`,
             })
         );
 
@@ -1262,7 +1262,7 @@ describe('notification sounds', () => {
         render(<Setting {...p} />);
         openNotifications();
 
-        fireEvent.click(screen.getByRole('switch', { name: soundLabel('workSound') }));
+        fireEvent.click(screen.getByRole('switch', { name: soundLabel('focusSound') }));
 
         expect(p.setWorkSoundEnabled).toHaveBeenCalledWith(false);
         expect(p.setWorkSoundPath).not.toHaveBeenCalled();

@@ -522,7 +522,7 @@ export class MiniLogger extends React.Component<Props> {
             const count = pomodorosToday + (stagedPomodoro === undefined ? 0 : 1);
             return t('timer.stats.modeWithCount', t('timer.mini.finish'), count);
         }
-        const phase = isFocusing ? t('timer.mini.working') : t('timer.mini.breaking');
+        const phase = isFocusing ? t('timer.mini.focusing') : t('timer.mini.break');
         const state =
             hasSession && !isRunning
                 ? t('timer.mini.statePaused', phase)

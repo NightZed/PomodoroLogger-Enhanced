@@ -79,7 +79,7 @@ Timer 页的 `pomodorosToday` 是缓存：挂载与数据重载（导入 / 全�
 
 ## 自动衔接下一场会话
 
-`autoStartWork` / `autoStartBreak`（设置页「计时器 → 自动」）让 `onDone` 跳过结束遮罩：结束的会话仍走 `onMaskClick` → `onSessionConfirmed` 落库（工作会话没有手动选卡，按 `defaultCardId` 挂到当前项目的第一张进行中卡片），随后 `nextSessionStarter` 调用 `onStart(undefined, true)` 开始下一场。
+`autoStartWork` / `autoStartBreak`（设置页「计时器 → 自动」）让 `onDone` 跳过结束遮罩：结束的会话仍走 `onMaskClick` → `onSessionConfirmed` 落库（专注会话没有手动选卡，按 `defaultCardId` 挂到当前项目的第一张进行中卡片），随后 `nextSessionStarter` 调用 `onStart(undefined, true)` 开始下一场。
 
 - `acknowledged = true` 跳过「没有项目 / 没有进行中卡片」的确认框。迷你条和托盘里没有人能点它，弹出来就等于卡死。
 - 确认走 `onSessionConfirmed.flush()`，不等 50ms debounce：托盘里的页面隐藏超过五分钟后，DOM timer 被 Chromium 节流到每分钟一次，休息会被推迟最多一分钟。

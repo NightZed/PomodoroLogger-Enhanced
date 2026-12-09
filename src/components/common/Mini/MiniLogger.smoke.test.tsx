@@ -122,8 +122,12 @@ describe('MiniLogger mini strip', () => {
     it('exposes the timer state through the dial accessible name', () => {
         const stateLabel = (props: Partial<typeof baseProps>) =>
             dialLabel(renderMini(props).container);
-        expect(stateLabel({})).toContain('Working');
-        expect(stateLabel({ isFocusing: false })).toContain('Breaking');
+        expect(stateLabel({})).toBe(
+            t('timer.stats.modeWithCount', t('timer.mini.focusing'), baseProps.pomodorosToday)
+        );
+        expect(stateLabel({ isFocusing: false })).toBe(
+            t('timer.stats.modeWithCount', t('timer.mini.break'), baseProps.pomodorosToday)
+        );
         expect(stateLabel({ isConfirming: true })).toContain('Finish');
         expect(stateLabel({ hasSession: true, isRunning: true })).toContain('Running');
         expect(stateLabel({ hasSession: true, isRunning: false })).toContain('Paused');
@@ -133,7 +137,7 @@ describe('MiniLogger mini strip', () => {
         const { container } = renderMini({ pomodorosToday: 7 });
 
         expect(dialLabel(container)).toBe(
-            t('timer.stats.modeWithCount', t('timer.mini.working'), 7)
+            t('timer.stats.modeWithCount', t('timer.mini.focusing'), 7)
         );
     });
 

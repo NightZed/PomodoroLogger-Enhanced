@@ -6,6 +6,7 @@ import {
     hasSession,
     isFinishTooEarly,
     namedSessionAction,
+    nextTickDelay,
     progressPercent,
     reminderSound,
     ringProgress,
@@ -128,6 +129,48 @@ describe('countdownSeconds', () => {
     it('goes negative once the clock ran out, which is what ends the session', () => {
         expect(countdownSeconds(-600, 120)).toBeLessThan(0);
         expect(countdownSeconds(-600, 1)).toBeLessThan(0);
+    });
+});
+
+describe('nextTickDelay', () => {
+    // A fixed 25 minute session, so the assertions never depend on "now".
+    const END = 1_700_001_500_000;
+    const START = END - 25 * 60 * 1000;
+
+    it('lands on the moment the displayed second changes', () => {
+        const delay = nextTickDelay(START, END, 1);
+
+        expect(countdownSeconds(END - START, 1)).toBe(1500);
+        expect(countdownSeconds(END - (START + delay), 1)).toBe(1499);
+        // `countdownSeconds` rounds to seconds, so 25:00 flips when 1499.5s are
+        // left -- 500ms after the start, not at the next fixed poll.
+        expect(delay).toBeGreaterThanOrEqual(500);
+        expect(delay).toBeLessThan(510);
+    });
+
+    it('re-aims at the boundary after a late tick instead of carrying the delay forward', () => {
+        // Regression: a fixed 500ms poll carried this tick's lateness into the
+        // next one; with the phase near a second boundary, adjacent seconds
+        // were shown for 0.5s and 1.5s ("speeds up, then slows down").
+        const first = nextTickDelay(START, END, 1);
+        // This tick took 180ms longer than planned (a repaint, a GC).
+        const late = START + first + 180;
+        const second = nextTickDelay(late, END, 1);
+
+        // The next flip still lands on the 1500ms boundary, not at 1682ms.
+        expect(late + second).toBeGreaterThanOrEqual(START + 1500);
+        expect(late + second).toBeLessThan(START + 1510);
+        expect(countdownSeconds(END - (late + second), 1)).toBe(1498);
+    });
+
+    it('converts the boundary into wall time on a scaled dev clock', () => {
+        // At 120x, 500 nominal ms are 4.17ms of wall time.
+        const now = END - (25 * 60 * 1000) / 120;
+        const delay = nextTickDelay(now, END, 120);
+
+        expect(countdownSeconds(END - (now + delay), 120)).toBe(1499);
+        expect(delay).toBeGreaterThanOrEqual(500 / 120);
+        expect(delay).toBeLessThan(500 / 120 + 10);
     });
 });
 

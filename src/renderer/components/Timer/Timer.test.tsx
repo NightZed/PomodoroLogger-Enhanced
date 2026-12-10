@@ -321,10 +321,10 @@ const confirmFromMiniStrip = async (button: HTMLElement) => {
 
 /**
  * A session that expired one millisecond before the page mounted.
- * `updateLeftTime` samples every 500ms and `countdownSeconds` rounds to the
- * nearest second, so "ends in 1ms" still reads 0 seconds left on the first
- * sample at 1x -- only the development 120x scale made it negative there.
- * Already expired, it ends on the first sample whatever `timeScale()` is.
+ * `countdownSeconds` rounds to the nearest second, so "ends in 1ms" still reads
+ * 0 seconds left on the first tick at 1x -- only the development 120x scale
+ * made it negative there. Already expired, it ends on the first tick whatever
+ * `timeScale()` is.
  */
 const justExpired = () => Date.now() - 1;
 
@@ -515,6 +515,71 @@ describe('Timer page', () => {
         // The main process gets a drawn icon, and the drawing carries the new
         // minute -- not just "the builder was called".
         expect(trayIcons().some((src) => src.includes('text:09'))).toBe(true);
+    });
+
+    it('flips the displayed second as soon as it changes', async () => {
+        // Regression: polling every 500ms pinned the flip to that grid's phase.
+        // When the phase sat a few ms off a second boundary, one slow tick
+        // flipped early and the next second hung (0.5s + 1.5s) -- the "speeds
+        // up then slows down" the user reported. Aligned ticks flip only when
+        // `countdownSeconds` changes value.
+        const { container } = await renderTimer({
+            isRunning: true,
+            targetTime: Date.now() + scaleMs(10 * 60 * 1000),
+        });
+        expect(container.textContent).toContain('10:00');
+
+        // Rounded to the nearest second: 599.5 nominal seconds left already
+        // read 09:59, i.e. 500/scale ms of wall time after the start. The extra
+        // 5ms of wall time let the tick armed on that boundary run at 1x and at
+        // the dev scale; the old poll shows 10:00 at either point (its own grid
+        // has not been reached yet at the dev scale).
+        await act(async () => {
+            jest.advanceTimersByTime(500 / timeScale() + 5);
+        });
+        expect(container.textContent).toContain('09:59');
+    });
+
+    it('freezes the countdown while paused and continues after resuming', async () => {
+        // The chain re-arms itself on every tick, so it must also survive the
+        // idle branch: pausing stops the text, resuming has to continue instead
+        // of leaving the page stuck on the frozen value.
+        const view = await renderTimer({
+            isRunning: true,
+            targetTime: Date.now() + scaleMs(10 * 60 * 1000),
+        });
+        await act(async () => {
+            jest.advanceTimersByTime(scaleMs(1000));
+        });
+        const running = view.container.textContent;
+        expect(running).toContain('09:59');
+
+        await rerenderTimer(view, {
+            ...view.props,
+            timer: { ...view.props.timer, isRunning: false },
+        });
+        await act(async () => {
+            jest.advanceTimersByTime(scaleMs(5000));
+        });
+        expect(view.container.textContent).toBe(running);
+
+        await rerenderTimer(view, {
+            ...view.props,
+            timer: {
+                ...view.props.timer,
+                isRunning: true,
+                // What `continueTimer` re-anchors on: the remainder the pause
+                // froze at 09:59, counted from the resume moment.
+                targetTime: Date.now() + scaleMs(599_000),
+            },
+        });
+        // 600ms of wall time also covers the idle beat at the dev scale, where
+        // one nominal second is only ~8ms; the exact value after resuming is
+        // the pure helpers' business, this only needs the clock to move again.
+        await act(async () => {
+            jest.advanceTimersByTime(Math.max(scaleMs(2000), 600));
+        });
+        expect(view.container.textContent).not.toBe(running);
     });
 
     it('snaps the tray dial to a fixed step instead of the exact progress', async () => {
@@ -1267,9 +1332,9 @@ describe('Timer page', () => {
         });
 
         await act(async () => {
-            // One 500ms sample is enough: the session had already expired when
-            // the page mounted, so `countdownSeconds` comes back negative and
-            // the page ends it on the first tick.
+            // One tick is enough: the session had already expired when the page
+            // mounted, so `countdownSeconds` comes back negative and the page
+            // ends it on the first tick.
             jest.advanceTimersByTime(1000);
         });
 
@@ -1328,7 +1393,7 @@ describe('Timer page', () => {
             isFocusing: false,
             isRunning: true,
             // Still running: `onDone` is called directly, and a target in the
-            // past would let the 500ms sample end the *next* session too (the
+            // past would let the countdown tick end the *next* session too (the
             // dispatches are mocked, so the props keep describing this one).
             targetTime: Date.now() + 60_000,
             autoStartWork: true,
@@ -1611,6 +1676,26 @@ describe('Timer page', () => {
         });
 
         expect(played).toHaveLength(0);
+    });
+
+    it('ends a finished session only once, even if another tick arrives first', async () => {
+        // The store flips `isRunning` a render after `onDone` dispatches it; a
+        // tick in between must not end the same target again (that would stage
+        // the record and play the reminder twice).
+        await renderTimer({
+            sessionEnding: true,
+            isFocusing: false,
+            iBreak: 1,
+            isRunning: true,
+            targetTime: justExpired(),
+        });
+
+        await act(async () => {
+            // Covers the second and third ticks at both clock scales.
+            jest.advanceTimersByTime(Math.max(scaleMs(5000), 1500));
+        });
+
+        expect(played).toHaveLength(1);
     });
 
     it('falls back to the bundled chime when the file cannot be played', async () => {

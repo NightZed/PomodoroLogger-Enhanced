@@ -149,6 +149,38 @@ export function countdownSeconds(rawRemainingMs: number, scale: number): number 
 }
 
 /**
+ * How far past the displayed second's boundary a tick may land.
+ *
+ * `setTimeout` never fires early and `Date.now()` is truncated to whole ms, so
+ * a delay computed to land exactly on the boundary can come back in the same
+ * millisecond; a 0 ms re-arm would then spin until the clock moves on. Two ms
+ * is invisible on screen and always lands the tick on the new value. It is
+ * wall-clock time like the delay itself: at the dev scale a nominal second is
+ * only ~8 ms of wall time, so 2 ms is a quarter of it -- still inside the
+ * second it belongs to.
+ */
+const TICK_MARGIN_MS = 2;
+
+/**
+ * Milliseconds until the displayed second changes.
+ *
+ * `countdownSeconds` rounds to the nearest second, so the text flips when the
+ * remaining span crosses a half-second mark; this returns the wall-clock
+ * distance to the next one. Callers re-arm from the time every tick actually
+ * finished, which keeps the flip locked to that boundary instead of to
+ * whatever cadence the callback happens to run at (see "倒计时 tick" in
+ * `docs/architecture/session.md`).
+ */
+export function nextTickDelay(now: number, targetTime: number, scale: number): number {
+    const rawRemainingMs = targetTime - now;
+    const sec = countdownSeconds(rawRemainingMs, scale);
+    // The next value (sec - 1) appears at (sec - 0.5) * 1000 nominal ms; the
+    // clock counts down in wall time, so the distance is scaled back.
+    const nominalToBoundary = rawRemainingMs * scale - (sec - 0.5) * 1000;
+    return Math.max(0, nominalToBoundary / scale) + TICK_MARGIN_MS;
+}
+
+/**
  * How much of a session of `totalSeconds` -- the nominal duration plus any
  * extension already applied -- is behind us, from 0% at the start to 100%
  * when the clock runs out.

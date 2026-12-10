@@ -47,6 +47,7 @@ import {
     hasSession,
     isFinishTooEarly,
     namedSessionAction,
+    nextTickDelay,
     progressPercent,
     reminderSound,
     ringProgress,
@@ -65,6 +66,15 @@ import { pressable } from '../../../components/common/pressable';
  * would fail its shallow prop comparison on every countdown tick.
  */
 const WORD_CLOUD_STYLE: React.CSSProperties = { margin: '0 auto' };
+
+/**
+ * Tick cadence while no session is running.
+ *
+ * There is no displayed second to align to; this only bounds how late a start
+ * that missed its `requestAnimationFrame` kick is picked up. It is the previous
+ * 500 ms cadence, kept so nothing gets slower.
+ */
+const IDLE_TICK_MS = 500;
 
 const KanbanName = styled.h1`
     position: relative;
@@ -428,7 +438,14 @@ interface State {
 }
 
 class Timer extends Component<Props, State> {
-    interval?: any;
+    /**
+     * The pending countdown tick. One shot, re-armed from the time the previous
+     * one finished (see `nextTickDelay`), so a late tick cannot shift the flip
+     * that follows it.
+     */
+    private tickTimer?: ReturnType<typeof setTimeout>;
+    /** The target whose end has already been reported (see `updateLeftTime`). */
+    private reportedEnd?: number;
     monitor?: Monitor;
     /**
      * What to start automatically once the ending mask is confirmed. The
@@ -521,7 +538,6 @@ class Timer extends Component<Props, State> {
         // The staged record only reaches SQLite on confirmation, so the main
         // process has to refuse a quit while the ending mask is up.
         this.syncUnconfirmedSession(this.props.timer.sessionEnding);
-        this.interval = setInterval(this.updateLeftTime, 500);
         this.updateLeftTime();
         this.selfRef.current!.addEventListener('resize', this.onResize);
         this.props.setTimerManager({
@@ -755,16 +771,40 @@ class Timer extends Component<Props, State> {
             }
         }
 
-        if (this.interval) {
-            clearInterval(this.interval);
+        if (this.tickTimer !== undefined) {
+            clearTimeout(this.tickTimer);
         }
 
         this.selfRef.current?.removeEventListener('resize', this.onResize);
     }
 
+    /**
+     * Arms the next countdown tick, replacing whatever was pending.
+     *
+     * Clearing first matters: `updateLeftTime` is also invoked directly from
+     * `requestAnimationFrame` after a start, resume or extension, and that
+     * frame has to take over the schedule instead of letting a stale tick fire
+     * on top of it.
+     */
+    private scheduleTick(delayMs: number) {
+        if (this.tickTimer !== undefined) {
+            clearTimeout(this.tickTimer);
+        }
+
+        this.tickTimer = setTimeout(this.updateLeftTime, delayMs);
+    }
+
     updateLeftTime = () => {
+        // A frame queued by a start/resume/extension can still arrive after
+        // this page is gone; re-arming from here would leave a timer chain no
+        // unmount path can clear.
+        if (this.componentGone) {
+            return;
+        }
+
         const { targetTime, isRunning } = this.props.timer;
         if (!isRunning || !targetTime) {
+            this.scheduleTick(IDLE_TICK_MS);
             return;
         }
 
@@ -777,7 +817,20 @@ class Timer extends Component<Props, State> {
         const timeSpan = targetTime - now;
         const sec = countdownSeconds(timeSpan, scale);
         if (sec < 0) {
-            this.onDone().catch(console.error);
+            // The chain must not die here: the idle beat also covers the ending
+            // mask, which keeps the target while it waits for confirmation.
+            this.scheduleTick(IDLE_TICK_MS);
+            // One end per session. Another tick can land before the store has
+            // flipped `isRunning` (props lag by a render), and ending the same
+            // target twice would stage the record and chime twice. A failed end
+            // clears the marker, so the next idle beat retries it.
+            if (this.reportedEnd !== targetTime) {
+                this.reportedEnd = targetTime;
+                this.onDone().catch((err) => {
+                    this.reportedEnd = undefined;
+                    console.error(err);
+                });
+            }
             return;
         }
 
@@ -815,6 +868,11 @@ class Timer extends Component<Props, State> {
         if (sec !== this.state.secondsLeft) {
             this.setState({ secondsLeft: sec });
         }
+
+        // Re-armed from the time the work above actually finished (the tick's
+        // own lateness is not carried forward), so the next flip still lands on
+        // its boundary instead of drifting a little later every second.
+        this.scheduleTick(nextTickDelay(new Date().getTime(), targetTime, scale));
     };
 
     /**
@@ -901,6 +959,10 @@ class Timer extends Component<Props, State> {
     private onResume() {
         this.props.continueTimer();
         this.paintTray(this.paintedTrayMinutes, this.paintedTrayProgress, false);
+        // The chain idles while paused; pick the countdown up on the next frame
+        // (same reason as the start paths: the dispatch has to reach `props`
+        // first, so the tick can see the re-anchored `targetTime`).
+        requestAnimationFrame(this.updateLeftTime);
         // Breaks never record the desktop (see `startResting`), so resuming
         // one must not conjure a Monitor: the old fallback below created and
         // STARTED one on every break resume, recording the break -- and the
@@ -961,10 +1023,10 @@ class Timer extends Component<Props, State> {
      * `updateLeftTime` repaints only when the displayed minute or the progress
      * step changes, and a session starts at step 0 of its own duration -- the
      * idle reset before it left the app icon, so nothing would repaint until
-     * the first tick (up to 500ms, where a "25:00" start could otherwise sit
-     * on the previous icon). `onPause`/`onResume` already repaint explicitly on
-     * their transitions; this is the same pattern for the start transition,
-     * called from both start paths.
+     * the first tick (half a second later, where a "25:00" start could
+     * otherwise sit on the previous icon). `onPause`/`onResume` already repaint
+     * explicitly on their transitions; this is the same pattern for the start
+     * transition, called from both start paths.
      */
     private paintTrayRunning = () => {
         this.paintTray(this.defaultLeftTime().slice(0, 2), 0, false);
@@ -1738,9 +1800,9 @@ class Timer extends Component<Props, State> {
         this.extendedTimeInMinute += minutes;
         this.props.extendCurrentSession(minutes * 60);
         this.props.setSessionEnding(false);
-        // The 500ms `updateLeftTime` tick repaints the running icon (the
-        // post-extend remainder differs from the confirming reset's default,
-        // so its minute-slice check passes); this frame just gets there first.
+        // The countdown tick repaints the running icon (the post-extend
+        // remainder differs from the confirming reset's default, so its
+        // minute-slice check passes); this frame just gets there first.
         requestAnimationFrame(this.updateLeftTime);
     };
 

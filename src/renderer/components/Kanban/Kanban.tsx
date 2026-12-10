@@ -130,19 +130,13 @@ const SegmentCount = styled.span`
 const Content = styled.main`
     margin: 0;
     overflow: auto;
-    &::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-        background-color: var(--pl-bg-sunken);
-    }
-    &::-webkit-scrollbar-thumb {
-        border-radius: 8px;
-        background-color: var(--pl-scrollbar-thumb);
-    }
-    &::-webkit-scrollbar-track {
-        border-radius: 8px;
-        background-color: var(--pl-scrollbar-track);
-    }
+    /* The board view never scrolls this surface (Board is height: 100% and
+       scrolls its own columns), so a reserved gutter/border would only shift
+       the columns right for a scrollbar that is not going to appear. The
+       overview scrolls here, but it is a left-aligned fluid grid with no
+       centred column to protect, so it takes the same 4px bar only when it
+       actually scrolls. */
+    ${thinScrollBar}
 `;
 
 export const TextAreaContainer = styled.div`

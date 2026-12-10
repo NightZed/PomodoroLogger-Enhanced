@@ -3,6 +3,7 @@ import { AntdIcon as Icon } from '../antdIcon';
 import styled from 'styled-components';
 import { useI18n } from '../../i18n';
 import { SECTIONS, SectionId, SectionMeta } from './sections';
+import { thinScrollBar } from '../../style/scrollbar';
 
 /**
  * Secondary navigation of the settings page: the groups defined in
@@ -26,6 +27,7 @@ const Nav = styled.nav`
     overflow-y: auto;
     background-color: var(--pl-bg-sunken);
     border-right: 1px solid var(--pl-border);
+    ${thinScrollBar}
 `;
 
 const NavList = styled.ul`

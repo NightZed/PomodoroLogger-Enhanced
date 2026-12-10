@@ -14,7 +14,7 @@ import { getTodaySessions } from '../../monitor/sessionManager';
 import { todayStart } from '../../monitor/day';
 import { PomodoroRecord } from '../../monitor/type';
 import { RootState } from '../../reducers';
-import { tabMaxHeight, thinScrollBar } from '../../style/scrollbar';
+import { pageScrollBar, tabMaxHeight } from '../../style/scrollbar';
 import { isShallowEqual, isShallowEqualByKeys } from '../../utils';
 import { KanbanActionTypes } from '../Kanban/action';
 import Board from '../Kanban/Board';
@@ -157,18 +157,25 @@ const TomatoIcon = styled(tomatoSvg)`
 
 const TimerLayout = styled.div<{ $compact: boolean }>`
     position: relative;
-    padding: 0 24px 0 24px;
+    /* 16px + the 4px border and 4px gutter pageScrollBar adds keeps the content
+       edge at 24px, exactly where the old 24px padding put it. */
+    padding: 0 16px;
     overflow-y: ${({ $compact }) => ($compact ? 'hidden' : 'auto')};
     width: 100%;
     height: calc(100vh - ${TITLE_BAR_HEIGHT}px);
+    ${pageScrollBar}
     ${({ $compact }) =>
         $compact
             ? `
                 height: calc(100vh - ${COMPACT_TITLE_BAR_HEIGHT}px);
                 padding: 0 8px;
+                /* No scrollbar in the compact strip, so the gutter and the
+                   edge gap it needs would only eat into the narrow layout. */
+                scrollbar-gutter: auto;
+                border-left-width: 0;
+                border-right-width: 0;
             `
             : ''}
-    ${thinScrollBar}
 `;
 
 const TimerInnerLayout = styled.div<{ $compact: boolean }>`

@@ -13,7 +13,7 @@ import { KanbanBoardState } from '../Kanban/Board/action';
 import { Loading } from '../utils/Loading';
 import { TITLE_BAR_HEIGHT } from '../AppTitleBar/tokens';
 import { debounce } from 'lodash';
-import { fatScrollBar } from '../../style/scrollbar';
+import { pageScrollBar } from '../../style/scrollbar';
 import { PomodoroNumView } from '../Timer/PomodoroNumView';
 import { PomodoroRecord } from '../../monitor/type';
 import { formatTimeYMD } from '../Visualization/Timeline';
@@ -71,9 +71,11 @@ const Container = styled.div`
     overflow-y: auto;
     margin: 0;
     color: var(--pl-text);
-    padding: 20px;
+    /* The vertical padding stays at 20px; only the horizontal one gives up the
+       8px that pageScrollBar's border and gutter take (12 + 4 + 4 = 20). */
+    padding: 20px 12px;
     height: calc(100vh - ${TITLE_BAR_HEIGHT}px);
-    ${fatScrollBar}
+    ${pageScrollBar}
 
     & .history-month-filter.ant-select-disabled .ant-select-selector {
         background-color: var(--pl-bg-sunken) !important;

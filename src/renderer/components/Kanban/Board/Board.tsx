@@ -7,7 +7,7 @@ import { Button } from 'antd';
 import { AntdIcon as Icon } from '../../antdIcon';
 import { useI18n } from '../../../i18n';
 import { Hint } from '../../../../components/common/Hint/Hint';
-import { fatScrollBar } from '../../../style/scrollbar';
+import { thinScrollBar } from '../../../style/scrollbar';
 import { isShallowEqualByKeys } from '../../../utils';
 import { KanbanBoard } from '../type';
 import { dragActivity } from '../dragActivity';
@@ -17,7 +17,7 @@ const Container = styled.div`
     width: 100%;
     overflow-x: auto;
     margin: 0;
-    ${fatScrollBar}
+    ${thinScrollBar}
 `;
 
 const ListContainer = styled.div`

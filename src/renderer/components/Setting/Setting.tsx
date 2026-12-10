@@ -32,6 +32,7 @@ import { UpdateNotesDialog } from '../UpdateNotes';
 import { useSliderChange } from './useSliderChange';
 import Segmented from './Segmented';
 import SettingSwitch from './SettingSwitch';
+import { pageScrollBar } from '../../style/scrollbar';
 import {
     Card,
     ControlCluster,
@@ -71,15 +72,19 @@ const Container = styled.div`
 const Pane = styled.div`
     flex: 1 1 auto;
     min-width: 0;
-    padding: 0 40px;
+    /* 8px less than the original values: pageScrollBar's 4px border + 4px
+       gutter already sit between the window edge and the padding, so the
+       content edge stays at 40 / 24 / 16px. */
+    padding: 0 32px;
     overflow-y: auto;
+    ${pageScrollBar}
 
     @media (max-width: 980px) {
-        padding: 0 24px;
+        padding: 0 16px;
     }
 
     @media (max-width: 820px) {
-        padding: 0 16px;
+        padding: 0 8px;
     }
 `;
 

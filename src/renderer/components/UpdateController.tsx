@@ -4,6 +4,7 @@ import { feedback, FEEDBACK_MESSAGES } from './feedback';
 import { requestWindowAttention } from './feedback/attention';
 import { cacheReleaseNotes } from './updateNotesCache';
 import { ALL_RELEASES_URL } from '../../shared/links';
+import { requestUpdateDownload, requestUpdateInstall } from './updateCommands';
 import { UpdateDialog } from './UpdateDialog';
 import {
     beginDownload,
@@ -78,7 +79,7 @@ function markPrompted(version: string): void {
 /** Starts a download the store still allows, and tells the main process. */
 function startDownload(): void {
     if (beginDownload()) {
-        window.api.downloadUpdate();
+        requestUpdateDownload();
     }
 }
 
@@ -312,7 +313,7 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
         }
 
         installStarted.current = true;
-        window.api.installUpdate();
+        requestUpdateInstall();
     }, [status.phase]);
 
     const dialogInfo = status.phase !== 'idle' && status.dialogOpen ? status.info : undefined;

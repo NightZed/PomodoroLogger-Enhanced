@@ -4,6 +4,7 @@ import { Hint } from '../../components/common/Hint/Hint';
 import { AntdIcon as Icon } from './antdIcon';
 import { FEEDBACK_MESSAGES } from './feedback';
 import { useI18n } from '../i18n';
+import { requestUpdateDownload } from './updateCommands';
 import {
     beginDownload,
     openInstallConfirm,
@@ -221,7 +222,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
             ? openInstallConfirm
             : () => {
                   if (beginDownload()) {
-                      window.api.downloadUpdate();
+                      requestUpdateDownload();
                   }
               };
 

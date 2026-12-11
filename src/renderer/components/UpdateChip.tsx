@@ -4,13 +4,8 @@ import { Hint } from '../../components/common/Hint/Hint';
 import { AntdIcon as Icon } from './antdIcon';
 import { FEEDBACK_MESSAGES } from './feedback';
 import { useI18n } from '../i18n';
-import { requestUpdateDownload } from './updateCommands';
-import {
-    beginDownload,
-    openInstallConfirm,
-    openUpdateDialog,
-    useUpdateStatus,
-} from './updateStatus';
+import { startDownload } from './updateFlow';
+import { openInstallConfirm, openUpdateDialog, useUpdateStatus } from './updateStatus';
 
 export interface UpdateChipProps {
     compact: boolean;
@@ -218,13 +213,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
 
     if (status.phase === 'error') {
         const installFailed = status.failedPhase === 'install';
-        const retry = installFailed
-            ? openInstallConfirm
-            : () => {
-                  if (beginDownload()) {
-                      requestUpdateDownload();
-                  }
-              };
+        const retry = installFailed ? openInstallConfirm : startDownload;
 
         return (
             <Hint

@@ -4,16 +4,14 @@ import { feedback, FEEDBACK_MESSAGES } from './feedback';
 import { requestWindowAttention } from './feedback/attention';
 import { cacheReleaseNotes } from './updateNotesCache';
 import { ALL_RELEASES_URL } from '../../shared/links';
-import { requestUpdateDownload, requestUpdateInstall } from './updateCommands';
+import { requestUpdateInstall } from './updateCommands';
+import { handleUpdateAvailable, setAutoDownloadEnabled, startDownload } from './updateFlow';
 import { UpdateDialog } from './UpdateDialog';
 import {
-    beginDownload,
     canBeginDownload,
     closeInstallConfirm,
     closeUpdateDialog,
     getUpdateStatus,
-    openUpdateDialog,
-    reportAvailable,
     reportDownloaded,
     reportDownloadError,
     reportInstallError,
@@ -25,7 +23,6 @@ import {
 } from './updateStatus';
 
 const ERROR_NOTIFICATION_KEY = 'update-error';
-const PROMPTED_VERSION_KEY = 'pl-update-prompted-version';
 
 /**
  * One notice per failed phase, with the manual download route. The message is
@@ -57,30 +54,6 @@ function showErrorNotice(payload: UpdateErrorPayload): void {
             </div>
         ),
     });
-}
-
-/** The release notes are shown once per version, not once per launch. */
-function shouldPrompt(version: string): boolean {
-    try {
-        return window.localStorage.getItem(PROMPTED_VERSION_KEY) !== version;
-    } catch (e) {
-        return true;
-    }
-}
-
-function markPrompted(version: string): void {
-    try {
-        window.localStorage.setItem(PROMPTED_VERSION_KEY, version);
-    } catch (e) {
-        // A private/storage-disabled profile just sees the dialog again next launch.
-    }
-}
-
-/** Starts a download the store still allows, and tells the main process. */
-function startDownload(): void {
-    if (beginDownload()) {
-        requestUpdateDownload();
-    }
 }
 
 export interface UpdateControllerProps {
@@ -130,37 +103,19 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
 
     /**
      * Read when a release arrives, so flipping the setting takes effect
-     * immediately without re-subscribing the IPC handlers.
+     * immediately without re-subscribing the IPC handlers. Also mirrored into
+     * `updateFlow` for the development preview.
      */
     const autoDownloadRef = React.useRef(autoDownload);
     React.useEffect(() => {
         autoDownloadRef.current = autoDownload;
+        setAutoDownloadEnabled(autoDownload);
     }, [autoDownload]);
 
     React.useEffect(() => {
         const unsubscribers = [
             window.api.onUpdateAvailable((info) => {
-                // Cache before anything can reject: the What's New dialog must
-                // show this version's notes even when a download of the same
-                // version is already running.
-                cacheReleaseNotes(info);
-
-                if (!reportAvailable(info)) {
-                    return;
-                }
-
-                if (shouldPrompt(info.version)) {
-                    markPrompted(info.version);
-                    openUpdateDialog();
-                    requestWindowAttention('confirm');
-                }
-
-                // After `openUpdateDialog` on purpose: `beginDownload` carries
-                // `dialogOpen` into the downloading phase, which is what keeps
-                // the notes on screen while the download runs.
-                if (autoDownloadRef.current) {
-                    startDownload();
-                }
+                handleUpdateAvailable(info, autoDownloadRef.current);
             }),
             // The running version's notes: "up to date" is the most common
             // result, and it is the only way What's New has something to show.

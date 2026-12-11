@@ -56,7 +56,7 @@
 - 阶段变化靠一个视觉隐藏的 `role="status"` 播报（主要给「更新已下载」）；下载本身不逐百分比播报，否则读屏会被每秒刷屏。
 - 下载中固定宽度（normal 126px、compact 104px），`tabular-nums`，进度环不挂 transition；状态最多约 1Hz 更新一次（见 `process-ipc.md`）。100% 到完成事件之间显示“正在完成…”。
 
-**开发预览**：`src/renderer/updatePreview.ts` 在 `NODE_ENV === 'development'` 时把 `__plUpdatePreview` 挂到 `window`：可驱动可用/下载中/已下载/下载失败/安装失败、模拟下载进度、写入更新说明缓存、发系统通知外观；差分下载的较小总量用 `progress(percent, speed, total)` 的第三个参数指定。下载与安装命令走 `components/updateCommands.ts` 的拦截器，预览接管后不会打到主进程（未打包构建没有 feed，真实 `downloadUpdate` 只会把预览状态换成一条真实错误）；安装确认在开发环境不会重启，停在 `installing`，用 `reset()` 回来。生产构建不挂，也不注册拦截器。真实更新链路需要打包与 release，开发时看不到 chip，这个钩子是唯一的视觉验证方式，改 chip 后先用它看各档位。
+**开发预览**：`src/renderer/updatePreview.ts` 在 `NODE_ENV === 'development'` 时把 `__plUpdatePreview` 挂到 `window`。`available()` 走 `components/updateFlow.ts` 的 `handleUpdateAvailable`——和主进程事件同一个函数：缓存说明、每版首次弹窗、按当前自动下载设置开始模拟下载；`pending()` 只停在可用态（改 chip 布局用），`download()` 默认模拟差分包，`download({ full: true })` 模拟完整安装包，`progress(percent, speed, total)` 手动指定本次下载总量。还能驱动下载失败、安装失败、写入更新说明缓存、发系统通知外观。下载与安装命令走 `components/updateCommands.ts` 的拦截器，预览接管后不会打到主进程（未打包构建没有 feed，真实 `downloadUpdate` 只会把预览状态换成一条真实错误）；安装确认在开发环境不会重启，停在 `installing`，用 `reset()` 回来。生产构建不挂，也不注册拦截器。真实更新链路需要打包与 release，开发时看不到 chip，这个钩子是唯一的视觉验证方式，改 chip 后先用它看各档位。
 
 ## 标签栏文字与焦点环
 

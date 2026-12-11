@@ -6,6 +6,10 @@
  * module drives the same `updateStatus` store the IPC events drive, and is
  * loaded only when `NODE_ENV === 'development'` (see app.tsx).
  *
+ * `available()` goes through `updateFlow.handleUpdateAvailable`, the same
+ * function the IPC handler uses, so it caches the notes, shows the dialog once
+ * per version and starts the automatic download exactly like a real check.
+ *
  * It also takes over the download and install commands (`updateCommands`): an
  * unpackaged build has no feed, so a click on the previewed Download button
  * would fail in the main process and replace the previewed state with a real
@@ -16,6 +20,7 @@
  */
 import { FEEDBACK_MESSAGES } from './components/feedback';
 import { setUpdateCommandInterceptor } from './components/updateCommands';
+import { handleUpdateAvailable, isAutoDownloadEnabled } from './components/updateFlow';
 import { cacheReleaseNotes } from './components/updateNotesCache';
 import {
     beginDownload,
@@ -36,6 +41,9 @@ import type { UpdateInfoPayload } from '../main/ipc/type';
 const PREVIEW_VERSION = '9.9.9';
 const PREVIEW_SIZE = 78_100_000;
 const PREVIEW_SPEED = 4_200_000;
+/** electron-updater downloads differentially by default: a few MB, not the installer. */
+const PREVIEW_DIFFERENTIAL_SIZE = 5_100_000;
+const PREVIEW_DIFFERENTIAL_SPEED = 1_050_000;
 
 let tick: ReturnType<typeof setInterval> | undefined;
 let finish: ReturnType<typeof setTimeout> | undefined;
@@ -60,21 +68,28 @@ function previewInfo(version = PREVIEW_VERSION): UpdateInfoPayload {
     };
 }
 
-/** The download the real `downloadUpdate` would run, one tick per second. */
-function simulateDownload(info: UpdateInfoPayload): void {
+/**
+ * The download the real `downloadUpdate` would run, one tick per second.
+ * Differential by default (that is what production downloads); `full` runs
+ * the whole installer so the other hint form can be checked.
+ */
+function simulateDownload(info: UpdateInfoPayload, full = false): void {
     stop();
-    const total = info.size ?? PREVIEW_SIZE;
+    const size = full
+        ? (info.size ?? PREVIEW_SIZE)
+        : Math.min(PREVIEW_DIFFERENTIAL_SIZE, info.size ?? PREVIEW_SIZE);
+    const speed = full ? PREVIEW_SPEED : PREVIEW_DIFFERENTIAL_SPEED;
     let transferred = 0;
     tick = setInterval(() => {
-        transferred = Math.min(total, transferred + PREVIEW_SPEED);
+        transferred = Math.min(size, transferred + speed);
         reportProgress({
-            percent: (transferred / total) * 100,
-            bytesPerSecond: PREVIEW_SPEED,
+            percent: (transferred / size) * 100,
+            bytesPerSecond: speed,
             transferred,
-            total,
+            total: size,
         });
 
-        if (transferred >= total) {
+        if (transferred >= size) {
             stop();
             finish = setTimeout(() => reportDownloaded(info), 450);
         }
@@ -86,9 +101,10 @@ export const preview = {
         console.info(
             [
                 '更新 chip 预览（仅开发构建）：',
-                '  __plUpdatePreview.available()        发现更新，标题栏出现 chip（同时写入更新说明缓存）',
+                '  __plUpdatePreview.available()        发现更新：首次弹说明，按设置自动下载（差分）',
+                '  __plUpdatePreview.pending()          只停在可用态，不弹窗、不下载（改 chip 布局用）',
                 '  __plUpdatePreview.dialog()           打开更新说明；dialog(false) 关闭',
-                '  __plUpdatePreview.download()         模拟下载，每秒推进一次',
+                '  __plUpdatePreview.download()         模拟差分下载；download({ full: true }) 模拟完整包',
                 '  __plUpdatePreview.progress(42)       跳到指定百分比（第二参数为 B/s，第三个为本次下载总量）',
                 '  __plUpdatePreview.downloaded()       进入“重启更新”态',
                 '  __plUpdatePreview.failed()           进入下载失败态',
@@ -96,17 +112,22 @@ export const preview = {
                 '  __plUpdatePreview.notify()           直接发一条完成通知，用来看系统通知外观',
                 '  __plUpdatePreview.reset()            回到空闲态',
                 '  __plUpdatePreview.status()           查看当前状态',
+                '同一版本只弹一次说明；要重复看，先 localStorage.removeItem("pl-update-prompted-version")',
                 '下载与安装命令由预览接管，按钮不会打到主进程；安装确认后开发环境不会重启，用 reset() 回来。',
             ].join('\n')
         );
     },
 
-    /** 等同于真实事件里的 `update-available`，但不弹说明。 */
+    /** 等同于真实事件里的 `update-available`：缓存、首次弹说明、按设置自动下载。 */
     available(version = PREVIEW_VERSION): void {
-        stop();
+        if (!handleUpdateAvailable(previewInfo(version), isAutoDownloadEnabled())) {
+            console.warn('当前阶段不能进入 available，先调用 __plUpdatePreview.reset()');
+        }
+    },
+
+    /** 写入说明缓存并停在可用态，不弹窗、不下载；改 chip 布局时停在这里。 */
+    pending(version = PREVIEW_VERSION): void {
         const info = previewInfo(version);
-        // The real handler caches before anything else, so What's New can show
-        // this version's notes even while a download of it is running.
         cacheReleaseNotes(info);
         if (!reportAvailable(info)) {
             console.warn('当前阶段不能进入 available，先调用 __plUpdatePreview.reset()');
@@ -122,18 +143,18 @@ export const preview = {
         }
     },
 
-    /** 从 available 进入下载，每秒推进到 100% 后自动完成。 */
-    download(): void {
+    /** 从 available 进入下载；默认差分，`{ full: true }` 跑完整安装包。 */
+    download(options: { full?: boolean } = {}): void {
         stop();
         const status = getUpdateStatus();
         if (!canBeginDownload(status)) {
-            console.warn('先调用 __plUpdatePreview.available()');
+            console.warn('先调用 __plUpdatePreview.pending()');
             return;
         }
 
         const info = status.info;
         beginDownload();
-        simulateDownload(info);
+        simulateDownload(info, options.full === true);
     },
 
     /**
@@ -148,7 +169,7 @@ export const preview = {
 
         const current = getUpdateStatus();
         if (current.phase !== 'downloading') {
-            console.warn('先调用 __plUpdatePreview.available()');
+            console.warn('先调用 __plUpdatePreview.pending()');
             return;
         }
 
@@ -166,7 +187,7 @@ export const preview = {
         stop();
         const status = getUpdateStatus();
         if (status.phase !== 'available' && status.phase !== 'downloading') {
-            console.warn('先调用 __plUpdatePreview.available()');
+            console.warn('先调用 __plUpdatePreview.pending()');
             return;
         }
 
@@ -180,7 +201,7 @@ export const preview = {
         }
 
         if (!reportDownloadError(message)) {
-            console.warn('先调用 __plUpdatePreview.available()');
+            console.warn('先调用 __plUpdatePreview.pending()');
         }
     },
 
@@ -193,7 +214,7 @@ export const preview = {
         }
 
         if (!reportInstallError(message)) {
-            console.warn('先调用 __plUpdatePreview.available()（卡在其他阶段时先 reset()）');
+            console.warn('先调用 __plUpdatePreview.pending()（卡在其他阶段时先 reset()）');
         }
     },
 

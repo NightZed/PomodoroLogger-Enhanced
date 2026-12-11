@@ -211,6 +211,14 @@ dnd 的落位动画期间卡片会在指针下方移动约 0.1s，浏览器会�
 
 不要把这些改回输入框的 `autoFocus`：在 `forceRender` 下它对之后的每次打开都没有作用。
 
+## 每次打开都是新的编辑会话
+
+两个编辑器都 `forceRender`，关闭只是隐藏，字段和组件内部 state 会一直活到下一次打开。草稿和校验错误都属于一次编辑会话，不能在两次打开之间残留：
+
+- `CardEditor` 在关闭时清掉 `title` 的 errors（`setFields`）。`setFieldsValue` 不会清：antd 只在种子值与当前值不同时才顺带丢掉旧 errors，所以「空标题报错 → 关闭 → 打开另一张空标题的卡/新建卡」会把红字带过去。清在关闭而不是打开，是为了不干扰打开时落在标题/描述上的焦点。
+- 关闭时递增 `labelEditorSession`，它作为 `LabelEditor` 的 `key`：半截标签名、待选颜色和打开的编辑面板都是这次会话的草稿，重挂载是丢弃它们最省事的方式。两件事都在关闭分支、由 `initializedOpen` 门控，保证一次会话只清理一次。
+- 看板编辑器在 `showConfigById` 里先 `boardForm.resetFields()` 再 `setFieldsValue`，否则「请输入看板名称」会跟到下一块看板（包括新建）。
+
 ## 预计用时的单位
 
 编辑器里的预计用时可以按小时、分钟或番茄填写，但只有这一层知道单位：表单字段 `estimatedMinutes` 存分钟，落库时 `÷60` 写回 `spentTimeInHour.estimated`（小时）。数据库、卡片徽标、看板概览和列表表头都不变。

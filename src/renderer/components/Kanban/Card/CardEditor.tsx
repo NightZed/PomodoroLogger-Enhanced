@@ -157,6 +157,12 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
     const [showMarkdownPreview, setShowMarkdownPreview] = useState(false);
     const [cardContent, setCardContent] = useState('');
     const [cardLabels, setCardLabels] = useState<CardLabel[]>([]);
+    /**
+     * Bumped when a session ends and used as the label editor's key: its
+     * half-typed name, pending palette choice and open edit panel are drafts of
+     * that session, and remounting is how they are dropped before the next one.
+     */
+    const [labelEditorSession, setLabelEditorSession] = useState(0);
     const [estimateUnit, setEstimateUnit] = useState<EstimateUnit>(rememberedEstimateUnit);
     const estimateInputRef = useRef<any>(null);
     const refocusEstimateRef = useRef(false);
@@ -182,7 +188,21 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
     const initializedOpen = useRef(false);
     useEffect(() => {
         if (!visible) {
-            initializedOpen.current = false;
+            // A session that actually started is ending: drop what it left
+            // behind. Guarded so a later close-time re-run (the card vanishing
+            // from the store, say) does not remount the label editor again.
+            if (initializedOpen.current) {
+                initializedOpen.current = false;
+                // The half-typed label name, pending colour and open edit
+                // panel are drafts of that session; the key remounts the
+                // editor so they cannot reach the next one.
+                setLabelEditorSession((session) => session + 1);
+                // The title error is the session's too. `setFieldsValue` alone
+                // would not clear it: antd only drops errors when the seeded
+                // value differs, so two empty titles (a blank card, then a new
+                // one) would carry the message over.
+                setFields([{ name: 'title', errors: [] }]);
+            }
             setLinkModalVisible(false);
             setMoveOpen(false);
             setSessionsOpen(false);
@@ -219,7 +239,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                 completedTime: undefined,
             } as FormData);
         }
-    }, [card, visible, setFieldsValue]);
+    }, [card, visible, setFieldsValue, setFields]);
 
     // Switching units converts the field; the caret is moved in the commit that
     // already shows the converted number, not against the old one.
@@ -1069,6 +1089,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                     </Row>
                     <Form.Item label={t('kanban.cardEditor.labels')}>
                         <LabelEditor
+                            key={labelEditorSession}
                             labels={cardLabels}
                             onChange={setCardLabels}
                             suggestions={labelSuggestions}

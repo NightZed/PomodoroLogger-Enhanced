@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import {
     KanbanHarness,
     makeStore,
@@ -137,5 +137,28 @@ describe('Kanban page', () => {
 
         // The rebuilt board is usable: the lists are back.
         expect(screen.getByRole('heading', { name: 'Todo' })).toBeTruthy();
+    });
+
+    // Regression: the board editor is force-rendered, and its seed only wrote
+    // values. antd keeps validation errors separately, so an empty-name error
+    // from the previous visit stayed on screen when the editor was opened
+    // again (for the same board, another one, or a new board).
+    it('clears the empty-name error when the board editor reopens', async () => {
+        renderKanban();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Create a new board' }));
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+        });
+        await waitFor(() =>
+            expect(screen.getByText('Please input the name of board!')).toBeTruthy()
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Create a new board' }));
+
+        await waitFor(() =>
+            expect(screen.queryByText('Please input the name of board!')).toBeNull()
+        );
     });
 });

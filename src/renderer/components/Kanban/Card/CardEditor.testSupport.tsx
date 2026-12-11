@@ -71,6 +71,13 @@ export const openCardEditor = async (store: any, cardId?: string) => {
     });
 };
 
+/** Closes the editor like its Cancel / X does, keeping the ids for a reopen. */
+export const closeCardEditor = async (store: any, cardId?: string) => {
+    await act(async () => {
+        store.dispatch(actions.setEditCard(false, 'list-1', cardId) as any);
+    });
+};
+
 export const cleanupCardEditor = () => {
     cleanup();
     document.body.innerHTML = '';

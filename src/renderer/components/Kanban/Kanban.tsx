@@ -377,6 +377,11 @@ export const Kanban: FunctionComponent<Props> = React.memo(
             (id?: string) => {
                 setEditingBoardId(id);
                 setVisible(true);
+                // Each open is a fresh editing session. `setFieldsValue` only
+                // writes values -- antd keeps validation errors separately --
+                // so without this the previous visit's "name required" error
+                // would still be shown over the next board's (valid) name.
+                boardForm.resetFields();
                 if (id === undefined) {
                     boardForm.setFieldsValue({ name: '', description: '' });
                 } else {

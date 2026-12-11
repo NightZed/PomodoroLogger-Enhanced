@@ -9,15 +9,17 @@ interface Props {
     disabled?: boolean;
 }
 
+const trackColor = (checked: boolean) => (checked ? 'var(--pl-switch-on)' : 'var(--pl-switch-off)');
+
 const Track = styled.button<{ $checked: boolean; $disabled: boolean }>`
     position: relative;
     flex: 0 0 auto;
     width: 38px;
     height: 22px;
     padding: 0;
-    border: 1px solid ${({ $checked }) => ($checked ? 'var(--pl-accent)' : 'var(--pl-border)')};
+    border: 1px solid ${({ $checked }) => trackColor($checked)};
     border-radius: 11px;
-    background-color: ${({ $checked }) => ($checked ? 'var(--pl-accent)' : 'var(--pl-bg-sunken)')};
+    background-color: ${({ $checked }) => trackColor($checked)};
     cursor: ${({ $disabled }) => ($disabled ? 'not-allowed' : 'pointer')};
     opacity: ${({ $disabled }) => ($disabled ? 0.45 : 1)};
     transition:
@@ -28,10 +30,10 @@ const Track = styled.button<{ $checked: boolean; $disabled: boolean }>`
     &::after {
         content: '';
         position: absolute;
-        top: 1px;
-        left: 1px;
-        width: 18px;
-        height: 18px;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
         border-radius: 50%;
         background-color: #fff;
         box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
@@ -46,8 +48,16 @@ const Track = styled.button<{ $checked: boolean; $disabled: boolean }>`
 `;
 
 /**
- * The settings page's switch: a 38x22 track with an 18px white knob and the
- * accent colour for "on", styled after the macOS switch.
+ * The settings page's switch, styled after the macOS one: a 38x22 track with a
+ * 16px white knob inset 3px from the edge (1px border + 2px), which keeps the
+ * knob's travel symmetric at 16px.
+ *
+ * The track uses the platform switch greys (`--pl-switch-on` /
+ * `--pl-switch-off`) rather than the theme's accent: the green accent is the
+ * progress ring's colour, and next to the settings page's blue focus rings and
+ * neutral segmented controls it read as a third brand colour. The knob's
+ * position is the primary signal; the fill only has to differ from the other
+ * state, which it does in both themes.
  *
  * A real `<button role="switch">` rather than antd's `Switch`: the switch only
  * appears on this page, and owning the DOM keeps the track height, knob travel

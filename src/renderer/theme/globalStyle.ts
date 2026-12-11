@@ -34,6 +34,11 @@ export const GlobalStyle = createGlobalStyle`
         --pl-scrollbar-thumb: rgba(255, 255, 255, 0.25);
         --pl-scrollbar-track: rgba(255, 255, 255, 0.04);
         --pl-mask: rgba(0, 0, 0, 0.65);
+        /* Settings switches. System greys rather than theme tokens: the track
+           has to read the same against every card colour, and the pair is
+           fixed by the platform palette, not by the theme's brand colours. */
+        --pl-switch-on: #666666;
+        --pl-switch-off: #39393d;
         /* Wash laid over a kanban card on hover (see Kanban/Card). This is the
            only knob for the hover highlight.
            Card base #1f1f1f + white overlay: 31 + (255 - 31) * 0.0625 = 45,
@@ -49,6 +54,9 @@ export const GlobalStyle = createGlobalStyle`
         --pl-scrollbar-thumb: rgba(50, 50, 50, 0.3);
         --pl-scrollbar-track: rgba(0, 0, 0, 0.03);
         --pl-mask: rgba(0, 0, 0, 0.45);
+        /* Light-theme counterparts of the switch greys in :root. */
+        --pl-switch-on: #555555;
+        --pl-switch-off: #cccccc;
         /* A white card cannot get brighter, so the light theme darkens it:
            255 * (1 - 0.0392) = 245, i.e. rgb(245, 245, 245). */
         --pl-card-hover: rgba(0, 0, 0, 0.0392);

@@ -59,6 +59,10 @@ describe('Kanban page', () => {
         expect(actions.fetchBoards).toHaveBeenCalled();
         expect(screen.getByText('Kanban Boards Overview')).toBeTruthy();
         expect(screen.getByText('Board One')).toBeTruthy();
+        // The overview card's creation time now hangs off an icon instead of
+        // the word "Created:", so the word itself must not be expected there.
+        expect(screen.getByRole('img', { name: 'Created' })).toBeTruthy();
+        expect(screen.queryByText(/Created:/)).toBeNull();
         // The board view is not rendered until a board is chosen.
         expect(screen.queryByRole('heading', { name: 'Todo' })).toBeNull();
 
@@ -72,7 +76,11 @@ describe('Kanban page', () => {
         expect(screen.getByRole('heading', { name: 'Todo' })).toBeTruthy();
         expect(screen.getByRole('heading', { name: 'Doing' })).toBeTruthy();
         expect(screen.getByRole('heading', { name: 'Done' })).toBeTruthy();
-        expect(screen.getAllByText(/Created:/).length).toBeGreaterThan(0);
+        // The board header still spells out "Created:", while the card face
+        // has replaced that word with an icon. Assert both, so the header
+        // alone cannot make this line pass if the card loses its timestamp.
+        expect(screen.getByText(/Created:/)).toBeTruthy();
+        expect(screen.getAllByRole('img', { name: 'Created' }).length).toBeGreaterThan(0);
         expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy();
 
         fireEvent.click(screen.getByRole('button', { name: 'Start' }));

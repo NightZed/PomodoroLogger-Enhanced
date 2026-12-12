@@ -14,8 +14,7 @@ import { AccuracyReadout, TimeBadge } from '../../../../components/Visualization
 import { accuracyGrade, cardPercentageError } from './accuracy';
 import formatMarkdown from '../Card/formatMarkdown';
 import { IdTrend } from '../../Visualization/ProjectTrend';
-import { formatTimeYmdHm } from '../../Visualization/Timeline';
-import { CreatedTime } from '../style/CreatedTime';
+import { CreatedAt } from '../Timestamps';
 import { BadgeHolder } from '../style/Badge';
 import { t } from '../../../i18n';
 import { Markdown } from '../style/Markdown';
@@ -489,9 +488,7 @@ const _BoardBrief: React.FC<Props> = React.memo((props: Props) => {
                         />
                     </h1>
                     {props.createdTime !== undefined ? (
-                        <CreatedTime>
-                            {t('kanban.page.created')}: {formatTimeYmdHm(props.createdTime)}
-                        </CreatedTime>
+                        <CreatedAt time={props.createdTime} />
                     ) : undefined}
                 </div>
                 <span>

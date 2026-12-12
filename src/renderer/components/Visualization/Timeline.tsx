@@ -3,7 +3,7 @@ import * as React from 'react';
 import { PomodoroRecord } from '../../monitor/type';
 import { getIndexToTitleApp } from '../../monitor/sessionManager';
 import { EfficiencyAnalyser } from '../../../shared/efficiency/efficiency';
-import { to2digits } from '../../utils';
+import { formatDate, formatDayTime, to2digits } from '../../utils';
 
 interface Props {
     record: PomodoroRecord;
@@ -18,25 +18,16 @@ export function formatTimeHMS(time: number) {
     return `${hour}:${m}:${s}`;
 }
 
-export function formatTimeYMD(time: number) {
-    const date = new Date(time);
-    const y = date.getFullYear();
-    return `${y}-${date.getMonth() + 1}-${date.getDate()}`;
-}
+/** `YYYY-MM-DD`, padded; `formatDate` owns that spelling. */
+export const formatTimeYMD = formatDate;
 
 export function formatTimeYmdHms(time: number) {
     return `${formatTimeYMD(time)} ${formatTimeHMS(time)}`;
 }
 
-export function formatTimeHm(time: number) {
-    const date = new Date(time);
-    const hour = to2digits(date.getHours());
-    const m = to2digits(date.getMinutes());
-    return `${hour}:${m}`;
-}
-
+/** `YYYY-MM-DD HH:mm`; `formatDayTime` is the one place that spells this out. */
 export function formatTimeYmdHm(time: number) {
-    return `${formatTimeYMD(time)} ${formatTimeHm(time)}`;
+    return formatDayTime(time);
 }
 
 export const PomodoroTimeline = (props: Props) => {

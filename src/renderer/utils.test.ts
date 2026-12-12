@@ -108,6 +108,19 @@ describe('renderer.utils formatting and equality helpers', () => {
         expect(() => utils.parseTime('30m')).toThrow();
     });
 
+    it('pads the month and day of a calendar date', () => {
+        // Local wall clock, so the timestamp and the expected text share a zone.
+        expect(utils.formatDate(new Date(2026, 0, 5, 9, 5).getTime())).toBe('2026-01-05');
+        expect(utils.formatDate(new Date(2026, 10, 11, 18, 30).getTime())).toBe('2026-11-11');
+    });
+
+    it('pads the month, day and time of a day stamp', () => {
+        expect(utils.formatDayTime(new Date(2026, 0, 5, 9, 5).getTime())).toBe('2026-01-05 09:05');
+        expect(utils.formatDayTime(new Date(2026, 10, 11, 18, 30).getTime())).toBe(
+            '2026-11-11 18:30'
+        );
+    });
+
     it('compares shallow objects in both directions', () => {
         expect(utils.isShallowEqual({ a: 1, b: 2 }, { b: 2, a: 1 })).toBe(true);
         expect(utils.isShallowEqual({ a: 1 }, { a: 2 })).toBe(false);

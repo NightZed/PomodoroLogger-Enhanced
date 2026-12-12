@@ -90,6 +90,12 @@ export function to2digits(num: number) {
     return Math.floor(num).toString();
 }
 
+/** `2026-01-05` -- local calendar date, month and day zero-padded. */
+export function formatDate(timestamp: number): string {
+    const date = new Date(timestamp);
+    return `${date.getFullYear()}-${to2digits(date.getMonth() + 1)}-${to2digits(date.getDate())}`;
+}
+
 /**
  * `2026-11-11 09:00` -- local wall clock with the date.
  *
@@ -100,7 +106,7 @@ export function to2digits(num: number) {
 export function formatDayTime(timestamp: number): string {
     const date = new Date(timestamp);
     return (
-        `${date.getFullYear()}-${to2digits(date.getMonth() + 1)}-${to2digits(date.getDate())} ` +
+        `${formatDate(timestamp)} ` +
         `${to2digits(date.getHours())}:${to2digits(date.getMinutes())}`
     );
 }

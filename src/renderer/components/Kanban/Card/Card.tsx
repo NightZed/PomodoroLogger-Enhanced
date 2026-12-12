@@ -12,10 +12,7 @@ import { Markdown } from '../style/Markdown';
 import { PomodoroDot } from '../../Visualization/PomodoroDot';
 import { Card as CardType, CardView } from '../type';
 import { matchParent } from '../../../utils';
-import { formatTimeYmdHm } from '../../Visualization/Timeline';
-import { CreatedTime } from '../style/CreatedTime';
-import { CompletedTime } from './CompletedTime';
-import { t } from '../../../i18n';
+import { CardTimestamps } from '../Timestamps';
 import { dragActivity } from '../dragActivity';
 import { highlightMatches } from '../search';
 import { isElementUnderPointer, isPointerInside, isPostDropCheck } from './hover';
@@ -474,12 +471,8 @@ export const Card: FC<Props> = React.memo((props: Props) => {
                     >
                         {props.title}
                     </h3>
-                    {props.createdTime !== undefined ? (
-                        <CreatedTime>
-                            {t('kanban.card.created')}: {formatTimeYmdHm(props.createdTime)}
-                        </CreatedTime>
-                    ) : undefined}
-                    <CompletedTime
+                    <CardTimestamps
+                        createdTime={props.createdTime}
                         completedTime={props.completedTime}
                         isInDoneList={props.isInDoneList === true}
                     />
@@ -513,12 +506,8 @@ export const Card: FC<Props> = React.memo((props: Props) => {
                 >
                     {props.title}
                 </h1>
-                {props.createdTime !== undefined ? (
-                    <CreatedTime>
-                        {t('kanban.card.created')}: {formatTimeYmdHm(props.createdTime)}
-                    </CreatedTime>
-                ) : undefined}
-                <CompletedTime
+                <CardTimestamps
+                    createdTime={props.createdTime}
                     completedTime={props.completedTime}
                     isInDoneList={props.isInDoneList === true}
                 />

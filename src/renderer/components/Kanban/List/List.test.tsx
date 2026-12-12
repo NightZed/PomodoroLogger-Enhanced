@@ -21,9 +21,6 @@ jest.mock('@hello-pangea/dnd', () => ({
             { isDraggingOver: false }
         ),
 }));
-jest.mock('../../Visualization/Timeline', () => ({
-    formatTimeYmdHm: (time: number) => `time-${time}`,
-}));
 jest.mock('../../feedback', () => ({
     ...jest.requireActual('../../feedback'),
     feedback: { toast: jest.fn(), confirm: jest.fn() },

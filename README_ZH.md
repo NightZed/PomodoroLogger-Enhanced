@@ -11,8 +11,8 @@
 [![Test status](https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml/badge.svg)](https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml)
 [![Latest release](https://img.shields.io/github/v/release/NightZed/PomodoroLogger-Enhanced?logo=github)](https://github.com/NightZed/PomodoroLogger-Enhanced/releases)
 [![Downloads](https://img.shields.io/github/downloads/NightZed/PomodoroLogger-Enhanced/total?logo=github)](https://github.com/NightZed/PomodoroLogger-Enhanced/releases/latest)
-[![LICENSE](https://img.shields.io/badge/license-GPL--3.0--or--later-A42E2B?logo=gnu&logoColor=white)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blue?logo=linux&logoColor=white)](#download)
+[![LICENSE](https://img.shields.io/badge/license-GPL--3.0--or--later-A42E2B?logo=gnu&logoColor=white)](LICENSE)
 [![semantic-release](https://img.shields.io/badge/semantic--release-COMMIT--CONVENTION-e10079?logo=semantic-release)](https://github.com/semantic-release/semantic-release)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/NightZed/PomodoroLogger-Enhanced)
 
@@ -185,6 +185,7 @@ pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Applicat
   - 自定义三种会话提示音
   - 桌面通知
   - 未选项目提示
+  - 停止会话提示
 - **主题**
   - 日间 / 夜间主题
   - 自定义内容与背景不透明度
@@ -196,6 +197,7 @@ pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Applicat
   - 紧凑模式
   - 窗口置顶
   - 会话结束时打开窗口
+  - 未确认会话阻止退出
 - **看板**
   - 层级：看板-列表-卡片-番茄钟
   - 显示创建、完成时刻
@@ -217,8 +219,8 @@ pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Applicat
   - 项目树图
   - 窗口标题词云
 - **番茄会话管理**
-  - 一番茄一卡关联
-  - 按天整理番茄：改项目、改卡片、删除、撤销、筛选
+  - 更换项目、更换卡片、删除番茄
+  - 按天整理番茄
   - 按卡片整理番茄
   - 管理未挂卡番茄
   - 管理无项目番茄
@@ -226,18 +228,13 @@ pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Applicat
   - SQLite 本地存储
   - 兼容原版 PomodoroLogger 数据
   - 导出 / 导入 / 删除全部数据
-  - 导入报告
   - 检查并修复数据
   - 应用时长校准
-  - 未确认会话阻止退出
-  - 数据目录直达
 - **系统与设置**
   - 语言：跟随系统 / 简体中文 / English
-  - 开机启动
   - 自动更新
   - 硬件加速
   - 隐藏到托盘时释放内存
-  - 恢复默认设置
   - 日志反馈、崩溃快捷反馈
   - 内置快捷键
   - 内置引导

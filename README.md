@@ -11,8 +11,8 @@ English · [简体中文](README_ZH.md)
 [![Test status](https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml/badge.svg)](https://github.com/NightZed/PomodoroLogger-Enhanced/actions/workflows/test.yml)
 [![Latest release](https://img.shields.io/github/v/release/NightZed/PomodoroLogger-Enhanced?logo=github)](https://github.com/NightZed/PomodoroLogger-Enhanced/releases)
 [![Downloads](https://img.shields.io/github/downloads/NightZed/PomodoroLogger-Enhanced/total?logo=github)](https://github.com/NightZed/PomodoroLogger-Enhanced/releases/latest)
-[![LICENSE](https://img.shields.io/badge/license-GPL--3.0--or--later-A42E2B?logo=gnu&logoColor=white)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blue?logo=linux&logoColor=white)](#download)
+[![LICENSE](https://img.shields.io/badge/license-GPL--3.0--or--later-A42E2B?logo=gnu&logoColor=white)](LICENSE)
 [![semantic-release](https://img.shields.io/badge/semantic--release-COMMIT--CONVENTION-e10079?logo=semantic-release)](https://github.com/semantic-release/semantic-release)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/NightZed/PomodoroLogger-Enhanced)
 
@@ -185,6 +185,7 @@ The **chart** shows the share of time per project / app, and the **word cloud** 
   - Custom sounds for the three session types
   - Desktop notifications
   - Warning when no project is selected
+  - Warning when a session is stopped
 - **Theme**
   - Day / night themes
   - Custom content and background opacity
@@ -196,6 +197,7 @@ The **chart** shows the share of time per project / app, and the **word cloud** 
   - Compact mode
   - Always on top
   - Open the window when a session ends
+  - Unconfirmed sessions block quitting
 - **Kanban**
   - Hierarchy: board → list → card → pomodoro
   - Creation and completion time
@@ -217,8 +219,8 @@ The **chart** shows the share of time per project / app, and the **word cloud** 
   - Project treemap
   - Window title word cloud
 - **Session Management**
-  - One card per pomodoro
-  - Organize pomodoros by day: change project, change card, delete, undo, filter
+  - change project, change card, delete session
+  - Organize pomodoros by day
   - Organize pomodoros by card
   - Manage unassigned pomodoros
   - Manage pomodoros without a project
@@ -226,18 +228,13 @@ The **chart** shows the share of time per project / app, and the **word cloud** 
   - Local SQLite storage
   - Compatible with the original PomodoroLogger data
   - Export / import / delete all data
-  - Import report
   - Check and repair data
   - App time calibration
-  - Unconfirmed sessions block quitting
-  - Direct access to the data directory
 - **System & Settings**
   - Language: follow system / Simplified Chinese / English
-  - Start on boot
   - Automatic updates
   - Hardware acceleration
   - Release memory when hidden to the tray
-  - Reset to defaults
   - Log and crash feedback
   - Built-in shortcuts
   - Built-in guided tour

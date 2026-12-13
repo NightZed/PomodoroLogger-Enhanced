@@ -155,7 +155,10 @@ function tooltipFormatter(projectTotal: number, appTotal: number) {
         const value = nodeValue(params);
         const total = params.seriesIndex === 0 ? projectTotal : appTotal;
         const percent = percentOf(value, total).toFixed(1);
-        return `${params.marker}${params.name}: ${value} h (${percent}%)`;
+        // `roundHours` absorbs the float drift of the merged "Others" sum
+        // (0.1 + 0.2 = 0.30000000000000004). The label hides that behind
+        // `toFixed(1)`, but the tooltip prints the value as-is.
+        return `${params.marker}${params.name}: ${roundHours(value)} h (${percent}%)`;
     };
 }
 

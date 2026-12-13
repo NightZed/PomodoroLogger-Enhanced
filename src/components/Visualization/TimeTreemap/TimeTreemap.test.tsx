@@ -245,6 +245,27 @@ describe('TimeTreemap option', () => {
         ]);
     });
 
+    it('prints the merged Others hours without float noise', () => {
+        // Regression: the tooltip printed the raw value, so the merged block
+        // showed "Others: 0.30000000000000004 h" next to two-decimal blocks.
+        const apps = [
+            { name: 'Large App', value: 100 },
+            { name: 'Small App A', value: 0.1 },
+            { name: 'Small App B', value: 0.2 },
+        ];
+        const option = getOption({ ...props(), appData: apps }, dayTokens) as any;
+        const others = option.series[1].data[1];
+
+        expect(
+            option.tooltip.formatter({
+                seriesIndex: 1,
+                name: others.name,
+                value: others.value,
+                marker: '',
+            })
+        ).toBe('Others: 0.3 h (0.3%)');
+    });
+
     it('expands the application Others block inside its original node', () => {
         const apps = [
             { name: 'Large App', value: 90 },

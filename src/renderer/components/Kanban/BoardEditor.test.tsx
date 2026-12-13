@@ -1,13 +1,30 @@
 import * as React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App as AntdApp } from 'antd';
+import {
+    act,
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+    within,
+    type RenderOptions,
+} from '@testing-library/react';
 import { Form, FormInstance } from 'antd';
 import { EditKanbanForm } from './BoardEditor';
-import { feedback } from '../feedback';
+import { FeedbackContextBridge } from '../feedback/Feedback';
+import { dialogTitled } from '../SessionEditor/SessionEditor.testSupport';
 
-jest.mock('../feedback', () => ({
-    ...jest.requireActual('../feedback'),
-    feedback: { confirm: jest.fn(), toast: jest.fn() },
-}));
+/** The providers the app puts above the editor, so confirm/toast are real. */
+const FeedbackProviders = ({ children }: { children: React.ReactNode }) => (
+    <AntdApp>
+        <FeedbackContextBridge />
+        {children}
+    </AntdApp>
+);
+
+const renderEditor = (ui: React.ReactElement, options?: RenderOptions) =>
+    render(ui, { wrapper: FeedbackProviders, ...options });
 
 const createBoardForm = (
     container: HTMLDivElement,
@@ -32,7 +49,7 @@ const createBoardForm = (
         );
     };
 
-    render(<FormHarness />, { container });
+    renderEditor(<FormHarness />, { container });
     return formRef.current!;
 };
 
@@ -64,7 +81,9 @@ describe('EditKanbanForm board editor tab', () => {
     it.each([true, false])(
         'reopens on the Edit tab instead of Preview (isCreating=%s)',
         (isCreating) => {
-            const { rerender } = render(<EditorHarness visible={true} isCreating={isCreating} />);
+            const { rerender } = renderEditor(
+                <EditorHarness visible={true} isCreating={isCreating} />
+            );
 
             const previewTab = Array.from(document.body.querySelectorAll('[role="tab"]')).find(
                 (tab) => tab.textContent?.trim() === 'Preview'
@@ -149,7 +168,7 @@ describe('EditKanbanForm visibility toggle', () => {
 
     it('seeds the button from the board, flips it as a draft, and re-seeds on reopen', () => {
         const onSave = jest.fn();
-        const { rerender } = render(<Harness onSave={onSave} />);
+        const { rerender } = renderEditor(<Harness onSave={onSave} />);
 
         // The label names the action, so a visible board offers "Hide".
         fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
@@ -168,7 +187,7 @@ describe('EditKanbanForm visibility toggle', () => {
 
     it('saves the toggled value together with the other fields', async () => {
         const onSave = jest.fn();
-        render(<Harness onSave={onSave} />);
+        renderEditor(<Harness onSave={onSave} />);
 
         fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
             target: { value: 'Work' },
@@ -215,7 +234,7 @@ describe('EditKanbanForm focus', () => {
     // The name is the reason this dialog opens (a new board has nothing else,
     // an existing one is usually renamed).
     it.each([true, false])('focuses the name on open (isCreating=%s)', (isCreating) => {
-        const { rerender } = render(<Harness visible={false} isCreating={isCreating} />);
+        const { rerender } = renderEditor(<Harness visible={false} isCreating={isCreating} />);
 
         rerender(<Harness visible={true} isCreating={isCreating} />);
 
@@ -253,7 +272,7 @@ describe('EditKanbanForm delete', () => {
             );
         };
 
-        render(<Harness />);
+        renderEditor(<Harness />);
 
         const deleteButton = screen.getByRole('button', { name: /Delete/ });
 
@@ -261,19 +280,15 @@ describe('EditKanbanForm delete', () => {
             fireEvent.click(deleteButton);
         });
 
-        expect(feedback.confirm).toHaveBeenCalledTimes(1);
-        expect(feedback.confirm).toHaveBeenCalledWith(
-            expect.objectContaining({
-                title: expect.stringContaining('Work'),
-                onOk: expect.any(Function),
-            })
-        );
+        const dialog = dialogTitled('Delete board "Work"?');
+        expect(
+            within(dialog).getByText('Every list and card of this board will be deleted too.')
+        ).toBeTruthy();
         expect(onDelete).not.toHaveBeenCalled();
 
-        const { onOk } = (feedback.confirm as jest.Mock).mock.calls[0][0];
         await act(async () => {
-            onOk();
+            fireEvent.click(within(dialog).getByRole('button', { name: 'OK' }));
         });
-        expect(onDelete).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
     });
 });

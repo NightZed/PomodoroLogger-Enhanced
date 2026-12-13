@@ -3,7 +3,7 @@
 既有测试按 `testing.md` 整改过的记录。
 它不是规范，是工作账本：每个文件一行，说明这份测试已经按判据重写过——避免后来者以为整份文件都合规，或者重复整改。
 
-这里是**已完成**的一半。待清理的条目按测试文件记在 `.scratch/test-compliance/spec.md`（单文件，不拆票；没有待办时该目录删除）。
+这里是**已完成**的一半。新发现的待修复条目按测试文件记在 `.scratch/test-compliance/spec.md`（单文件，不拆票；修完清空即删目录），目前没有待办。
 修完后把一行移进下面的「已清理」，再从 scratch 删掉那一节；清空即删目录。
 不要顺手重写：行为改动和测试重构要能分开评审。
 
@@ -11,7 +11,7 @@
 
 - `src/renderer/components/History/SessionDayEditor.test.tsx`（2026-12-13）：`feedback` 与 `PomodoroNumView` 两个内部 mock 删除，改挂 `AntdApp` + `FeedbackContextBridge`；桑基图用例点真实的 `role="img"` 圆点（按开始时间命名），保存与丢弃都点真实弹窗的按钮并断言可见文案，失败提示断言 alert 弹窗（标题带错误详情）。`window.api` 在用例里替换后按原对象还原。
 - `src/renderer/components/Setting/DataRepairDialog.test.tsx`（2026-12-13）：`feedback`、`RestoreCardsDialog` 两个内部 mock 删除，改挂真实反馈层与带 `thunk` 的 store；确认弹窗点真实「Apply」按钮，成功 toast 与失败 alert 断言可见文案；「恢复单张卡片」改为在真实项目/列表选择器里走到 `moveCardToBoard`，断言被移动的卡片 id。`window.api` 同样按原对象还原。
-- `src/renderer/components/Kanban/BoardEditor.test.tsx`、`Kanban.form.test.tsx`、`Kanban.overview.test.tsx`、`Kanban.shortcuts.test.tsx`（2026-12-13）：四处 `antd/lib/input/TextArea` 的 `default: () => null` 替身删除，描述文本域改真实渲染。根因是 jsdom 把 CSS-in-JS 规则里的 `padding` / `border-width` 简写报告为空长属性，rc-component 的自适应高度把它们解析成 `NaN`；`test/jsdom-compat.js` 为 `<textarea>` 的计算样式补上 0 兜底，不再需要整组件的替身。
+- `src/renderer/components/Kanban/BoardEditor.test.tsx`、`Kanban.form.test.tsx`、`Kanban.overview.test.tsx`、`Kanban.shortcuts.test.tsx`（2026-12-13）：四处 `antd/lib/input/TextArea` 的 `default: () => null` 替身删除，描述文本域改真实渲染。根因是 jsdom 把 CSS-in-JS 规则里的 `padding` / `border-width` 简写报告为空长属性，rc-component 的自适应高度把它们解析成 `NaN`；`test/jsdom-compat.js` 为 `<textarea>` 的计算样式补上 0 兜底，不再需要整组件的替身；表单补一条描述输入后落进 `editBoard` 的断言。（2026-12-13 续：`BoardEditor.test.tsx` 的 `../feedback` mock 也删除，删除确认改点真实弹窗的 OK 并断言标题与正文。）
 
 - `src/renderer/components/Kanban/Card/LabelEditor.test.tsx`（2026-12-04）：编辑面板、建议下拉、选项与「Add」按钮改按 role 与可访问名称查询；「选项列表落在 chip 云 CSS 容器里」一条是 antd 内部类名断言，已删除（CSS 选择器的原因留在 `LabelSuggestDropdownStyle` 的注释里）。为让输入框有可访问名称，两个名字输入补了 `aria-label`。
 
@@ -19,7 +19,7 @@
 - `src/renderer/components/Kanban/Board/UnassignedPanel.test.tsx`（2026-12-06）：同一套内部 mock 删除；保存与放弃确认改点真实弹窗的按钮，toast 改断言可见文案；批量设卡、改项目用例改在选择器里点 `option`。
 - `src/renderer/components/Kanban/Board/ProjectlessSessionsPanel.test.tsx`（2026-12-06）：同上，项目选择与保存走真实弹窗。
 
-- `src/renderer/components/Timer/Timer.test.tsx`（2026-11-28）：monitor、sessionManager、iconMaker 三个替身删除，今日列表接内存库，托盘断言读 IPC payload。（2026-11-24：删圆点组件 mock；提示音用例改用 `justExpired()`。2026-12-13：模块级 `feedback` / `FEEDBACK_MESSAGES` mock 删除，`TimerHarness` 挂真实反馈层；停止确认改点真实弹窗的 Stop / Cancel 与「Don't remind me again」复选框，模式切换、提前结束、提示音与无项目启动的提示改断言可见文案。）
+- `src/renderer/components/Timer/Timer.test.tsx`（2026-11-28）：monitor、sessionManager、iconMaker 三个替身删除，今日列表接内存库，托盘断言读 IPC payload。（2026-11-24：删圆点组件 mock；提示音用例改用 `justExpired()`。2026-12-13：模块级 `feedback` / `FEEDBACK_MESSAGES` mock 删除，`TimerHarness` 挂真实反馈层；停止确认改点真实弹窗的 Stop / Cancel 与「Don't remind me again」复选框，模式切换、提前结束、提示音与无项目启动的提示改断言可见文案。2026-12-13 续：Hotkeys、Board、PomodoroTimeTreemap、AsyncWordCloud 四个内部替身也删除；Board 真实渲染并补 `Kanban.testSupport` 的布局测量，图表只剩第三方 `echarts-for-react` 一个替身（进度环的 antd ESM 边界另计），统计面板改按「Time Spent / Word Cloud」标题判断开合。）
 - `src/renderer/components/Setting/Setting.test.tsx`（2026-11-28）：`dbs` 与 `sessionManager` 替身删除，三个对话框真实渲染，`feedback` 文案不再手抄。（2026-11-25：滑块桩去掉 `data-testid`，数据检查断言文案与原因。）
 - `src/renderer/components/Kanban/List/List.test.tsx`（2026-11-26）：窗口用例改比较隐藏前后的可见卡片数量，预览用例改读三张卡片标题。
 - `src/renderer/components/Kanban/Card/Card.test.tsx`（2026-11-26）：悬停几何提成 `Card/hover.ts` 的纯函数，标签点击按文本定位。

@@ -12,30 +12,14 @@ import { DAY_THEME_ID, NIGHT_THEME_ID } from '../../theme/tokens';
 import { scaleMs, timeScale } from '../../../config';
 import { DEFAULT_SOUND_URL, soundUrl } from '../../sound';
 import { announceWindowHideIntent } from '../windowHideIntent';
+import { mockKanbanLayout, resetKanbanLayout } from '../Kanban/Kanban.testSupport';
 import { t } from '../../i18n';
 
-jest.mock('../Hotkeys', () => ({
-    __esModule: true,
-    default: ({ keyName }: any) => <div data-testid="hotkeys" data-keys={keyName} />,
-}));
-
 /**
- * The board stays a stand-in. Rendering it for real pulls in the list
- * virtualiser, which needs `Kanban.testSupport`'s layout mock before it can
- * measure a single card -- that harness exists for the kanban tests, and this
- * page never asserts anything about the board (the old `board` test id had no
- * readers either).
+ * echarts renders through canvas, which jsdom does not implement. That is the
+ * one boundary left here; the timer's own chart wrappers run for real.
  */
-jest.mock('../Kanban/Board', () => ({
-    __esModule: true,
-    default: () => <div data-testid="board" />,
-}));
-jest.mock('../Visualization/PomodoroTimeTreemap', () => ({
-    PomodoroTimeTreemap: () => <div data-testid="treemap" />,
-}));
-jest.mock('../Visualization/WordCloud', () => ({
-    AsyncWordCloud: () => <div data-testid="word-cloud" />,
-}));
+jest.mock('echarts-for-react', () => ({ __esModule: true, default: () => null }));
 /**
  * `antd/es/progress/Circle` is ESM; Jest's CommonJS runtime cannot load it, so
  * the ring cannot render here -- an environment boundary like canvas, not a
@@ -49,7 +33,7 @@ jest.mock('./Progress', () => ({
         if (mockProgressThrows) {
             throw new Error('progress exploded');
         }
-        return <div data-testid="progress">{children}</div>;
+        return <div>{children}</div>;
     },
 }));
 
@@ -123,6 +107,12 @@ const boards = {
     },
 };
 
+/** The lists the real board renders in the sider. */
+const lists = {
+    l1: { _id: 'l1', title: 'Todo', cards: [] },
+    l2: { _id: 'l2', title: 'Done', cards: [] },
+};
+
 const baseTimer = {
     isFocusing: true,
     isRunning: false,
@@ -193,7 +183,7 @@ const makeStore = (kanbanOverrides: any = {}) =>
         (value: any) => value,
         {
             timer: { boardId: undefined },
-            kanban: { boards, lists: {}, cards: {}, ...kanbanOverrides },
+            kanban: { boards, lists, cards: {}, ...kanbanOverrides },
         } as any,
         applyMiddleware(thunk) as any
     );
@@ -232,6 +222,25 @@ const renderTimer = async (
 const rerenderTimer = async (view: any, props: any) => {
     await act(async () => {
         view.rerender(<TimerHarness store={view.store} props={props} timerRef={view.ref} />);
+    });
+};
+
+/**
+ * The stats panel is open iff both chart sections are rendered. Their
+ * headings are what the user reads; the chart engines behind them are not
+ * part of the question.
+ */
+const expectStatsPanel = (view: any, open: boolean): void => {
+    for (const heading of ['Time Spent', 'Word Cloud']) {
+        const visible = view.queryByText(heading) !== null;
+        expect({ heading, visible }).toEqual({ heading, visible: open });
+    }
+};
+
+/** Opens the stats panel through the button the user clicks. */
+const openStatsPanel = async (view: any): Promise<void> => {
+    await act(async () => {
+        fireEvent.click(view.getByRole('button', { name: t('timer.controls.todayStats') }));
     });
 };
 
@@ -384,6 +393,9 @@ afterAll(() => {
 describe('Timer page', () => {
     beforeEach(async () => {
         jest.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') });
+        // The real board in the sider virtualises its lists; jsdom reports
+        // every box as 0x0 without this.
+        mockKanbanLayout();
         mockProgressThrows = false;
         failNextSessionFind = false;
         api.onTrayAction.mockReturnValue(jest.fn());
@@ -445,6 +457,7 @@ describe('Timer page', () => {
                 },
                 arcTo() {},
                 fillRect() {},
+                clearRect() {},
                 drawImage() {
                     drawing.push('image');
                 },
@@ -483,6 +496,7 @@ describe('Timer page', () => {
         jest.useRealTimers();
         jest.restoreAllMocks();
         jest.clearAllMocks();
+        resetKanbanLayout();
     });
 
     it('shows the configured focus and break durations while idle', async () => {
@@ -699,6 +713,14 @@ describe('Timer page', () => {
 
         expect(actions.setThemeId).toHaveBeenCalledWith(DAY_THEME_ID);
         expect(actions.setFollowSystemTheme).toHaveBeenCalledWith(false);
+    });
+
+    it('renders the focusing board in the sider', async () => {
+        const view = await renderTimer();
+
+        // The board is a real connected subtree now: the list title comes
+        // from the store fixtures, so a silent null or an empty store fails.
+        expect(view.getByText('Todo')).toBeTruthy();
     });
 
     it('switches between the normal and mini window', async () => {
@@ -1065,24 +1087,22 @@ describe('Timer page', () => {
     it('shows today sessions and opens the more panel', async () => {
         await insertSession({ startTime: Date.now() + 1000 });
         await insertSession({ startTime: Date.now() + 2000 });
-        const { container, getByText, queryByTestId } = await renderTimer();
+        const view = await renderTimer();
 
-        expect(queryByTestId('treemap')).toBeNull();
-        expect(container.querySelector('#more-timer-button')).not.toBeNull();
+        expectStatsPanel(view, false);
 
-        fireEvent.click(container.querySelector('#more-timer-button')!);
+        await openStatsPanel(view);
 
-        expect(getByText('Time Spent')).toBeTruthy();
-        expect(queryByTestId('treemap')).toBeTruthy();
-        expect(queryByTestId('word-cloud')).toBeTruthy();
+        expect(view.getByText('Time Spent')).toBeTruthy();
+        expectStatsPanel(view, true);
     });
 
     it('closes the open stats panel when switching to compact mode', async () => {
         await insertSession();
         const view = await renderTimer();
 
-        fireEvent.click(view.container.querySelector('#more-timer-button')!);
-        expect(view.queryByTestId('treemap')).toBeTruthy();
+        await openStatsPanel(view);
+        expectStatsPanel(view, true);
 
         const compactProps = {
             ...view.props,
@@ -1091,7 +1111,7 @@ describe('Timer page', () => {
         await rerenderTimer(view, compactProps);
         // The charts cannot fit the compact window, so the panel closes
         // instead of staying open-but-clipped.
-        expect(view.queryByTestId('treemap')).toBeNull();
+        expectStatsPanel(view, false);
 
         // Expanding back leaves the panel closed: the button toggles on from
         // a clean state instead of opening a panel that was never visible.
@@ -1100,15 +1120,15 @@ describe('Timer page', () => {
             timer: { ...compactProps.timer, compact: false },
         };
         await rerenderTimer(view, expandedProps);
-        expect(view.queryByTestId('treemap')).toBeNull();
+        expectStatsPanel(view, false);
     });
 
     it('closes the open stats panel when the window becomes the mini strip', async () => {
         await insertSession();
         const view = await renderTimer();
 
-        fireEvent.click(view.container.querySelector('#more-timer-button')!);
-        expect(view.queryByTestId('treemap')).toBeTruthy();
+        await openStatsPanel(view);
+        expectStatsPanel(view, true);
 
         const miniProps = {
             ...view.props,
@@ -1117,22 +1137,22 @@ describe('Timer page', () => {
         await rerenderTimer(view, miniProps);
         // The strip does not render the panel at all, so it must not come back
         // open when the window expands again.
-        expect(view.queryByTestId('treemap')).toBeNull();
+        expectStatsPanel(view, false);
 
         const expandedProps = {
             ...miniProps,
             timer: { ...miniProps.timer, minimize: false },
         };
         await rerenderTimer(view, expandedProps);
-        expect(view.queryByTestId('treemap')).toBeNull();
+        expectStatsPanel(view, false);
     });
 
     it('closes the open stats panel when the window goes to the tray', async () => {
         await insertSession();
         const view = await renderTimer();
 
-        fireEvent.click(view.container.querySelector('#more-timer-button')!);
-        expect(view.queryByTestId('treemap')).toBeTruthy();
+        await openStatsPanel(view);
+        expectStatsPanel(view, true);
 
         const trayProps = {
             ...view.props,
@@ -1141,15 +1161,14 @@ describe('Timer page', () => {
         await rerenderTimer(view, trayProps);
         // Nobody is looking: the treemap and the word cloud are released now,
         // not after the page-unload grace -- the Timer page never unmounts.
-        expect(view.queryByTestId('treemap')).toBeNull();
-        expect(view.queryByTestId('word-cloud')).toBeNull();
+        expectStatsPanel(view, false);
 
         const backProps = {
             ...trayProps,
             timer: { ...trayProps.timer, inTray: false },
         };
         await rerenderTimer(view, backProps);
-        expect(view.queryByTestId('treemap')).toBeNull();
+        expectStatsPanel(view, false);
     });
 
     it('closes the open stats panel before the window is handed over', async () => {
@@ -1160,23 +1179,22 @@ describe('Timer page', () => {
         await insertSession();
         const view = await renderTimer();
 
-        fireEvent.click(view.container.querySelector('#more-timer-button')!);
-        expect(view.queryByTestId('treemap')).toBeTruthy();
+        await openStatsPanel(view);
+        expectStatsPanel(view, true);
 
         act(() => announceWindowHideIntent());
 
-        expect(view.queryByTestId('treemap')).toBeNull();
-        expect(view.queryByTestId('word-cloud')).toBeNull();
+        expectStatsPanel(view, false);
     });
 
     it('expands the window and opens the stats panel when clicked in compact mode', async () => {
         await insertSession();
-        const { container, queryByTestId, actions } = await renderTimer({ compact: true });
+        const view = await renderTimer({ compact: true });
 
-        fireEvent.click(container.querySelector('#more-timer-button')!);
+        await openStatsPanel(view);
 
-        expect(actions.setCompact).toHaveBeenCalledWith(false);
-        expect(queryByTestId('treemap')).toBeTruthy();
+        expect(view.actions.setCompact).toHaveBeenCalledWith(false);
+        expectStatsPanel(view, true);
     });
 
     it('marks the mini window as confirming while the ending mask is up', async () => {
@@ -1429,8 +1447,16 @@ describe('Timer page', () => {
         const { ref, actions } = await renderTimer(
             { autoStartBreak: true },
             {
-                lists: { l1: { _id: 'l1', name: 'Doing', cards: ['c1'] } },
-                cards: { c1: { _id: 'c1' } },
+                lists: { l1: { _id: 'l1', title: 'Doing', cards: ['c1'] } },
+                cards: {
+                    c1: {
+                        _id: 'c1',
+                        title: 'Card',
+                        content: '',
+                        sessionIds: [],
+                        spentTimeInHour: { estimated: 0, actual: 0 },
+                    },
+                },
             }
         );
 

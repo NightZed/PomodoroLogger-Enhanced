@@ -8,8 +8,42 @@
 // second argument; every other call keeps the exact jsdom behaviour.
 const getComputedStyle = window.getComputedStyle.bind(window);
 
+/**
+ * jsdom reports the longhands of a `padding` / `border-width` shorthand set by
+ * a CSS class as empty strings; the UA defaults only appear when no rule sets
+ * the shorthand. rc-component's textarea autosize reads those longhands by name
+ * and adds the parsed values, so an empty string becomes `NaN`, which React then
+ * writes into `height` ("`NaN` is an invalid value for the `height` css style
+ * property"). A floor of zero keeps the measurement numeric without pretending
+ * to know the real box; the textarea is laid out by hand in production, never
+ * asserted on.
+ */
+const TEXTAREA_METRICS = {
+    'padding-top': '0px',
+    'padding-bottom': '0px',
+    'border-top-width': '0px',
+    'border-bottom-width': '0px',
+};
+
+const computedStyleFor = (element) => {
+    const style = getComputedStyle(element);
+    if (element.tagName !== 'TEXTAREA') {
+        return style;
+    }
+
+    return new Proxy(style, {
+        get(target, property) {
+            if (property === 'getPropertyValue') {
+                return (name) => target.getPropertyValue(name) || TEXTAREA_METRICS[name] || '';
+            }
+            const value = target[property];
+            return typeof value === 'function' ? value.bind(target) : value;
+        },
+    });
+};
+
 Object.defineProperty(window, 'getComputedStyle', {
     configurable: true,
     writable: true,
-    value: (element) => getComputedStyle(element),
+    value: (element) => computedStyleFor(element),
 });

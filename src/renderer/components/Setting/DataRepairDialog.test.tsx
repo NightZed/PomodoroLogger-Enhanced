@@ -1,26 +1,13 @@
 import * as React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { App as AntdApp } from 'antd';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { applyMiddleware, createStore } from 'redux';
+import { thunk } from 'redux-thunk';
 import { DataRepairDialog } from './DataRepairDialog';
+import { FeedbackContextBridge } from '../feedback/Feedback';
+import { dialogTitled } from '../SessionEditor/SessionEditor.testSupport';
 import type { DataIssuesReport } from '../../../shared/dataRepair';
-
-const mockToast = jest.fn();
-const mockAlert = jest.fn();
-const mockConfirm = jest.fn();
-jest.mock('../feedback', () => ({
-    feedback: {
-        toast: (...args: any[]) => mockToast(...args),
-        alert: (...args: any[]) => mockAlert(...args),
-        confirm: (...args: any[]) => mockConfirm(...args),
-        notice: jest.fn(),
-    },
-}));
-
-// The restore flow is a connected subtree; its own job (pick a board, then a
-// list, then call moveCardToBoard per card) is not what this file pins down.
-jest.mock('../Kanban/RestoreCardsDialog', () => ({
-    RestoreCardsDialog: ({ open, cardIds }: any) =>
-        open ? <div>{`restoring=${cardIds.join(',')}`}</div> : null,
-}));
 
 const report: DataIssuesReport = {
     detachedCards: [
@@ -49,15 +36,73 @@ const report: DataIssuesReport = {
 };
 
 const repairData = jest.fn();
+const moveCardToBoard = jest.fn();
 const applyRepair = jest.fn();
 const onRescan = jest.fn();
 const onClose = jest.fn();
 
+/** The restore picker is a connected subtree; give it a board to offer. */
+const boards = {
+    b1: {
+        _id: 'b1',
+        name: 'Alpha',
+        description: '',
+        lists: ['l1'],
+        focusedList: 'l1',
+        doneList: 'l1',
+        relatedSessions: [],
+        spentHours: 0,
+    },
+};
+const store = createStore(
+    (value: any) => value,
+    {
+        kanban: { boards, lists: { l1: { _id: 'l1', title: 'Todo', cards: [] } }, cards: {} },
+    } as any,
+    applyMiddleware(thunk) as any
+);
+
+/** The dialog with the providers the app gives it: real feedback and store. */
+const Harness = ({ report: value, ...overrides }: any) => (
+    <AntdApp>
+        <FeedbackContextBridge />
+        <Provider store={store}>
+            <DataRepairDialog
+                open
+                report={value}
+                onClose={onClose}
+                onRescan={onRescan}
+                applyRepair={applyRepair}
+                {...overrides}
+            />
+        </Provider>
+    </AntdApp>
+);
+
+const renderDialog = (value: DataIssuesReport = report, overrides: any = {}) =>
+    render(<Harness report={value} {...overrides} />);
+
+const applyButton = () => screen.getByRole('button', { name: /Apply to selected/ });
+
+/** Answers the real confirmation dialog, so the transaction actually fires. */
+const acceptConfirm = async () => {
+    fireEvent.click(
+        within(dialogTitled('Apply these fixes?')).getByRole('button', { name: 'Apply' })
+    );
+    await act(async () => {
+        await Promise.resolve();
+    });
+};
+
+/** The open confirmation dialog, read the way the user reads it. */
+const confirmText = () => dialogTitled('Apply these fixes?').textContent ?? '';
+
+const originalApi = (window as any).api;
+
 beforeEach(() => {
-    mockToast.mockClear();
-    mockAlert.mockClear();
-    mockConfirm.mockClear();
     repairData.mockReset();
+    moveCardToBoard.mockReset();
+    moveCardToBoard.mockResolvedValue({ updatedCards: {}, updatedLists: {}, updatedBoards: {} });
     applyRepair.mockClear();
     onRescan.mockClear();
     onClose.mockClear();
@@ -70,37 +115,13 @@ beforeEach(() => {
         removedMoves: 3,
         repairedRefs: 2,
     });
-    (window as any).api = { repairData };
+    (window as any).api = { ...originalApi, repairData, moveCardToBoard };
 });
 
-const renderDialog = (value: DataIssuesReport = report) =>
-    render(
-        <DataRepairDialog
-            open
-            report={value}
-            onClose={onClose}
-            onRescan={onRescan}
-            applyRepair={applyRepair}
-        />
-    );
-
-const applyButton = () => screen.getByRole('button', { name: /Apply to selected/ });
-
-/** Runs the confirmation dialog's OK action, so the transaction actually fires. */
-const acceptConfirm = async () => {
-    await act(async () => {
-        await mockConfirm.mock.calls[0][0].onOk();
-    });
-};
-
-/** Renders the confirmation body as text. */
-const confirmText = () => {
-    const content = mockConfirm.mock.calls[0][0].content;
-    const { container, unmount } = render(<>{content}</>);
-    const text = container.textContent ?? '';
-    unmount();
-    return text;
-};
+afterEach(() => {
+    (window as any).api = originalApi;
+    cleanup();
+});
 
 describe('DataRepairDialog', () => {
     it('starts with the old-deletion residue checked and accident cards unchecked', () => {
@@ -123,16 +144,7 @@ describe('DataRepairDialog', () => {
             appHours: { over: 12, under: 3 },
         };
 
-        render(
-            <DataRepairDialog
-                open
-                report={onlyHours}
-                onClose={onClose}
-                onRescan={onRescan}
-                applyRepair={applyRepair}
-                onOpenAppHours={onOpenAppHours}
-            />
-        );
+        renderDialog(onlyHours, { onOpenAppHours });
 
         expect(screen.getByText(/15 more pomodoros have app hours/)).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Calibrate app hours' }));
@@ -172,7 +184,11 @@ describe('DataRepairDialog', () => {
         });
         expect(applyRepair).toHaveBeenCalledWith(expect.objectContaining({ removedCards: ['c1'] }));
         expect(onRescan).toHaveBeenCalledTimes(1);
-        expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success' }));
+        expect(
+            await screen.findByText(
+                'Removed 1 card and 1 list, dropped 3 move records, repaired 2 references'
+            )
+        ).toBeTruthy();
     });
 
     it('confirms even when the selection only repairs references', () => {
@@ -194,7 +210,6 @@ describe('DataRepairDialog', () => {
 
         fireEvent.click(applyButton());
 
-        expect(mockConfirm).toHaveBeenCalledTimes(1);
         expect(repairData).not.toHaveBeenCalled();
         expect(confirmText()).toContain('1 reference');
     });
@@ -251,7 +266,7 @@ describe('DataRepairDialog', () => {
         expect(screen.getByText('goneSession ×3')).toBeTruthy();
     });
 
-    it('restores a single card from its row without deleting anything', () => {
+    it('restores a single card from its row without deleting anything', async () => {
         renderDialog();
 
         // The first row's button is the detached card's; the orphan card's is
@@ -259,7 +274,15 @@ describe('DataRepairDialog', () => {
         const restoreButtons = screen.getAllByRole('button', { name: 'Restore' });
         fireEvent.click(restoreButtons[0]);
 
-        expect(screen.getByText('restoring=c1')).toBeTruthy();
+        // The real picker opens, and answering it moves exactly that card.
+        fireEvent.click(screen.getByRole('option', { name: 'Alpha' }));
+        const picker = dialogTitled('Move to · Alpha');
+        fireEvent.click(within(picker).getByRole('button', { name: 'Restore' }));
+
+        await waitFor(() =>
+            expect(moveCardToBoard).toHaveBeenCalledWith({ cardId: 'c1', targetListId: 'l1' })
+        );
+        expect(repairData).not.toHaveBeenCalled();
     });
 
     it('disables applying when nothing is selected', () => {
@@ -331,15 +354,7 @@ describe('DataRepairDialog', () => {
             moves: { total: 0, cardCount: 0 },
             dangling: [],
         };
-        rerender(
-            <DataRepairDialog
-                open
-                report={next}
-                onClose={onClose}
-                onRescan={onRescan}
-                applyRepair={applyRepair}
-            />
-        );
+        rerender(<Harness report={next} />);
 
         const cardBox = screen.getByRole('checkbox', { name: '调研' }) as HTMLInputElement;
         expect(cardBox.checked).toBe(false);

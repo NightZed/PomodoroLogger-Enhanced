@@ -1,28 +1,18 @@
 import React from 'react';
-import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { App as AntdApp } from 'antd';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { applyMiddleware, createStore } from 'redux';
 import { thunk } from 'redux-thunk';
 import Timer from './Timer';
 import { dbs } from '../../dbs';
+import { FeedbackContextBridge } from '../feedback/Feedback';
+import { dialogTitled } from '../SessionEditor/SessionEditor.testSupport';
 import { DAY_THEME_ID, NIGHT_THEME_ID } from '../../theme/tokens';
 import { scaleMs, timeScale } from '../../../config';
 import { DEFAULT_SOUND_URL, soundUrl } from '../../sound';
 import { announceWindowHideIntent } from '../windowHideIntent';
 import { t } from '../../i18n';
-
-jest.mock('../feedback', () => ({
-    feedback: {
-        toast: jest.fn(),
-        confirm: jest.fn(() => ({ destroy: jest.fn() })),
-    },
-    FEEDBACK_MESSAGES: {
-        timer: {
-            cannotSwitchMode: 'cannot-switch',
-            finishTooEarly: (minutes: number) => `too-early-${minutes}`,
-        },
-    },
-}));
 
 jest.mock('../Hotkeys', () => ({
     __esModule: true,
@@ -208,6 +198,16 @@ const makeStore = (kanbanOverrides: any = {}) =>
         applyMiddleware(thunk) as any
     );
 
+/** The page with the providers the app gives it: real feedback and a store. */
+const TimerHarness = ({ store, props, timerRef }: any) => (
+    <AntdApp>
+        <FeedbackContextBridge />
+        <Provider store={store}>
+            <Timer {...props} ref={timerRef} />
+        </Provider>
+    </AntdApp>
+);
+
 const renderTimer = async (
     timerOverrides: any = {},
     kanbanOverrides: any = {},
@@ -224,23 +224,27 @@ const renderTimer = async (
     const store = makeStore(kanbanOverrides);
     let view: any;
     await act(async () => {
-        view = render(
-            <Provider store={store}>
-                <Timer {...props} ref={ref} />
-            </Provider>
-        );
+        view = render(<TimerHarness store={store} props={props} timerRef={ref} />);
     });
     return { ...view, ref, actions, props, store };
 };
 
 const rerenderTimer = async (view: any, props: any) => {
     await act(async () => {
-        view.rerender(
-            <Provider store={view.store}>
-                <Timer {...props} ref={view.ref} />
-            </Provider>
-        );
+        view.rerender(<TimerHarness store={view.store} props={props} timerRef={view.ref} />);
     });
+};
+
+/** Answers the real stop confirmation the way the user clicks it. */
+const answerStopDialog = (
+    button: 'Stop' | 'Cancel',
+    options: { dontRemind?: boolean } = {}
+): void => {
+    const dialog = dialogTitled('Stop this focus session?');
+    if (options.dontRemind) {
+        fireEvent.click(within(dialog).getByRole('checkbox', { name: "Don't remind me again" }));
+    }
+    fireEvent.click(within(dialog).getByRole('button', { name: button }));
 };
 
 /**
@@ -768,23 +772,15 @@ describe('Timer page', () => {
             targetTime: Date.now() + 60_000,
             warnBeforeStop: true,
         });
-        const { feedback } = require('../feedback');
 
         fireEvent.click(getByRole('button', { name: 'Stop' }));
 
         // The session must survive the click until the dialog is answered.
         expect(actions.stopTimer).not.toHaveBeenCalled();
-        expect(feedback.confirm).toHaveBeenCalledTimes(1);
+        const dialog = dialogTitled('Stop this focus session?');
+        expect(within(dialog).getByText(/Stopping discards the focus time/)).toBeTruthy();
 
-        const options = (feedback.confirm as jest.Mock).mock.calls[0][0];
-        expect(options).toMatchObject({
-            kind: 'warning',
-            title: 'Stop this focus session?',
-            checkbox: { label: "Don't remind me again" },
-        });
-
-        act(() => options.checkbox.onChange(true));
-        act(() => options.onOk());
+        answerStopDialog('Stop', { dontRemind: true });
 
         expect(actions.stopTimer).toHaveBeenCalledTimes(1);
         expect(actions.setWarnBeforeStop).toHaveBeenCalledWith(false);
@@ -796,13 +792,9 @@ describe('Timer page', () => {
             targetTime: Date.now() + 60_000,
             warnBeforeStop: true,
         });
-        const { feedback } = require('../feedback');
 
         fireEvent.click(getByRole('button', { name: 'Stop' }));
-        const options = (feedback.confirm as jest.Mock).mock.calls[0][0];
-
-        act(() => options.checkbox.onChange(true));
-        act(() => options.onCancel());
+        answerStopDialog('Cancel', { dontRemind: true });
 
         expect(actions.stopTimer).not.toHaveBeenCalled();
         // The check box is honoured even when the session is kept.
@@ -815,11 +807,10 @@ describe('Timer page', () => {
             targetTime: Date.now() + 60_000,
             warnBeforeStop: false,
         });
-        const { feedback } = require('../feedback');
 
         fireEvent.click(getByRole('button', { name: 'Stop' }));
 
-        expect(feedback.confirm).not.toHaveBeenCalled();
+        expect(screen.queryAllByRole('dialog')).toHaveLength(0);
         expect(actions.stopTimer).toHaveBeenCalledTimes(1);
     });
 
@@ -829,13 +820,17 @@ describe('Timer page', () => {
             targetTime: Date.now() + 60_000,
             warnBeforeStop: true,
         });
-        const { feedback } = require('../feedback');
         const trayHandler = api.onTrayAction.mock.calls[0][0];
 
-        act(() => trayHandler('stop'));
+        await act(async () => {
+            trayHandler('stop');
+            await Promise.resolve();
+        });
 
         // The discard is identical wherever the click came from.
-        expect(feedback.confirm).toHaveBeenCalledTimes(1);
+        expect(
+            within(dialogTitled('Stop this focus session?')).getByText(/Stopping discards/)
+        ).toBeTruthy();
         expect(actions.stopTimer).not.toHaveBeenCalled();
     });
 
@@ -846,13 +841,14 @@ describe('Timer page', () => {
             targetTime: Date.now() + 60_000,
             warnBeforeStop: true,
         });
-        const { feedback } = require('../feedback');
 
         fireEvent.click(getByRole('button', { name: 'Stop' }));
 
         // The mini strip is where a stray click is easiest; the dialog asks
         // through the shared feedback layer, which restores the window.
-        expect(feedback.confirm).toHaveBeenCalledTimes(1);
+        expect(
+            within(dialogTitled('Stop this focus session?')).getByText(/Stopping discards/)
+        ).toBeTruthy();
         expect(actions.stopTimer).not.toHaveBeenCalled();
     });
 
@@ -863,22 +859,20 @@ describe('Timer page', () => {
             targetTime: Date.now() + 60_000,
             warnBeforeStop: true,
         });
-        const { feedback } = require('../feedback');
 
         fireEvent.click(getByRole('button', { name: 'Stop' }));
 
         // A break records nothing, so there is no progress to protect.
-        expect(feedback.confirm).not.toHaveBeenCalled();
+        expect(screen.queryAllByRole('dialog')).toHaveLength(0);
         expect(actions.stopTimer).toHaveBeenCalledTimes(1);
     });
 
     it('does not ask when there is no session to discard', async () => {
         const { getByRole, actions } = await renderTimer({ warnBeforeStop: true });
-        const { feedback } = require('../feedback');
 
         fireEvent.click(getByRole('button', { name: 'Stop' }));
 
-        expect(feedback.confirm).not.toHaveBeenCalled();
+        expect(screen.queryAllByRole('dialog')).toHaveLength(0);
         expect(actions.stopTimer).toHaveBeenCalledTimes(1);
     });
 
@@ -888,10 +882,11 @@ describe('Timer page', () => {
             targetTime: Date.now() + 60_000,
             warnBeforeStop: true,
         });
-        const { feedback } = require('../feedback');
 
         fireEvent.click(view.getByRole('button', { name: 'Stop' }));
-        const modal = (feedback.confirm as jest.Mock).mock.results[0].value;
+        expect(
+            within(dialogTitled('Stop this focus session?')).getByText(/Stopping discards/)
+        ).toBeTruthy();
 
         // The clock can run out while the question is on screen; answering it
         // afterwards would discard the next session (automatic continuation).
@@ -900,7 +895,7 @@ describe('Timer page', () => {
             timer: { ...view.props.timer, isRunning: false, sessionEnding: true },
         });
 
-        expect(modal.destroy).toHaveBeenCalled();
+        expect(screen.queryAllByRole('dialog')).toHaveLength(0);
     });
 
     it('pauses or resumes from the tray and page hotkeys', async () => {
@@ -930,15 +925,14 @@ describe('Timer page', () => {
             isRunning: true,
             targetTime: Date.now() + 60000,
         });
-        const { feedback } = require('../feedback');
-
         act(() => ref.current!.onKeyDown('shift+s'));
 
         expect(actions.switchFocusRestMode).not.toHaveBeenCalled();
-        expect(feedback.toast).toHaveBeenCalledWith({
-            kind: 'warning',
-            content: 'cannot-switch',
-        });
+        expect(
+            await screen.findByText(
+                'Cannot switch modes while a session exists — finish or stop it first.'
+            )
+        ).toBeTruthy();
     });
 
     it('extends a running session without dropping it', async () => {
@@ -1311,17 +1305,12 @@ describe('Timer page', () => {
             // ahead, so nothing has been focused yet at any clock scale.
             targetTime: Date.now() + scaleMs(baseTimer.focusDuration * 1000),
         });
-        const { feedback } = require('../feedback');
-
         await act(async () => {
             await (ref.current as any).onFinishButtonClick();
         });
 
         expect(actions.setSessionEnding).not.toHaveBeenCalled();
-        expect(feedback.toast).toHaveBeenCalledWith({
-            kind: 'warning',
-            content: 'too-early-10',
-        });
+        expect(await screen.findByText('Focus at least for 10 minutes to finish')).toBeTruthy();
     });
 
     it('completes a break through the countdown and notifies the user', async () => {
@@ -1544,8 +1533,6 @@ describe('Timer page', () => {
             targetTime: Date.now() + 60_000,
             autoStartWork: true,
         });
-        const { feedback } = require('../feedback');
-
         await act(async () => {
             await (ref.current as any).onDone();
         });
@@ -1553,7 +1540,7 @@ describe('Timer page', () => {
 
         // Nobody may be in front of the window (mini / tray), so the warning
         // would hold up the session the switch promised to start.
-        expect(feedback.confirm).not.toHaveBeenCalled();
+        expect(screen.queryAllByRole('dialog')).toHaveLength(0);
         expect(actions.startTimer).toHaveBeenCalled();
     });
 
@@ -1700,12 +1687,11 @@ describe('Timer page', () => {
 
     it('falls back to the bundled chime when the file cannot be played', async () => {
         playbackFails = true;
-        const { feedback } = require('../feedback');
         // The fallback fails in this test as well; the page logs that on an
         // expected error path, which the console gate would otherwise fail.
         const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 
-        await renderTimer({
+        const view = await renderTimer({
             sessionEnding: true,
             isFocusing: false,
             iBreak: 1,
@@ -1723,11 +1709,9 @@ describe('Timer page', () => {
             soundUrl('C:\\sounds\\short.wav'),
             DEFAULT_SOUND_URL,
         ]);
-        expect(feedback.toast).toHaveBeenCalledTimes(1);
-        expect(feedback.toast).toHaveBeenCalledWith({
-            kind: 'warning',
-            content: 'Cannot play short.wav; the default chime is used instead.',
-        });
+        expect(
+            await view.findByText('Cannot play short.wav; the default chime is used instead.')
+        ).toBeTruthy();
 
         errorSpy.mockRestore();
     });
@@ -1752,20 +1736,16 @@ describe('Timer page', () => {
             boardId: undefined,
             warnBeforeFocusStart: true,
         });
-        const { feedback } = require('../feedback');
-
         act(() => ref.current!.onKeyDown('f5'));
 
-        const options = (feedback.confirm as jest.Mock).mock.calls[0][0];
-        expect(options).toMatchObject({
-            kind: 'warning',
-            title: 'No focusing project',
-            checkbox: { label: "Don't remind me again" },
-        });
+        const dialog = dialogTitled('No focusing project');
+        expect(
+            within(dialog).getByText(/The session cannot be linked to any project/)
+        ).toBeTruthy();
         expect(actions.startTimer).not.toHaveBeenCalled();
 
-        act(() => options.checkbox.onChange(true));
-        act(() => options.onOk());
+        fireEvent.click(within(dialog).getByRole('checkbox', { name: "Don't remind me again" }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'OK' }));
 
         expect(actions.startTimer).toHaveBeenCalled();
         expect(actions.setWarnBeforeFocusStart).toHaveBeenCalledWith(false);

@@ -4,7 +4,6 @@ import { Form, FormInstance } from 'antd';
 import { EditKanbanForm } from './BoardEditor';
 import { feedback } from '../feedback';
 
-jest.mock('antd/lib/input/TextArea', () => ({ __esModule: true, default: () => null }));
 jest.mock('../feedback', () => ({
     ...jest.requireActual('../feedback'),
     feedback: { confirm: jest.fn(), toast: jest.fn() },

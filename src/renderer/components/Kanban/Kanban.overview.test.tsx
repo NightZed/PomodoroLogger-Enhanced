@@ -8,8 +8,8 @@ import {
     resetKanbanLayout,
 } from './Kanban.testSupport';
 
-// Same two boundaries as the page tests (see Kanban.test.tsx): dnd needs a
-// real layout, and rc-textarea writes height: NaN under jsdom.
+// Same boundary as the page tests (see Kanban.test.tsx): dnd needs a real
+// layout to measure.
 jest.mock('@hello-pangea/dnd', () => ({
     DragDropContext: ({ children }: any) => <div>{children}</div>,
     Droppable: ({ children }: any) =>
@@ -27,7 +27,6 @@ jest.mock('@hello-pangea/dnd', () => ({
             { isDragging: false }
         ),
 }));
-jest.mock('antd/lib/input/TextArea', () => ({ __esModule: true, default: () => null }));
 
 describe('Kanban overview header', () => {
     beforeAll(mockKanbanLayout);

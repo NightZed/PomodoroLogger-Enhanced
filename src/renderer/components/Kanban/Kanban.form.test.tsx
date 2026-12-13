@@ -29,12 +29,6 @@ jest.mock('@hello-pangea/dnd', () => ({
         ),
 }));
 
-// rc-textarea measures a hidden textarea to size itself; jsdom has no line
-// metrics, so the real one writes `height: NaN` during the board editor's
-// force-rendered first paint. The description field is not what these tests
-// are about, and BoardEditor.test.tsx stubs it for the same reason.
-jest.mock('antd/lib/input/TextArea', () => ({ __esModule: true, default: () => null }));
-
 describe('Kanban board form', () => {
     beforeAll(mockKanbanLayout);
     afterAll(resetKanbanLayout);
@@ -87,11 +81,17 @@ describe('Kanban board form', () => {
         const name = screen.getByLabelText('Name') as HTMLInputElement;
         expect(name.value).toBe('Board One');
 
+        // The description is a real textarea now: editing it has to reach the
+        // save action, which is what removing the null stand-in bought.
+        const description = screen.getByRole('textbox', { name: 'Description' });
+        expect((description as HTMLTextAreaElement).value).toBe('New desc');
+        fireEvent.change(description, { target: { value: 'Edited desc' } });
+
         fireEvent.change(name, { target: { value: 'New Board' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
         await waitFor(() =>
-            expect(actions.editBoard).toHaveBeenCalledWith('b1', 'New Board', 'New desc', false)
+            expect(actions.editBoard).toHaveBeenCalledWith('b1', 'New Board', 'Edited desc', false)
         );
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 

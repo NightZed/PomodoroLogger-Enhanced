@@ -1,25 +1,14 @@
 import * as React from 'react';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { App as AntdApp } from 'antd';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { applyMiddleware, createStore } from 'redux';
 import { thunk } from 'redux-thunk';
 import { SessionDayEditor } from './SessionDayEditor';
-import { feedback } from '../feedback';
+import { FeedbackContextBridge } from '../feedback/Feedback';
+import { dialogTitled } from '../SessionEditor/SessionEditor.testSupport';
 import { cardReducer } from '../Kanban/Card/action';
 import type { PomodoroRecord } from '../../monitor/type';
-
-jest.mock('../feedback', () => ({
-    ...jest.requireActual('../feedback'),
-    feedback: { confirm: jest.fn(), toast: jest.fn(), alert: jest.fn() },
-}));
-
-// The dot is an SVG whose <title> repeats the row's time, which makes text
-// queries ambiguous; the editor only has to hand it the full record.
-jest.mock('../Timer/PomodoroNumView', () => ({
-    PomodoroNumView: ({ pomodoros, chooseRecord }: any) => (
-        <button onClick={() => chooseRecord(pomodoros[0])}>Sankey {pomodoros[0]._id}</button>
-    ),
-}));
 
 const board = (id: string, name: string, lists: string[]) => ({
     _id: id,
@@ -97,23 +86,33 @@ const renderEditor = (records: PomodoroRecord[]) => {
     const onSaved = jest.fn();
     const onClose = jest.fn();
     const view = render(
-        <Provider store={store}>
-            <SessionDayEditor open records={records} onClose={onClose} onSaved={onSaved} />
-        </Provider>
+        <AntdApp>
+            <FeedbackContextBridge />
+            <Provider store={store}>
+                <SessionDayEditor open records={records} onClose={onClose} onSaved={onSaved} />
+            </Provider>
+        </AntdApp>
     );
     return { ...view, store, onSaved, onClose };
 };
 
-/** Runs the confirm dialog's OK action, so the transaction actually fires. */
+/**
+ * Answers the real confirmation dialog the way the user does: the OK button
+ * inside the dialog that names the pending write.
+ */
 const acceptConfirm = async () => {
-    const options = (feedback.confirm as jest.Mock).mock.calls[0][0];
+    fireEvent.click(
+        within(dialogTitled('Apply these changes?')).getByRole('button', { name: 'OK' })
+    );
+    // The dialog awaits the transaction before it reports and closes.
     await act(async () => {
-        await options.onOk();
+        await Promise.resolve();
     });
 };
 
 describe('SessionDayEditor', () => {
     const applySessionEdits = jest.fn();
+    const originalApi = (window as any).api;
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -123,10 +122,13 @@ describe('SessionDayEditor', () => {
             updatedCards: {},
             updatedBoards: {},
         });
-        (window as any).api = { ...(window as any).api, applySessionEdits };
+        (window as any).api = { ...originalApi, applySessionEdits };
     });
 
-    afterEach(cleanup);
+    afterEach(() => {
+        (window as any).api = originalApi;
+        cleanup();
+    });
 
     it('lists the day with project and card names', () => {
         const view = renderEditor([record('s1', 9, 'b1'), record('s2', 10, 'b1')]);
@@ -143,7 +145,8 @@ describe('SessionDayEditor', () => {
         const records = [record('s1', 9, 'b1')];
         const view = renderEditor(records);
 
-        fireEvent.click(view.getByRole('button', { name: 'Sankey s1' }));
+        // The dot is the clickable element, named by the session start time.
+        fireEvent.click(view.getByRole('img', { name: '09:00' }));
 
         expect(view.store.getState().chosenRecord).toBe(records[0]);
     });
@@ -221,8 +224,13 @@ describe('SessionDayEditor', () => {
         fireEvent.click(view.getAllByRole('button', { name: 'Delete' })[0]);
         fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
 
+        const dialog = dialogTitled('Discard unsaved changes?');
+        expect(
+            within(dialog).getByText('Closing now loses the edits you have not saved.')
+        ).toBeTruthy();
+
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
         expect(view.onClose).not.toHaveBeenCalled();
-        expect(feedback.confirm).toHaveBeenCalledTimes(1);
     });
 
     // Regression: saving wrote the database only; the card column kept showing
@@ -257,7 +265,13 @@ describe('SessionDayEditor', () => {
         fireEvent.click(view.getByRole('button', { name: 'Save' }));
         await acceptConfirm();
 
-        expect(feedback.alert).toHaveBeenCalledTimes(1);
+        // The alert is on screen and can be acknowledged; dialogTitled throws
+        // when no open dialog by that name exists.
+        expect(
+            within(dialogTitled('Could not update pomodoros: boom')).getByRole('button', {
+                name: 'OK',
+            })
+        ).toBeTruthy();
         expect(view.onClose).not.toHaveBeenCalled();
     });
 });

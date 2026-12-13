@@ -32,12 +32,6 @@ jest.mock('@hello-pangea/dnd', () => ({
         ),
 }));
 
-// rc-textarea measures a hidden textarea to size itself; jsdom has no line
-// metrics, so the real one writes `height: NaN` during the board editor's
-// force-rendered first paint. The description field is not what these tests
-// are about, and BoardEditor.test.tsx stubs it for the same reason.
-jest.mock('antd/lib/input/TextArea', () => ({ __esModule: true, default: () => null }));
-
 describe('Kanban page shortcuts and search', () => {
     beforeAll(mockKanbanLayout);
     afterAll(resetKanbanLayout);

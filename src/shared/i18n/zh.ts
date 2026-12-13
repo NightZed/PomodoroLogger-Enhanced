@@ -267,6 +267,7 @@ export const zh: CatalogShape<typeof en> = {
             editTitle: '编辑',
             create: '创建',
             name: '名称',
+            description: '描述',
             nameRequired: '请输入看板名称！',
             nameTooLong: '名称最长 48 个字符',
             duplicate: (name: string): string => `看板「${name}」已存在`,

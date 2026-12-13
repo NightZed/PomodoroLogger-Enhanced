@@ -261,6 +261,7 @@ export const EditKanbanForm = (props: FormProps) => {
                                         <Form.Item name="description">
                                             <Input.TextArea
                                                 autoSize={{ minRows: 3, maxRows: 5 }}
+                                                aria-label={t('kanban.boardEditor.description')}
                                                 onKeyDown={onKeydown}
                                             />
                                         </Form.Item>

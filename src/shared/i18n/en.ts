@@ -288,6 +288,7 @@ export const en = {
             editTitle: 'Edit',
             create: 'Create',
             name: 'Name',
+            description: 'Description',
             nameRequired: 'Please input the name of board!',
             nameTooLong: 'Max length of name is 48',
             duplicate: (name: string): string => `Board "${name}" already exists`,

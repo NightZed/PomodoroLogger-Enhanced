@@ -20,9 +20,11 @@ export interface Props {
     appData: { name: string; value: number }[];
     /**
      * The real totals, before the per-entry rounding that produced the data
-     * arrays. Supplying them keeps the two titles (and the percentages) on the
-     * same denominator; without them the titles fall back to summing the
-     * arrays, which can be off by the entries that rounded to zero.
+     * arrays. Supplying them keeps the two titles in line with the calendar
+     * and the total badge; without them the titles fall back to summing the
+     * arrays, which can be off by the entries that rounded to zero. The block
+     * shares do not use these — they divide by the blocks the panel draws, so
+     * they add up to 100%.
      */
     projectTotal?: number;
     appTotal?: number;
@@ -137,24 +139,28 @@ const nodeValue = (params: any): number =>
 
 /**
  * ECharts' `{d}` percent placeholder is pie-series specific and stays empty
- * for treemaps, so each panel formats percentages against its own total.
+ * for treemaps, so each panel formats percentages against the sum of the
+ * blocks it draws. That sum is what the reader can add up on screen, so the
+ * shares close on 100%; dividing by the real total only leaked the 0.01 h
+ * rounding step as a few tenths of a percent of noise.
  * The hours sit next to the share so a block reads the spend without needing
  * a hover, and they use one decimal to match the panel totals above.
  * Blocks too small for two lines get ellipsized by the treemap's built-in
  * label truncation, which is what keeps a crowded period readable.
  */
-function labelFormatter(total: number) {
+function labelFormatter(blockSum: number) {
     return (params: any) => {
         const value = nodeValue(params);
-        return `${params.name}\n${value.toFixed(1)} h (${percentOf(value, total).toFixed(1)}%)`;
+        return `${params.name}\n${value.toFixed(1)} h (${percentOf(value, blockSum).toFixed(1)}%)`;
     };
 }
 
-function tooltipFormatter(projectTotal: number, appTotal: number) {
+/** Same denominator as the labels, so a block reads one share in both places. */
+function tooltipFormatter(projectBlockSum: number, appBlockSum: number) {
     return (params: any) => {
         const value = nodeValue(params);
-        const total = params.seriesIndex === 0 ? projectTotal : appTotal;
-        const percent = percentOf(value, total).toFixed(1);
+        const blockSum = params.seriesIndex === 0 ? projectBlockSum : appBlockSum;
+        const percent = percentOf(value, blockSum).toFixed(1);
         // `roundHours` absorbs the float drift of the merged "Others" sum
         // (0.1 + 0.2 = 0.30000000000000004). The label hides that behind
         // `toFixed(1)`, but the tooltip prints the value as-is.
@@ -165,22 +171,20 @@ function tooltipFormatter(projectTotal: number, appTotal: number) {
 /**
  * One rectangle per project/app, area proportional to hours spent, so the
  * panels scale to any number of entries without the labels colliding.
+ * For the application panel `data` is already the display data (small apps
+ * merged into "Others"); `blockSum` is its total either way, so the labels
+ * and the tooltip divide by the same number.
  */
 function treemapSeries(
     name: string,
     data: { name: string; value: number }[],
+    blockSum: number,
     position: { left: number | string; top: number; right: number | string; bottom: number },
     tokens: ThemeTokens,
     width: number,
     height: number,
-    panelTotal: number,
-    showAllApplications = false,
     colorOf?: ProjectColorOf
 ): SeriesOption {
-    const displayData =
-        name === APP_SERIES_NAME
-            ? getApplicationDisplayData(data, width, height, showAllApplications)
-            : data;
     const colors =
         tokens.treemapColors ??
         (tokens.base === 'dark' ? NIGHT_TREEMAP_COLORS : DAY_TREEMAP_COLORS);
@@ -188,8 +192,8 @@ function treemapSeries(
     // projects that swap ranks must not swap colors.
     const coloredData =
         colorOf === undefined
-            ? displayData
-            : displayData.map((item) => ({ ...item, itemStyle: { color: colorOf(item.name) } }));
+            ? data
+            : data.map((item) => ({ ...item, itemStyle: { color: colorOf(item.name) } }));
 
     return {
         name,
@@ -204,7 +208,7 @@ function treemapSeries(
         roam: false,
         nodeClick: false,
         breadcrumb: { show: false },
-        squareRatio: getSquareRatio(displayData, width, height),
+        squareRatio: getSquareRatio(data, width, height),
         levels: [
             {
                 color: colors,
@@ -215,10 +219,7 @@ function treemapSeries(
         ],
         label: {
             show: true,
-            // Percentages use the panel's real total, so blocks that rounded
-            // away are visible as the missing share instead of silently
-            // inflating every other block to 100%.
-            formatter: labelFormatter(panelTotal),
+            formatter: labelFormatter(blockSum),
             color: tokens.text,
             fontSize: 12,
             lineHeight: 16,
@@ -258,6 +259,18 @@ export function getOption(
     const panelHeight = Math.max(0, height - PANEL_TOP);
     const projectTotal = props.projectTotal ?? sumHours(props.projectData);
     const appTotal = props.appTotal ?? sumHours(props.appData);
+    // Small apps merge into "Others", which moves hours between blocks but
+    // never out of the panel. The panels and their sums are computed once here
+    // so the labels and the tooltip divide by the same number.
+    const projectBlocks = props.projectData;
+    const appBlocks = getApplicationDisplayData(
+        props.appData,
+        panelWidth,
+        panelHeight,
+        props.showAllApplications ?? false
+    );
+    const projectBlockSum = sumHours(projectBlocks);
+    const appBlockSum = sumHours(appBlocks);
     const panelTitle = {
         textStyle: { color: tokens.text, fontSize: 14 },
         subtextStyle: { color: tokens.textSecondary, fontSize: 12 },
@@ -291,7 +304,7 @@ export function getOption(
             trigger: 'item',
             // The tooltip is rendered as HTML, so it can use the `--pl-*` CSS
             // custom properties directly because the tooltip is rendered as HTML.
-            formatter: tooltipFormatter(projectTotal, appTotal),
+            formatter: tooltipFormatter(projectBlockSum, appBlockSum),
             backgroundColor: 'var(--pl-bg-elevated)',
             borderColor: 'var(--pl-border)',
             textStyle: {
@@ -302,24 +315,22 @@ export function getOption(
         series: [
             treemapSeries(
                 PROJECT_SERIES_NAME,
-                props.projectData,
+                projectBlocks,
+                projectBlockSum,
                 { left: 0, top: PANEL_TOP, right: PANEL_DIVIDE, bottom: 0 },
                 tokens,
                 panelWidth,
                 panelHeight,
-                projectTotal,
-                false,
                 projectColorOf
             ),
             treemapSeries(
                 APP_SERIES_NAME,
-                props.appData,
+                appBlocks,
+                appBlockSum,
                 { left: PANEL_DIVIDE, top: PANEL_TOP, right: 0, bottom: 0 },
                 tokens,
                 panelWidth,
-                panelHeight,
-                appTotal,
-                props.showAllApplications
+                panelHeight
             ),
         ],
     };

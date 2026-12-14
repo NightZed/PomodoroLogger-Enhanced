@@ -14,9 +14,9 @@ export interface TimeSpentData {
      * panel titles disagree: a day of 27 × 25 minutes is exactly 11.25 h, yet
      * the entries can add up to 11.249999999999995, and `toFixed(1)` then
      * prints 11.2 next to the calendar's 11.3. They can also lose a few
-     * minutes when short-lived apps round to 0 and are dropped. The titles and
-     * the percentage denominators use these values instead; the blocks keep
-     * the rounded ones.
+     * minutes when short-lived apps round to 0 and are dropped. The titles use
+     * these values instead; the blocks, and the shares between them, keep the
+     * rounded ones.
      */
     projectTotal?: number;
     appTotal?: number;

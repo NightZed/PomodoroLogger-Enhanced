@@ -53,11 +53,37 @@ describe('TimeTreemap option', () => {
 
         expect(option.title[0].subtext).toBe('11.3 h');
         expect(option.title[1].subtext).toBe('11.3 h');
+    });
 
-        // Percentages use the real total too, so the dropped apps show up as
-        // a missing share instead of inflating every block to 100%.
-        const label = option.series[1].label.formatter({ name: 'Code', value: 11.19 });
-        expect(label).toBe('Code\n11.2 h (99.5%)');
+    it('divides the shares by the blocks so they add up to 100%', () => {
+        // Regression: dividing by the real total printed 50.0% + 49.8% = 99.8%
+        // while the blocks themselves add up to 22.45 h.
+        const projectData = [
+            { name: 'A', value: 11.25 },
+            { name: 'B', value: 11.2 },
+        ];
+        const option = getOption(props({ projectData, projectTotal: 22.5 }), dayTokens) as any;
+        const label = option.series[0].label.formatter;
+
+        expect(label({ name: 'A', value: 11.25 })).toBe('A\n11.3 h (50.1%)');
+        expect(label({ name: 'B', value: 11.2 })).toBe('B\n11.2 h (49.9%)');
+    });
+
+    it('gives a block the same share in its label and its tooltip', () => {
+        // If the two ever sum the panel separately, differing addition order
+        // can land on either side of a x.x5 rounding boundary.
+        const projectData = [
+            { name: 'A', value: 11.25 },
+            { name: 'B', value: 11.2 },
+        ];
+        const option = getOption(props({ projectData, projectTotal: 22.5 }), dayTokens) as any;
+
+        expect(option.series[0].label.formatter({ name: 'A', value: 11.25 })).toBe(
+            'A\n11.3 h (50.1%)'
+        );
+        expect(
+            option.tooltip.formatter({ seriesIndex: 0, name: 'A', value: 11.25, marker: '' })
+        ).toBe('A: 11.25 h (50.1%)');
     });
 
     it('falls back to the entry sum when no totals are supplied', () => {
@@ -157,7 +183,7 @@ describe('TimeTreemap option', () => {
         expect(option.title[1].subtext).toBe(`${APP_TOTAL.toFixed(1)} h (25)`);
     });
 
-    it('labels each block with its hours and share of the panel total', () => {
+    it('labels each block with its hours and share of the panel’s blocks', () => {
         const option = getOption(props(), dayTokens) as any;
         const projectLabel = option.series[0].label.formatter;
         const appLabel = option.series[1].label.formatter;
@@ -169,9 +195,9 @@ describe('TimeTreemap option', () => {
         expect(appLabel({ name: 'Code', value: 25 })).toBe('Code\n25.0 h (62.5%)');
     });
 
-    it('computes the label percent against each panel’s own total', () => {
-        // Both panels happen to total 40 h in `props()`; make them differ so
-        // a formatter that mixed the two totals would fail.
+    it('computes the label percent against each panel’s own blocks', () => {
+        // Both panels happen to sum to 40 h in `props()`; make them differ so
+        // a formatter that mixed the two sums would fail.
         const option = getOption(
             props({ projectData: [{ name: 'Solo', value: 20 }] }),
             dayTokens
@@ -191,7 +217,7 @@ describe('TimeTreemap option', () => {
         );
     });
 
-    it('shows hours and percent in the tooltip against the right panel total', () => {
+    it('shows hours and percent in the tooltip against the right panel’s blocks', () => {
         const option = getOption(
             props({ projectData: [{ name: 'Solo', value: 20 }] }),
             dayTokens

@@ -14,6 +14,7 @@ import {
     resetSettingsToDefaults,
     startTimer,
     timerFinished,
+    stopTimer,
     TimerState,
 } from './action';
 import { getFocusStartWarning, getFocusStartWarningIfEnabled } from './focusStartWarning';
@@ -158,6 +159,23 @@ describe('Reducer', () => {
         expect(state.focusDuration).toBe(100);
         state = reducer(state, setRestDuration(123));
         expect(state.restDuration).toBe(123);
+    });
+
+    // Regression: the saved record and progress read the live setting, so
+    // changing focus duration mid-session rewrote the session that had
+    // already started with another length.
+    it('keeps a running session on the duration it started with', () => {
+        let state = reducer({ ...defaultState, focusDuration: 25 * 60 }, startTimer());
+        expect(state.sessionDuration).toBe(25 * 60);
+
+        state = reducer(state, setFocusDuration(40 * 60));
+        expect({
+            live: state.focusDuration,
+            session: state.sessionDuration,
+        }).toEqual({ live: 40 * 60, session: 25 * 60 });
+
+        state = reducer(state, stopTimer());
+        expect(reducer(state, startTimer()).sessionDuration).toBe(40 * 60);
     });
 
     it('guards the Finish button with a configurable minimum of 25 minutes', () => {

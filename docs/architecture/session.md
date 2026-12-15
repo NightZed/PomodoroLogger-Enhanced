@@ -8,6 +8,8 @@
 
 番茄结束时由主进程 `recordFinishedSession`（`src/main/db/finishedSession.ts`）在一条事务里写入会话行、看板汇总与卡片归属，失败整笔回滚、不挂卡，渲染层用 `applyFinishedSession` 替换事务返回的行。
 
+会话开始时 `startTimer` 把当时的时长快照进 `TimerState.sessionDuration`。运行中改设置页的专注/休息时长只影响下一场：落库的 `spentTimeInHour`、进度环、已用时间与 Finish 最短专注判定都读这份快照，不能回头读实时的 `focusDuration`——否则中途调长/调短设置，已跑的那场记录会按新值写，和实际目标时长对不上。
+
 ## 停止会话
 
 用户主动停止（页面按钮、迷你窗、托盘菜单）统一走 `Timer.requestStop`：专注会话还在时按 `warnBeforeStop` 先弹确认，勾选「不再提醒」后无论确认还是取消，都会把该设置写成 `false`。对话框打开期间会话自然结束的话，`componentDidUpdate` 会把它销毁——此时再点「确定」会停掉自动衔接起来的下一场。休息与空闲不确认，它们没有可丢的记录。

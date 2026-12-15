@@ -698,6 +698,7 @@ class Timer extends Component<Props, State> {
             'sessionEnding',
             // The Finish entry names the minimum it enforces.
             'focusDuration',
+            'sessionDuration',
             'minFinishDuration',
             'language',
         ];
@@ -842,7 +843,7 @@ class Timer extends Component<Props, State> {
         }
 
         const leftTime = `${to2digits(Math.floor(sec / 60))}:${to2digits(sec % 60)}`;
-        const totalSeconds = this.getDuration() + this.extendedTimeInMinute * 60;
+        const totalSeconds = this.currentSessionDuration() + this.extendedTimeInMinute * 60;
         const percent = progressPercent(timeSpan, scale, totalSeconds);
         // Both dials move in fixed steps rather than on the exact percentage:
         // the ring so a short session turns proportionally faster than a long
@@ -1170,6 +1171,20 @@ class Timer extends Component<Props, State> {
     };
 
     /**
+     * The nominal duration of the session currently on the clock.
+     *
+     * The settings page can change a duration while a session is already
+     * running, but `startTimer` anchored `targetTime` to the value configured
+     * at that moment. Progress, elapsed time, the Finish guard and the saved
+     * record all belong to that session and must read its snapshot; the live
+     * setting only applies to the next session. Falls back to the live setting
+     * for states built without a snapshot.
+     */
+    private currentSessionDuration = () => {
+        return this.props.timer.sessionDuration ?? this.getDuration();
+    };
+
+    /**
      * Reset the display only: default left time, zero progress, tray icon. The
      * session itself is untouched -- `onPause` keeps it, `onStop` discards it.
      *
@@ -1394,7 +1409,7 @@ class Timer extends Component<Props, State> {
 
         const thisSession = this.monitor.sessionData;
         if (!isRotten) {
-            thisSession.spentTimeInHour = this.props.timer.focusDuration / 3600;
+            thisSession.spentTimeInHour = this.currentSessionDuration() / 3600;
         } else {
             const elapsedTimeInSec = this.getElapsedTimeInSecond();
             thisSession.spentTimeInHour = elapsedTimeInSec / 3600;
@@ -1437,7 +1452,6 @@ class Timer extends Component<Props, State> {
     }
 
     private getElapsedTimeInSecond() {
-        const { isFocusing } = this.props.timer;
         const now = new Date().getTime();
         // Remaining wall ms through the shared helper: while paused it reads
         // the frozen `leftTime`, not the stale `targetTime - now` -- the old
@@ -1446,7 +1460,7 @@ class Timer extends Component<Props, State> {
         // the pause into a rotten record's `spentTimeInHour` (see
         // `sessionRemainingMs`).
         const timeSpan = sessionRemainingMs(this.props.timer, now);
-        const duration = this.getDuration(isFocusing);
+        const duration = this.currentSessionDuration();
         // Nominal seconds elapsed: the raw span is wall time and has to be
         // scaled back before subtracting from the nominal duration (see
         // `elapsedSeconds`).
@@ -1814,7 +1828,7 @@ class Timer extends Component<Props, State> {
     };
 
     private onFinishButtonClick = async () => {
-        const { isFocusing, minFinishDuration, focusDuration } = this.props.timer;
+        const { isFocusing, minFinishDuration } = this.props.timer;
         if (!isFocusing) {
             return this.onDone(false);
         }
@@ -1831,7 +1845,10 @@ class Timer extends Component<Props, State> {
         // `getElapsedTimeInSecond` and matches what `onSessionConfirmed` later
         // writes into `spentTimeInHour`), so extending can never make Finish
         // unavailable again.
-        const minFinish = effectiveMinFinishDuration(minFinishDuration, focusDuration);
+        const minFinish = effectiveMinFinishDuration(
+            minFinishDuration,
+            this.currentSessionDuration()
+        );
         const eTime = focusedSeconds(this.getElapsedTimeInSecond(), this.extendedTimeInMinute);
         if (isFinishTooEarly(eTime, minFinish)) {
             feedback.toast({

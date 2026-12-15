@@ -1248,6 +1248,43 @@ describe('Timer page', () => {
         }).toEqual({ saved: true, cardId: 'no card' });
     });
 
+    // Regression: the saved record read the live `focusDuration`, so raising
+    // the focus setting while a session ran made it save the new length.
+    it('records the duration a session started with after the focus setting changes', async () => {
+        const view = await renderTimer({ minimize: true, sessionDuration: 25 * 60 });
+        await act(async () => {
+            view.ref.current!.onStart();
+            jest.advanceTimersByTime(1000);
+            await Promise.resolve();
+        });
+
+        const raised = {
+            ...view.props,
+            timer: {
+                ...view.props.timer,
+                isRunning: true,
+                focusDuration: 40 * 60,
+                sessionDuration: 25 * 60,
+                targetTime: justExpired(),
+            },
+        };
+        await rerenderTimer(view, raised);
+        await act(async () => {
+            jest.advanceTimersByTime(1000);
+            await Promise.resolve();
+        });
+        expect(view.actions.setSessionEnding).toHaveBeenCalledWith(true);
+
+        await rerenderTimer(view, {
+            ...raised,
+            timer: { ...raised.timer, sessionEnding: true },
+        });
+        await confirmFromMiniStrip(view.getByRole('button', { name: 'Finish' }));
+
+        const [record] = view.actions.timerFinished.mock.calls[0] ?? [];
+        expect(record?.spentTimeInHour).toBe((25 * 60) / 3600);
+    });
+
     it('resumes a paused session instead of starting a new one', async () => {
         const { ref, actions } = await renderTimer({
             isRunning: false,

@@ -388,6 +388,8 @@ export interface TrayState extends SessionState {
     sessionEnding: boolean;
     /** Focus length in seconds; caps the minimum in `finishLabel`. */
     focusDuration: number;
+    /** Duration the running session started with, when one exists. */
+    sessionDuration?: number;
     /** Configured minimum finish duration in seconds (`Setting.minFinishDuration`). */
     minFinishDuration: number;
 }
@@ -434,8 +436,14 @@ export function trayMenuItems(timer: TrayState): TrayMenuItem[] {
     // Windows menu has no tooltip, so the reason has to live in the label. It
     // stays the same for the whole session (no per-tick rebuild) and the entry
     // remains clickable -- clicking too early is answered by the page's toast.
+    // A running focus session keeps the duration it started with; a break's
+    // snapshot is a break length, so only focus sessions may use it here.
+    const focusDuration =
+        timer.isFocusing && timer.sessionDuration != null
+            ? timer.sessionDuration
+            : timer.focusDuration;
     const finishMinutes = Math.round(
-        effectiveMinFinishDuration(timer.minFinishDuration, timer.focusDuration) / 60
+        effectiveMinFinishDuration(timer.minFinishDuration, focusDuration) / 60
     );
 
     return [

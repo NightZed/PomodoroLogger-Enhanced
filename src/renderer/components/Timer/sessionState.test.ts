@@ -395,6 +395,33 @@ describe('trayMenuItems', () => {
         expect(menuOf(state({ minFinishDuration: 0 })).finish.label).toBe('Finish');
     });
 
+    // Regression: changing focus duration mid-session used to rewrite the
+    // label of the session that was already running.
+    it('caps the Finish minimum by the duration the session started with', () => {
+        // A 25 minute session whose focus setting was raised to 60 mid-session
+        // still cannot run longer than 25, so the label has to keep saying 25.
+        expect(
+            menuOf(
+                state({
+                    focusDuration: 60 * 60,
+                    sessionDuration: 25 * 60,
+                    minFinishDuration: 30 * 60,
+                })
+            ).finish.label
+        ).toBe('Finish (25min)');
+        // A break's snapshot is the break length; it must not shrink the
+        // focus minimum shown in the menu.
+        expect(
+            menuOf(
+                state({
+                    isFocusing: false,
+                    focusDuration: 25 * 60,
+                    sessionDuration: 5 * 60,
+                })
+            ).finish.label
+        ).toBe('Finish (10min)');
+    });
+
     it('keeps the Start entries under the ending mask and greys the rest', () => {
         const menu = menuOf(
             state({ isFocusing: false, targetTime: 1560000000000, sessionEnding: true })

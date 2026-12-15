@@ -253,6 +253,13 @@ export interface TimerState extends Setting {
     chosenRecord?: PomodoroRecord;
     targetTime?: number;
     leftTime?: number;
+    /**
+     * Nominal seconds of the session currently on the clock, snapshotted by
+     * `startTimer`. Changing a duration setting while a session is running
+     * must not rewrite that session's record, progress or Finish guard; the
+     * new value only applies from the next session.
+     */
+    sessionDuration?: number;
     isFocusing: boolean;
     isRunning: boolean;
     /**
@@ -309,6 +316,7 @@ export const defaultState: TimerState = {
     wallpaperDataUrl: undefined,
     customThemes: undefined,
     targetTime: undefined,
+    sessionDuration: undefined,
     iBreak: 0,
     isRunning: false,
     isFocusing: true,
@@ -333,6 +341,7 @@ export const uiStateNames = [
     'chosenRecord',
     'targetTime',
     'leftTime',
+    'sessionDuration',
     'isFocusing',
     'isRunning',
     'sessionEnding',
@@ -955,7 +964,12 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
             // `scaleMs` is the identity in production and divides by
             // DEBUG_TIME_SCALE elsewhere -- the very branch this used to spell out
             // inline; see the time scale contract in `config.ts`.
-            return { ...state, isRunning: true, targetTime: now + scaleMs(duration * 1000) };
+            return {
+                ...state,
+                isRunning: true,
+                targetTime: now + scaleMs(duration * 1000),
+                sessionDuration: duration,
+            };
         })
         .addCase(pauseTimer, (state) => ({
             ...state,
@@ -970,6 +984,7 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
         .addCase(stopTimer, (state) => ({
             ...state,
             leftTime: undefined,
+            sessionDuration: undefined,
             isRunning: false,
             targetTime: undefined,
         }))
@@ -978,6 +993,7 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
                 ...state,
                 isRunning: false,
                 targetTime: undefined,
+                sessionDuration: undefined,
                 isFocusing: !state.isFocusing,
                 iBreak: state.iBreak + (state.isFocusing ? 1 : 0),
                 leftTime: undefined,
@@ -1039,6 +1055,7 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
             ...state,
             isFocusing: !state.isFocusing,
             leftTime: undefined,
+            sessionDuration: undefined,
             targetTime: undefined,
             isRunning: false,
         }))
@@ -1126,6 +1143,7 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
             // dev clock compresses (see `scaleMs`), so +5 lasts 2.5 seconds
             // outside production instead of a flat second or a real 5 minutes.
             targetTime: new Date().getTime() + scaleMs(payload * 1000),
+            sessionDuration: state.sessionDuration ?? state.focusDuration,
             isFocusing: true,
             isRunning: true,
         }))

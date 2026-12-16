@@ -356,6 +356,10 @@ export function assertTrayMenuItems(value: unknown): TrayMenuItem[] {
     return items as TrayMenuItem[];
 }
 
+export function assertTrayTooltip(value: unknown): string {
+    return assertString(value, 'tray tooltip', 200);
+}
+
 export function assertTrayIconPayload(value: unknown): TrayIconPayload {
     const payload = assertPlainObject(value, 'tray icon');
     assertString(payload.src, 'tray icon.src', 5 * 1024 * 1024);

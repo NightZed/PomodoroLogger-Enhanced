@@ -171,6 +171,7 @@ const api: ExposedAPI = {
     checkUpdate: () => send(IpcEventName.CheckUpdate),
     installUpdate: () => send(IpcEventName.InstallUpdate),
     setTrayImage: (payload: TrayIconPayload) => send(IpcEventName.SetTray, payload),
+    setTrayTooltip: (tooltip: string) => send(IpcEventName.SetTrayTooltip, tooltip),
     openExternal: (url: string) => send(IpcEventName.OpenExternal, url),
     setNativeTheme: (source) => send(IpcEventName.SetNativeTheme, source),
     setLanguage: (language) => send(IpcEventName.SetLanguage, language),

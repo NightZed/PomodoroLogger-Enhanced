@@ -103,13 +103,26 @@ planPageUnload(page, mode, { currentTab, unloadOnCloseToTray }): {
 
 开关打开时等同托盘右键「打开」：窗口按关闭时的档位恢复——迷你条仍是迷你条，紧凑仍是 370×490，普通窗口保持用户调过的尺寸——不会额外切成普通窗口。
 
-托盘只有两个通道：变成确认用水果的托盘图标，和受 `desktopNotification` 控制的原生通知。遮罩不出现、窗口也不回来，用户可以在托盘菜单点 Start，先确认这次会话再开始下一次。
+托盘在会话结束时的提示：变成确认用水果的托盘图标、悬浮提示里的「专注结束，等待确认」/「短休结束，等待确认」/「长休结束，等待确认」，以及受 `desktopNotification` 控制的原生通知。遮罩不出现、窗口也不回来，用户可以在托盘菜单点 Start，先确认这次会话再开始下一次。
 
 自动衔接（`autoStartWork` / `autoStartBreak`）没有确认态：`sessionEnding` 不置位，遮罩、迷你确认按钮和确认用托盘图标都不出现，托盘图标由下一场会话直接接管。普通 / 紧凑窗口也不会被拉到前台（不发出 `focusOnWindow`），只有 `openWindowOnSessionEnd` 打开时才按原档位恢复。确认与启动的细节见 `session.md`。
 
 主进程的 `FocusOnWindow` 默认拒绝托盘里的 reveal，调用方必须带 `revealFromTray: true`（就是那个设置）才执行。渲染层的 `inTray` 副本可能落后一次推送，而「不该把窗口拉回来」这个方向不能赌它已经同步。
 
 迷你、紧凑、普通保持原行为：迷你走 `MiniLogger` 的确认态，其余走 `TimerMask`；自动衔接打开时三者也都不进确认态。
+
+## 托盘悬停提示
+
+托盘图标的悬浮提示同时是它的可访问名称，不能只显示应用名。渲染层（`Timer.syncTrayTooltip`）用 `sessionState.trayTooltip` 从当前状态和语言生成完整文案，通过 `IpcEventName.SetTrayTooltip` 发给主进程的 `setTrayTooltip`（`setToolTip`）。
+
+- 空闲（无会话）只显示 `app.title`。
+- 专注运行 / 暂停：`专注中 · 剩余 24 分钟` / `专注已暂停 · 剩余 24 分钟`；英文 `Focus · 24 min left` / `Focus paused · 24 min left`。
+- 休息按 `iBreak % LONG_BREAK_INTERVAL === 0` 分为长休与短休，两者都要区分：`短休中 · 剩余 5 分钟` / `长休已暂停 · 剩余 15 分钟`。
+- 结束遮罩下显示 `专注结束，等待确认` / `短休结束，等待确认` / `长休结束，等待确认`，配合水果图标说明是哪一场结束。
+- 剩余时间取倒计时显示的整分钟（向下取整），与图标上的分钟数字一致；最后一分钟显示「剩余不到 1 分钟」。暂停时读 `timer.leftTime` 冻结值，不读已过期的 `targetTime`。
+- 只在状态切换、语言切换和分钟翻面时发 IPC：`componentDidUpdate` 每次倒计时重渲染都会调用 `syncTrayTooltip`，由字符串比较挡掉未变化的调用。
+
+测试：`sessionState.test.ts` 的 `trayTooltip` 覆盖各状态（含长休 / 短休）和语言切换，`Timer.test.tsx` 覆盖挂载、状态切换、分钟推进和语言切换。
 
 ## 未确认的会话阻止退出
 

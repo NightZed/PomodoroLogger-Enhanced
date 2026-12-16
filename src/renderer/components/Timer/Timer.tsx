@@ -54,6 +54,7 @@ import {
     sessionRemainingMs,
     trayMenuItems,
     trayProgress,
+    trayTooltip,
     TrayActionKey,
 } from './sessionState';
 import { TimerMask } from './SessionEndingMask';
@@ -497,6 +498,8 @@ class Timer extends Component<Props, State> {
      */
     private paintedTrayMinutes = '';
     private paintedTrayProgress = 0;
+    /** Last hover text sent to the tray, so only real changes cross IPC. */
+    private paintedTrayTooltip = '';
     /** Unsubscribe for the "window is about to be closed" announcement. */
     private unsubscribeHideIntent?: () => void;
 
@@ -554,6 +557,7 @@ class Timer extends Component<Props, State> {
         this.reloadTodaySessions();
 
         this.addMenuItems();
+        this.syncTrayTooltip();
     }
 
     /**
@@ -668,6 +672,22 @@ class Timer extends Component<Props, State> {
         window.api.setTrayMenu(trayMenuItems(this.props.timer));
     }
 
+    /**
+     * Pushes the tray hover text whenever it actually changes: on state
+     * transitions, on a language switch, and when the displayed minute flips.
+     * `componentDidUpdate` runs on every countdown re-render, so the comparison
+     * here keeps that from sending one IPC message per second.
+     */
+    private syncTrayTooltip = () => {
+        const tooltip = trayTooltip(this.props.timer, Date.now(), timeScale(), LONG_BREAK_INTERVAL);
+        if (tooltip === this.paintedTrayTooltip) {
+            return;
+        }
+
+        this.paintedTrayTooltip = tooltip;
+        window.api.setTrayTooltip(tooltip);
+    };
+
     componentDidUpdate(prevProps: Props): void {
         if (
             this.stopWarningModal &&
@@ -705,6 +725,7 @@ class Timer extends Component<Props, State> {
         if (!isShallowEqualByKeys(prevProps.timer, this.props.timer, trayStateKeys)) {
             this.addMenuItems();
         }
+        this.syncTrayTooltip();
 
         // The focusing project (`timer.boardId`) can be deleted on the kanban
         // page while it is still selected here. Deleting a board only removes

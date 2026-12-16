@@ -10,6 +10,7 @@ import {
     assertString,
     assertTrayIconPayload,
     assertTrayMenuItems,
+    assertTrayTooltip,
     assertUnassignedSessionsQuery,
     assertCardSessionsQuery,
     assertProjectlessSessionsQuery,
@@ -45,6 +46,10 @@ describe('IPC validators', () => {
         expect(() =>
             assertTrayIconPayload({ src: 'data:image/png;base64,AA==', scaleFactor: Infinity })
         ).toThrow(TypeError);
+
+        expect(assertTrayTooltip('Focus · 24 min left')).toBe('Focus · 24 min left');
+        expect(() => assertTrayTooltip(42)).toThrow(TypeError);
+        expect(() => assertTrayTooltip('x'.repeat(201))).toThrow(TypeError);
     });
 
     it('checks screenshot payloads and paths', () => {

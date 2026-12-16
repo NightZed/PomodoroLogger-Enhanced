@@ -136,6 +136,20 @@ export const zh: CatalogShape<typeof en> = {
             finishWithMinimum: (minutes: number): string => `结束(${minutes}min)`,
             stop: '停止',
         },
+        /** 托盘图标的悬停提示，同时也是它的可访问名称。 */
+        tooltip: {
+            timeLeft: (minutes: number): string => `剩余 ${minutes} 分钟`,
+            lessThanMinuteLeft: '剩余不到 1 分钟',
+            focusActive: (time: string): string => `专注中 · ${time}`,
+            focusPaused: (time: string): string => `专注已暂停 · ${time}`,
+            shortBreakActive: (time: string): string => `短休中 · ${time}`,
+            shortBreakPaused: (time: string): string => `短休已暂停 · ${time}`,
+            longBreakActive: (time: string): string => `长休中 · ${time}`,
+            longBreakPaused: (time: string): string => `长休已暂停 · ${time}`,
+            focusEnded: '专注结束，等待确认',
+            shortBreakEnded: '短休结束，等待确认',
+            longBreakEnded: '长休结束，等待确认',
+        },
         warning: {
             noProjectTitle: '未选择专注项目',
             noProjectContent:

@@ -43,6 +43,8 @@ export enum IpcEventName {
     SetTray = 'set-tray',
     /** Rebuilds the tray context menu from serializable entries, see `TrayMenuItem`. */
     SetTrayMenu = 'setTrayMenu',
+    /** Replaces the tray hover text (also its accessible name). */
+    SetTrayTooltip = 'setTrayTooltip',
     DownloadUpdate = 'download-update',
     CheckUpdate = 'check-update',
     InstallUpdate = 'install-update',
@@ -469,6 +471,7 @@ export type ExposedAPI = {
     checkUpdate(): void;
     installUpdate(): void;
     setTrayImage(payload: TrayIconPayload): void;
+    setTrayTooltip(tooltip: string): void;
     openExternal(url: string): void;
     setNativeTheme(source: NativeThemeSource): void;
     setLanguage(language: Language): void;

@@ -33,6 +33,7 @@ import {
     rebuildTrayMenu,
     setMenuItems,
     setSkipTaskbar,
+    setTrayTooltip,
     suppressResizingNotification,
     win,
 } from '../init';
@@ -74,6 +75,7 @@ import {
     assertFinishedSessionPayload,
     assertString,
     assertTrayMenuItems,
+    assertTrayTooltip,
     assertUnassignedSessionsQuery,
     assertCardSessionsQuery,
     assertProjectlessSessionsQuery,
@@ -421,6 +423,15 @@ export function initialize() {
         },
         [(value) => assertTrayMenuItems(value)]
     );
+    /**
+     * Hover text for the tray icon, which screen readers also announce as its
+     * name. The renderer owns the timer state and the active language, so it
+     * sends the finished string; the length cap rejects anything longer than a
+     * tooltip should ever be.
+     */
+    handleCommand(IpcEventName.SetTrayTooltip, setTrayTooltip, [
+        (value) => assertTrayTooltip(value),
+    ]);
     /**
      * `desktopCapturer` and `screen` are main-process only since Electron 17,
      * so the renderer asks here for the capture source of the display that

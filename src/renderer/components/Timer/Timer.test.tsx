@@ -13,7 +13,7 @@ import { scaleMs, timeScale } from '../../../config';
 import { DEFAULT_SOUND_URL, soundUrl } from '../../sound';
 import { announceWindowHideIntent } from '../windowHideIntent';
 import { mockKanbanLayout, resetKanbanLayout } from '../Kanban/Kanban.testSupport';
-import { t } from '../../i18n';
+import { setActiveLanguage, t } from '../../i18n';
 
 /**
  * echarts renders through canvas, which jsdom does not implement. That is the
@@ -42,6 +42,7 @@ const api = {
     onWindowQuitBlocked: jest.fn(),
     setTrayMenu: jest.fn(),
     setTrayImage: jest.fn(),
+    setTrayTooltip: jest.fn(),
     setUnconfirmedSession: jest.fn(),
     notify: jest.fn(),
     focusOnWindow: jest.fn(),
@@ -406,6 +407,7 @@ describe('Timer page', () => {
         api.activeWin.mockResolvedValue(activeWindow);
         api.setTrayMenu.mockClear();
         api.setTrayImage.mockClear();
+        api.setTrayTooltip.mockClear();
         api.setUnconfirmedSession.mockClear();
         api.notify.mockClear();
         api.focusOnWindow.mockClear();
@@ -648,6 +650,87 @@ describe('Timer page', () => {
         });
 
         expect(api.setTrayMenu.mock.calls.length).toBeGreaterThan(initialCalls);
+    });
+
+    it('shows the app name in the tray tooltip while idle', async () => {
+        await renderTimer();
+
+        expect(api.setTrayTooltip).toHaveBeenLastCalledWith('Pomodoro Logger Enhanced');
+    });
+
+    it('shows the remaining minutes of a running focus session in the tray tooltip', async () => {
+        await renderTimer({
+            isRunning: true,
+            targetTime: Date.now() + scaleMs(10 * 60 * 1000),
+        });
+
+        expect(api.setTrayTooltip).toHaveBeenLastCalledWith('Focus · 10 min left');
+    });
+
+    it('shows the frozen remainder of a paused session in the tray tooltip', async () => {
+        await renderTimer({
+            isRunning: false,
+            targetTime: Date.now() + scaleMs(10 * 60 * 1000),
+            leftTime: scaleMs(5 * 60 * 1000),
+        });
+
+        expect(api.setTrayTooltip).toHaveBeenLastCalledWith('Focus paused · 5 min left');
+    });
+
+    it('names the short break it is running in the tray tooltip', async () => {
+        await renderTimer({
+            isFocusing: false,
+            iBreak: 1,
+            isRunning: true,
+            targetTime: Date.now() + scaleMs(3 * 60 * 1000),
+        });
+
+        expect(api.setTrayTooltip).toHaveBeenLastCalledWith('Short break · 3 min left');
+    });
+
+    it('names the session waiting for confirmation in the tray tooltip', async () => {
+        await renderTimer({
+            isFocusing: false,
+            iBreak: 1,
+            sessionEnding: true,
+            targetTime: Date.now() - 1,
+        });
+
+        expect(api.setTrayTooltip).toHaveBeenLastCalledWith(
+            'Short break finished · awaiting confirmation'
+        );
+    });
+
+    it('advances the tray tooltip by the displayed minute', async () => {
+        await renderTimer({
+            isRunning: true,
+            targetTime: Date.now() + scaleMs(10 * 60 * 1000),
+        });
+        expect(api.setTrayTooltip).toHaveBeenLastCalledWith('Focus · 10 min left');
+
+        await act(async () => {
+            jest.advanceTimersByTime(scaleMs(60 * 1000));
+        });
+
+        expect(api.setTrayTooltip).toHaveBeenLastCalledWith('Focus · 9 min left');
+    });
+
+    it('re-sends the tray tooltip in the new language', async () => {
+        const view = await renderTimer({
+            isRunning: true,
+            targetTime: Date.now() + scaleMs(10 * 60 * 1000),
+        });
+        expect(api.setTrayTooltip).toHaveBeenLastCalledWith('Focus · 10 min left');
+
+        await act(async () => {
+            setActiveLanguage('zh');
+        });
+        await rerenderTimer(view, {
+            ...view.props,
+            timer: { ...view.props.timer, language: 'zh' },
+        });
+
+        expect(api.setTrayTooltip).toHaveBeenLastCalledWith('专注中 · 剩余 10 分钟');
     });
 
     it('clears a focusing project that was deleted on the kanban page', async () => {

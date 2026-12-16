@@ -23,6 +23,7 @@ jest.mock('../init', () => ({
     revealWindow: jest.fn(),
     setMenuItems: jest.fn(),
     setSkipTaskbar: jest.fn(),
+    setTrayTooltip: jest.fn(),
     suppressResizingNotification: jest.fn(),
 }));
 

@@ -14,11 +14,14 @@ import {
     trayMenuItems,
     trayProgress,
     trayProgressSteps,
+    trayTooltip,
     TrayActionKey,
     TrayMenuItem,
     TrayState,
+    TrayTooltipState,
     ReminderState,
 } from './sessionState';
+import { setActiveLanguage } from '../../i18n/runtime';
 
 const state = (over: Partial<TrayState> = {}): TrayState => ({
     isRunning: false,
@@ -436,6 +439,122 @@ describe('trayMenuItems', () => {
         expect(menu.finish.enabled).toBe(false);
         // The record is already waiting: Stop cannot throw it away.
         expect(menu.stop.enabled).toBe(false);
+    });
+});
+
+describe('trayTooltip', () => {
+    const now = 1_000_000;
+    const tooltipState = (over: Partial<TrayTooltipState> = {}): TrayTooltipState => ({
+        isRunning: false,
+        isFocusing: true,
+        iBreak: 0,
+        targetTime: undefined,
+        leftTime: undefined,
+        sessionEnding: false,
+        ...over,
+    });
+    const tooltip = (over: Partial<TrayTooltipState> = {}, scale = 1) =>
+        trayTooltip(tooltipState(over), now, scale, 4);
+
+    it('shows the app name while idle', () => {
+        expect(tooltip()).toBe('Pomodoro Logger Enhanced');
+    });
+
+    it('names the running mode and the remaining whole minutes', () => {
+        expect(tooltip({ isRunning: true, targetTime: now + (24 * 60 + 31) * 1000 })).toBe(
+            'Focus · 24 min left'
+        );
+        expect(
+            tooltip({
+                isFocusing: false,
+                iBreak: 1,
+                isRunning: true,
+                targetTime: now + (4 * 60 + 30) * 1000,
+            })
+        ).toBe('Short break · 4 min left');
+        expect(
+            tooltip({
+                isFocusing: false,
+                iBreak: 4,
+                isRunning: true,
+                targetTime: now + 15 * 60 * 1000,
+            })
+        ).toBe('Long break · 15 min left');
+    });
+
+    it('keeps the frozen remainder and says paused while paused', () => {
+        expect(
+            tooltip({
+                // `targetTime` is stale while paused; `leftTime` is the frozen remainder.
+                targetTime: now - 60_000,
+                leftTime: (12 * 60 + 5) * 1000,
+            })
+        ).toBe('Focus paused · 12 min left');
+        expect(
+            tooltip({
+                isFocusing: false,
+                iBreak: 1,
+                targetTime: now - 60_000,
+                leftTime: (4 * 60 + 30) * 1000,
+            })
+        ).toBe('Short break paused · 4 min left');
+        expect(
+            tooltip({
+                isFocusing: false,
+                iBreak: 0,
+                targetTime: now - 60_000,
+                leftTime: 14 * 60 * 1000,
+            })
+        ).toBe('Long break paused · 14 min left');
+    });
+
+    it('reads as idle when a confirmed session has no time left', () => {
+        // Regression: confirming dismissed the ending mask 50 ms before the
+        // debounced save cleared the timer, so the paused branch described an
+        // expired session as paused with less than a minute left.
+        expect(tooltip({ targetTime: now - 1, leftTime: 0 })).toBe('Pomodoro Logger Enhanced');
+        expect(
+            tooltip({ isFocusing: false, iBreak: 1, targetTime: now - 1, leftTime: -1000 })
+        ).toBe('Pomodoro Logger Enhanced');
+    });
+
+    it('reads a compressed dev clock like the countdown does', () => {
+        expect(
+            tooltip({ isRunning: true, targetTime: now + ((24 * 60 + 31) * 1000) / 120 }, 120)
+        ).toBe('Focus · 24 min left');
+    });
+
+    it('says less than a minute in the last minute', () => {
+        expect(tooltip({ isRunning: true, targetTime: now + 59 * 1000 })).toBe(
+            'Focus · less than 1 min left'
+        );
+    });
+
+    it('names the session waiting for confirmation under the ending mask', () => {
+        expect(tooltip({ sessionEnding: true, targetTime: now - 1 })).toBe(
+            'Focus finished · awaiting confirmation'
+        );
+        expect(
+            tooltip({ isFocusing: false, iBreak: 1, sessionEnding: true, targetTime: now - 1 })
+        ).toBe('Short break finished · awaiting confirmation');
+        expect(
+            tooltip({ isFocusing: false, iBreak: 0, sessionEnding: true, targetTime: now - 1 })
+        ).toBe('Long break finished · awaiting confirmation');
+    });
+
+    it('follows the active language', () => {
+        setActiveLanguage('zh');
+        expect(
+            tooltip({
+                isFocusing: false,
+                iBreak: 1,
+                isRunning: true,
+                targetTime: now + 4 * 60 * 1000,
+            })
+        ).toBe('短休中 · 剩余 4 分钟');
+        expect(tooltip({ isFocusing: false, iBreak: 0, sessionEnding: true })).toBe(
+            '长休结束，等待确认'
+        );
     });
 });
 

@@ -149,6 +149,20 @@ export const en = {
             finishWithMinimum: (minutes: number): string => `Finish (${minutes}min)`,
             stop: 'Stop',
         },
+        /** Hover text of the tray icon; it is also the icon's accessible name. */
+        tooltip: {
+            timeLeft: (minutes: number): string => `${minutes} min left`,
+            lessThanMinuteLeft: 'less than 1 min left',
+            focusActive: (time: string): string => `Focus · ${time}`,
+            focusPaused: (time: string): string => `Focus paused · ${time}`,
+            shortBreakActive: (time: string): string => `Short break · ${time}`,
+            shortBreakPaused: (time: string): string => `Short break paused · ${time}`,
+            longBreakActive: (time: string): string => `Long break · ${time}`,
+            longBreakPaused: (time: string): string => `Long break paused · ${time}`,
+            focusEnded: 'Focus finished · awaiting confirmation',
+            shortBreakEnded: 'Short break finished · awaiting confirmation',
+            longBreakEnded: 'Long break finished · awaiting confirmation',
+        },
         warning: {
             noProjectTitle: 'No focusing project',
             noProjectContent:

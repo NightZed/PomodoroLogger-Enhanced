@@ -335,7 +335,7 @@ export function reminderSound(
 
     // Same rule as `getDuration` / `startTimer`: every fourth break is the long
     // one. `iBreak` has not been advanced yet when the session ends.
-    if (timer.iBreak % longBreakInterval === 0) {
+    if (isLongBreak(timer.iBreak, longBreakInterval)) {
         return timer.longBreakSoundEnabled ? { path: timer.longBreakSoundPath, volume } : undefined;
     }
 
@@ -382,10 +382,91 @@ export function namedSessionAction(
     return 'start';
 }
 
-/** The timer state a tray menu is built from. */
-export interface TrayState extends SessionState {
+/** A session that can also be waiting for confirmation under the ending mask. */
+interface EndingSessionState extends SessionState {
     /** The ending mask is up: a finished session awaits confirmation. */
     sessionEnding: boolean;
+}
+
+/** Every `longBreakInterval`th break is the long one; `iBreak` counts breaks. */
+function isLongBreak(iBreak: number, longBreakInterval: number): boolean {
+    return iBreak % longBreakInterval === 0;
+}
+
+/** The timer state the tray hover tooltip is built from. */
+export interface TrayTooltipState extends EndingSessionState {
+    /** Which break is on the clock: every `longBreakInterval`th is the long one. */
+    iBreak: number;
+}
+
+/**
+ * The tray icon's hover text, which is also its accessible name.
+ *
+ * Idle keeps the app name; a session names the mode (focus, short break or
+ * long break), says when the clock is paused, and shows the remaining whole
+ * minutes. The minute is the same one the countdown displays (rounded down),
+ * so the tooltip and the number drawn on the icon never disagree; it changes
+ * at most once a minute, keeping this at the icon repaint cadence instead of
+ * one IPC message per tick. Under the ending mask it names what waits for
+ * confirmation -- the fruit icon alone only says that something ended.
+ *
+ * A paused session that already has no time left reads as idle: that is the
+ * confirmation window between dismissing the ending mask and the debounced
+ * save, where keeping the old `targetTime`/`leftTime` would otherwise claim an
+ * expired session is still "paused, less than 1 min left". A normal pause
+ * always freezes a positive remainder.
+ *
+ * `longBreakInterval` is passed in rather than imported: `LONG_BREAK_INTERVAL`
+ * lives in `action.ts`, which imports this module.
+ */
+export function trayTooltip(
+    timer: TrayTooltipState,
+    now: number,
+    scale: number,
+    longBreakInterval: number
+): string {
+    const longBreak = isLongBreak(timer.iBreak, longBreakInterval);
+
+    if (timer.sessionEnding) {
+        if (timer.isFocusing) {
+            return t('timer.tooltip.focusEnded');
+        }
+        return longBreak ? t('timer.tooltip.longBreakEnded') : t('timer.tooltip.shortBreakEnded');
+    }
+
+    if (!hasSession(timer)) {
+        return t('app.title');
+    }
+
+    const rawRemainingMs = sessionRemainingMs(timer, now);
+    if (!timer.isRunning && rawRemainingMs <= 0) {
+        return t('app.title');
+    }
+
+    const seconds = Math.max(0, countdownSeconds(rawRemainingMs, scale));
+    const minutes = Math.floor(seconds / 60);
+    const timeLeft =
+        minutes > 0 ? t('timer.tooltip.timeLeft', minutes) : t('timer.tooltip.lessThanMinuteLeft');
+
+    if (timer.isFocusing) {
+        return timer.isRunning
+            ? t('timer.tooltip.focusActive', timeLeft)
+            : t('timer.tooltip.focusPaused', timeLeft);
+    }
+
+    if (longBreak) {
+        return timer.isRunning
+            ? t('timer.tooltip.longBreakActive', timeLeft)
+            : t('timer.tooltip.longBreakPaused', timeLeft);
+    }
+
+    return timer.isRunning
+        ? t('timer.tooltip.shortBreakActive', timeLeft)
+        : t('timer.tooltip.shortBreakPaused', timeLeft);
+}
+
+/** The timer state a tray menu is built from. */
+export interface TrayState extends EndingSessionState {
     /** Focus length in seconds; caps the minimum in `finishLabel`. */
     focusDuration: number;
     /** Duration the running session started with, when one exists. */

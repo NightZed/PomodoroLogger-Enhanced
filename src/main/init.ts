@@ -884,6 +884,11 @@ const autoUpdaterCheck = update();
  */
 let lastTrayItems: TrayMenuItem[] = [];
 
+/** Replaces the tray's hover text; see `Timer.syncTrayTooltip`. */
+export function setTrayTooltip(tooltip: string): void {
+    mGlobal.tray?.setToolTip(tooltip);
+}
+
 /** Rebuilds the tray with the last renderer entries and the new `m()` copy. */
 export function rebuildTrayMenu(): void {
     if (lastTrayItems.length > 0) {

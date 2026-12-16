@@ -68,6 +68,66 @@ describe('Hint', () => {
         }
     });
 
+    // Regression: clicking minimize or close hides the window while the pointer
+    // is still over the caption button, so no mouseleave arrives. The pending
+    // dwell timer opened the hint inside the hidden window, and it stayed
+    // visible after restoring until the pointer re-entered the window.
+    it('drops a pending static hint when the window loses focus', () => {
+        jest.useFakeTimers();
+        try {
+            const button = renderHint({ label: 'Minimize' });
+
+            fireEvent.mouseEnter(button);
+            act(() => {
+                window.dispatchEvent(new Event('blur'));
+            });
+            act(() => {
+                jest.advanceTimersByTime(HINT_STATIC_DELAY_MS);
+            });
+
+            expect(screen.queryByText('Minimize')).toBeNull();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    // Regression: same hide-without-mouseleave accident: an already open hint
+    // must not survive a restore with the pointer outside the window.
+    it('closes an open hint when the window loses focus', () => {
+        const button = renderHint({ kind: 'live', label: '21:00 · 84%' });
+
+        fireEvent.mouseEnter(button);
+        expect(screen.getByText('21:00 · 84%')).toBeTruthy();
+
+        act(() => {
+            window.dispatchEvent(new Event('blur'));
+        });
+
+        expect(screen.queryByRole('tooltip', { name: '21:00 · 84%' })).toBeNull();
+    });
+
+    // Regression: same hide-without-mouseleave accident when the window is
+    // hidden/minimized and the document reports hidden.
+    it('closes an open hint when the document becomes hidden', () => {
+        const button = renderHint({ kind: 'live', label: '21:00 · 84%' });
+        fireEvent.mouseEnter(button);
+        expect(screen.getByText('21:00 · 84%')).toBeTruthy();
+
+        Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            get: () => 'hidden',
+        });
+        try {
+            act(() => {
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+
+            expect(screen.queryByRole('tooltip', { name: '21:00 · 84%' })).toBeNull();
+        } finally {
+            delete (document as { visibilityState?: unknown }).visibilityState;
+        }
+    });
+
     it('leaves the child alone when the label is empty', () => {
         const button = renderHint({ label: '   ' });
 

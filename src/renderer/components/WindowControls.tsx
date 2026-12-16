@@ -5,6 +5,7 @@ import { COMPACT_TITLE_BAR_HEIGHT, TITLE_BAR_HEIGHT } from './AppTitleBar/tokens
 import { t } from '../i18n';
 import { requestClose } from './windowHideIntent';
 import { Hint } from '../../components/common/Hint/Hint';
+import { useWindowInactive } from '../../components/common/useWindowInactive';
 
 /**
  * Caption buttons (minimize / maximize / close) for the frameless window
@@ -32,13 +33,16 @@ const Controls = styled.div<{ $compact: boolean }>`
         cursor: default;
         font-size: ${({ $compact }) => ($compact ? '12px' : '14px')};
 
-        &:hover {
+        /* Hover is a JS class, not CSS :hover: hiding the window while the
+           pointer is still on a button never dispatches mouseleave, so :hover
+           would stay painted until the pointer re-enters the window. */
+        &.is-hovered {
             background-color: var(--pl-bg-hover);
             color: var(--pl-text);
         }
     }
 
-    button.win-close:hover {
+    button.win-close.is-hovered {
         background-color: #e81123;
         color: #fff;
     }
@@ -47,7 +51,7 @@ const Controls = styled.div<{ $compact: boolean }>`
         color: var(--pl-primary);
     }
 
-    button.always-on-top-active:hover {
+    button.always-on-top-active.is-hovered {
         color: var(--pl-primary);
     }
 `;
@@ -65,12 +69,26 @@ interface Props {
     onToggleAlwaysOnTop?: () => void;
 }
 
+type ControlKey = 'pin' | 'minimize' | 'maximize' | 'close';
+
 const WindowControls: FC<Props> = ({
     compact = false,
     maximized = false,
     alwaysOnTop = true,
     onToggleAlwaysOnTop,
 }) => {
+    const [hovered, setHovered] = React.useState<ControlKey | null>(null);
+    const clearHover = React.useCallback(() => setHovered(null), []);
+    useWindowInactive(clearHover);
+
+    const controlProps = (key: ControlKey, extra?: string) => ({
+        className:
+            [extra, hovered === key ? 'is-hovered' : undefined].filter(Boolean).join(' ') ||
+            undefined,
+        onMouseEnter: () => setHovered(key),
+        onMouseLeave: () => setHovered((current) => (current === key ? null : current)),
+    });
+
     /**
      * Minimize and maximize are handed over immediately. Close goes through
      * `requestClose`, which drops the page content and lets it paint first: the
@@ -79,6 +97,9 @@ const WindowControls: FC<Props> = ({
      * `windowHideIntent.ts`).
      */
     const call = (action: 'minimize' | 'maximize' | 'close') => () => {
+        // The window moves or disappears under the pointer, so no mouseleave
+        // arrives; drop the highlight before the action paints.
+        setHovered(null);
         if (action === 'close') {
             requestClose();
             return;
@@ -102,14 +123,19 @@ const WindowControls: FC<Props> = ({
                                 : t('window.alwaysOnTopEnable')
                         }
                         onClick={onToggleAlwaysOnTop}
-                        className={alwaysOnTop ? 'always-on-top-active' : undefined}
+                        {...controlProps('pin', alwaysOnTop ? 'always-on-top-active' : undefined)}
                     >
                         <Icon type="pushpin" />
                     </button>
                 </Hint>
             ) : undefined}
             <Hint label={t('window.minimize')}>
-                <button type="button" aria-label={t('window.minimize')} onClick={call('minimize')}>
+                <button
+                    type="button"
+                    aria-label={t('window.minimize')}
+                    onClick={call('minimize')}
+                    {...controlProps('minimize')}
+                >
                     <Icon type="minus" />
                 </button>
             </Hint>
@@ -121,6 +147,7 @@ const WindowControls: FC<Props> = ({
                     type="button"
                     aria-label={maximized ? t('window.restore') : t('window.maximize')}
                     onClick={call('maximize')}
+                    {...controlProps('maximize')}
                 >
                     <Icon type={maximized ? 'switcher' : 'border'} />
                 </button>
@@ -128,9 +155,9 @@ const WindowControls: FC<Props> = ({
             <Hint label={t('window.close')}>
                 <button
                     type="button"
-                    className="win-close"
                     aria-label={t('window.close')}
                     onClick={call('close')}
+                    {...controlProps('close', 'win-close')}
                 >
                     <Icon type="close" />
                 </button>

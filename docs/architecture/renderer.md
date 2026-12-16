@@ -117,6 +117,10 @@
 
 antd 的 `mouseEnterDelay` 也能做延迟，但 `Hint` 把它关掉了（`trigger={[]}`）：延迟为 0 时它仍要经过一次 `setTimeout`，再挂载 portal、测量定位，比在同一个事件里 `setState` 晚一到两帧；而 `live` 的手感基准是树图和日历那种「指针一进就出来」。所以 `Hint` 自己监听 `mouseenter` / `mouseleave`，延迟、提前移出时取消、卸载清理都在内部，`live` 直接跳过定时器。
 
+### 窗口失焦或隐藏
+
+窗口失焦（`window` 的 `blur`）或文档进入 `hidden` 时，标题栏按钮的悬停高亮立即清掉，所有 `Hint` 关闭并取消待打开的定时器；两处共用 `src/components/common/useWindowInactive.ts`。点击最小化 / 关闭后指针仍停在标题栏按钮上，窗口消失时 Chromium 不会补发 `mouseleave`，`:hover` 和 `Hint` 的悬停状态都会残留到恢复后，直到指针重新进入窗口才被悬停链更新清掉。因此标题栏控制按钮用 JS 状态和 `.is-hovered` 类画悬停高亮，不写 CSS `:hover`，并在点击最小化 / 关闭时先清掉。
+
 ### 外观与层级
 
 表面由 `GlobalStyle` 统一：背景 `--pl-bg-elevated`、文字 `--pl-text`、阴影 `--pl-shadow`，箭头跟随；antd 默认的 `zoom-big-fast` 动画时长压成 0。不要在调用点另写颜色或动画。

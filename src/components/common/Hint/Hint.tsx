@@ -1,5 +1,6 @@
 import React from 'react';
 import { Tooltip, TooltipProps } from 'antd';
+import { useWindowInactive } from '../useWindowInactive';
 
 /**
  * Hover hints fall into two kinds, and the difference is how often the text is
@@ -56,13 +57,32 @@ export const Hint = (props: HintProps) => {
     const [open, setOpen] = React.useState(false);
     const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
+    const cancelPendingOpen = React.useCallback(() => {
+        if (timerRef.current !== null) {
+            clearTimeout(timerRef.current);
+            timerRef.current = null;
+        }
+    }, []);
+
+    const close = React.useCallback(() => {
+        cancelPendingOpen();
+        setOpen(false);
+    }, [cancelPendingOpen]);
+
+    /**
+     * Minimizing or hiding the window takes the pointer off screen without
+     * dispatching `mouseleave` to the trigger it was over. A pending dwell
+     * timer would still open the hint in the hidden window, and an already
+     * open hint would stay on screen after restore until the pointer re-enters
+     * the window and Chromium recomputes the hover chain.
+     */
+    useWindowInactive(close);
+
     React.useEffect(
         () => () => {
-            if (timerRef.current !== null) {
-                clearTimeout(timerRef.current);
-            }
+            cancelPendingOpen();
         },
-        []
+        [cancelPendingOpen]
     );
 
     const empty =
@@ -71,13 +91,6 @@ export const Hint = (props: HintProps) => {
     if (empty) {
         return children;
     }
-
-    const cancelPendingOpen = () => {
-        if (timerRef.current !== null) {
-            clearTimeout(timerRef.current);
-            timerRef.current = null;
-        }
-    };
 
     const trigger = React.cloneElement(children as React.ReactElement<HintTriggerProps>, {
         onMouseEnter: (event: React.MouseEvent) => {
@@ -96,8 +109,7 @@ export const Hint = (props: HintProps) => {
         },
         onMouseLeave: (event: React.MouseEvent) => {
             (children.props as HintTriggerProps).onMouseLeave?.(event);
-            cancelPendingOpen();
-            setOpen(false);
+            close();
         },
     });
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import WindowControls from './WindowControls';
 import { subscribeWindowHideIntent } from './windowHideIntent';
 
@@ -8,9 +8,11 @@ const buttons = (container: HTMLElement) =>
 
 describe('WindowControls (frameless caption buttons)', () => {
     let frames: FrameRequestCallback[];
+    let previousApi: unknown;
 
     beforeEach(() => {
         frames = [];
+        previousApi = (window as any).api;
         jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
             frames.push(callback);
             return frames.length;
@@ -18,6 +20,7 @@ describe('WindowControls (frameless caption buttons)', () => {
     });
 
     afterEach(() => {
+        (window as any).api = previousApi;
         (window.requestAnimationFrame as jest.Mock).mockRestore();
     });
 
@@ -90,6 +93,56 @@ describe('WindowControls (frameless caption buttons)', () => {
         } finally {
             unsubscribe();
         }
+    });
+
+    // Regression: hiding the window while the pointer is over a caption button
+    // never dispatches mouseleave, so CSS :hover left the button highlighted
+    // after the window was restored with the pointer outside.
+    it('clears the hover highlight when the window loses focus', () => {
+        (window as any).api = { windowAction: jest.fn() };
+
+        const { container } = render(<WindowControls />);
+        const [, , close] = buttons(container);
+        const idle = getComputedStyle(close).backgroundColor;
+
+        fireEvent.mouseEnter(close);
+        expect(getComputedStyle(close).backgroundColor).not.toBe(idle);
+
+        act(() => {
+            window.dispatchEvent(new Event('blur'));
+        });
+
+        expect(getComputedStyle(close).backgroundColor).toBe(idle);
+    });
+
+    it('drops the hover highlight before minimizing', () => {
+        const windowAction = jest.fn();
+        (window as any).api = { windowAction };
+
+        const { container } = render(<WindowControls />);
+        const [minimize] = buttons(container);
+        const idle = getComputedStyle(minimize).backgroundColor;
+
+        fireEvent.mouseEnter(minimize);
+        expect(getComputedStyle(minimize).backgroundColor).not.toBe(idle);
+
+        fireEvent.click(minimize);
+        expect(getComputedStyle(minimize).backgroundColor).toBe(idle);
+    });
+
+    it('drops the hover highlight before closing', () => {
+        const windowAction = jest.fn();
+        (window as any).api = { windowAction };
+
+        const { container } = render(<WindowControls />);
+        const [, , close] = buttons(container);
+        const idle = getComputedStyle(close).backgroundColor;
+
+        fireEvent.mouseEnter(close);
+        expect(getComputedStyle(close).backgroundColor).not.toBe(idle);
+
+        fireEvent.click(close);
+        expect(getComputedStyle(close).backgroundColor).toBe(idle);
     });
 
     it('offers to restore the window while it is maximized', () => {

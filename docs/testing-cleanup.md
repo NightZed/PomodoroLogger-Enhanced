@@ -9,6 +9,7 @@
 
 ## 已清理
 
+- `src/main/ipc/ipc.test.ts`（2026-12-17）：`setTrayMenu` 用例删除——handler 只是把校验过的条目转交给主进程的 `setMenuItems`，mock 内部模块并断言它被调用是代理断言；payload 校验由 `validate.test.ts` 的 `assertTrayMenuItems` 覆盖，条目的生成与下发分别由 `Timer/sessionState.test.ts` 的 `trayMenuItems` 和 `Timer.test.tsx` 覆盖。
 - `src/renderer/components/History/SessionDayEditor.test.tsx`（2026-12-13）：`feedback` 与 `PomodoroNumView` 两个内部 mock 删除，改挂 `AntdApp` + `FeedbackContextBridge`；桑基图用例点真实的 `role="img"` 圆点（按开始时间命名），保存与丢弃都点真实弹窗的按钮并断言可见文案，失败提示断言 alert 弹窗（标题带错误详情）。`window.api` 在用例里替换后按原对象还原。
 - `src/renderer/components/Setting/DataRepairDialog.test.tsx`（2026-12-13）：`feedback`、`RestoreCardsDialog` 两个内部 mock 删除，改挂真实反馈层与带 `thunk` 的 store；确认弹窗点真实「Apply」按钮，成功 toast 与失败 alert 断言可见文案；「恢复单张卡片」改为在真实项目/列表选择器里走到 `moveCardToBoard`，断言被移动的卡片 id。`window.api` 同样按原对象还原。
 - `src/renderer/components/Kanban/BoardEditor.test.tsx`、`Kanban.form.test.tsx`、`Kanban.overview.test.tsx`、`Kanban.shortcuts.test.tsx`（2026-12-13）：四处 `antd/lib/input/TextArea` 的 `default: () => null` 替身删除，描述文本域改真实渲染。根因是 jsdom 把 CSS-in-JS 规则里的 `padding` / `border-width` 简写报告为空长属性，rc-component 的自适应高度把它们解析成 `NaN`；`test/jsdom-compat.js` 为 `<textarea>` 的计算样式补上 0 兜底，不再需要整组件的替身；表单补一条描述输入后落进 `editBoard` 的断言。（2026-12-13 续：`BoardEditor.test.tsx` 的 `../feedback` mock 也删除，删除确认改点真实弹窗的 OK 并断言标题与正文。）

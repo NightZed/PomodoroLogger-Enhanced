@@ -60,7 +60,6 @@ import { initialize, handleCommand, isTrustedSender } from './ipc';
 import {
     isWindowInTray,
     revealWindow,
-    setMenuItems,
     setSkipTaskbar,
     suppressResizingNotification,
 } from '../init';
@@ -207,14 +206,6 @@ describe('main/ipc', () => {
             '/tmp/shot.jpg'
         );
         expect(saveScreenshot).toHaveBeenCalledWith(dataUrl);
-    });
-
-    it('applies the tray menu through the init helpers', async () => {
-        const items = [{ key: 'focus', label: 'Focus', enabled: true } as any];
-
-        await handlers['setTrayMenu'](trustedEvent, items);
-
-        expect(setMenuItems).toHaveBeenCalledWith(items);
     });
 
     it('toggles window size and taskbar state for the mini bar', async () => {

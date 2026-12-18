@@ -8,7 +8,7 @@ import Timer from './Timer';
 import { dbs } from '../../dbs';
 import { FeedbackContextBridge } from '../feedback/Feedback';
 import { dialogTitled } from '../SessionEditor/SessionEditor.testSupport';
-import { DAY_THEME_ID, NIGHT_THEME_ID } from '../../theme/tokens';
+import { DARK_THEME_ID, LIGHT_THEME_ID } from '../../theme/tokens';
 import { scaleMs, timeScale } from '../../../config';
 import { DEFAULT_SOUND_URL, soundUrl } from '../../sound';
 import { announceWindowHideIntent } from '../windowHideIntent';
@@ -143,7 +143,7 @@ const baseTimer = {
     soundVolume: 0.5,
     desktopNotification: true,
     followSystemTheme: false,
-    themeId: DAY_THEME_ID,
+    themeId: LIGHT_THEME_ID,
     chosenRecord: undefined,
     distractingList: [],
 };
@@ -788,13 +788,13 @@ describe('Timer page', () => {
 
     it('toggles the theme and turns off following the system theme', async () => {
         const { ref, actions } = await renderTimer({
-            themeId: NIGHT_THEME_ID,
+            themeId: DARK_THEME_ID,
             followSystemTheme: true,
         });
 
         act(() => ref.current!.toggleTheme());
 
-        expect(actions.setThemeId).toHaveBeenCalledWith(DAY_THEME_ID);
+        expect(actions.setThemeId).toHaveBeenCalledWith(LIGHT_THEME_ID);
         expect(actions.setFollowSystemTheme).toHaveBeenCalledWith(false);
     });
 

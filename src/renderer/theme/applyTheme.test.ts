@@ -5,7 +5,13 @@ import {
     systemPrefersDark,
     toCssVariables,
 } from './applyTheme';
-import { BUILTIN_THEMES, DAY_THEME_ID, NIGHT_THEME_ID, ThemeDefinition } from './tokens';
+import {
+    BUILTIN_THEMES,
+    DARK_THEME_ID,
+    LIGHT_THEME_ID,
+    normalizeThemeId,
+    ThemeDefinition,
+} from './tokens';
 
 const customTheme: ThemeDefinition = {
     id: 'custom',
@@ -58,16 +64,16 @@ describe('theme/applyTheme', () => {
             value: jest.fn().mockReturnValue({ matches: true }),
         });
 
-        expect(resolveTheme(DAY_THEME_ID, true)).toMatchObject({
+        expect(resolveTheme(LIGHT_THEME_ID, true)).toMatchObject({
             source: 'system',
-            themeId: NIGHT_THEME_ID,
+            themeId: DARK_THEME_ID,
         });
     });
 
     it('resolves a built-in or custom theme by id', () => {
-        expect(resolveTheme(DAY_THEME_ID, false)).toMatchObject({
+        expect(resolveTheme(LIGHT_THEME_ID, false)).toMatchObject({
             source: 'light',
-            themeId: DAY_THEME_ID,
+            themeId: LIGHT_THEME_ID,
         });
         expect(resolveTheme('custom', false, [customTheme])).toMatchObject({
             source: 'dark',
@@ -75,14 +81,31 @@ describe('theme/applyTheme', () => {
         });
     });
 
-    it('falls back to the day theme for an unknown id', () => {
+    it('falls back to the light theme for an unknown id', () => {
         expect(resolveTheme('missing', false)).toMatchObject({
-            themeId: DAY_THEME_ID,
+            themeId: LIGHT_THEME_ID,
             source: 'light',
         });
         expect(findThemeDefinition('missing')).toBeUndefined();
-        expect(findThemeDefinition(DAY_THEME_ID)).toBe(
-            BUILTIN_THEMES.find((theme) => theme.id === DAY_THEME_ID)
+        expect(findThemeDefinition(LIGHT_THEME_ID)).toBe(
+            BUILTIN_THEMES.find((theme) => theme.id === LIGHT_THEME_ID)
+        );
+    });
+
+    // Regression: settings written before the light/dark rename store `day` /
+    // `night`; they must still resolve to the same built-in theme instead of
+    // falling back to the default.
+    it('maps legacy day/night theme ids to the current ids', () => {
+        expect(normalizeThemeId('day')).toBe(LIGHT_THEME_ID);
+        expect(normalizeThemeId('night')).toBe(DARK_THEME_ID);
+        expect(normalizeThemeId('custom')).toBe('custom');
+
+        expect(resolveTheme('night', false)).toMatchObject({
+            source: 'dark',
+            themeId: DARK_THEME_ID,
+        });
+        expect(findThemeDefinition('day')).toBe(
+            BUILTIN_THEMES.find((theme) => theme.id === LIGHT_THEME_ID)
         );
     });
 });

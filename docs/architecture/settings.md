@@ -96,10 +96,11 @@ tooltip 已移除：实测它的弹层链占一次快速拖动主线程时间的
 
 可空设置（`screenShotInterval`、三条提示音路径、`wallpaperPath`、`customThemes`）**不在**返回对象里，由 `NULLABLE_SETTINGS` 列出；重置时用 `$unset` 清掉，**不要写 `undefined`**：`SettingsRepository.write` 会把每个值 `JSON.stringify` 后绑定进 SQL，`undefined` 绑定不上（better-sqlite3 直接抛错），而缺键才是「没有值」的表达。
 
-默认主题是**跟随系统**，`DEFAULT_THEME_ID`（`day`）只是兜底：
+默认主题是**跟随系统**，`DEFAULT_THEME_ID`（`light`）只是兜底：
 
 - `main/init.ts` 只在设置表里显式写了 `false` 时才关掉跟随；没有这一行（首次启动、从未改过主题的老用户）就是跟随。
-- 非跟随时 `nativeTheme` 和 `resolveTheme` 的兜底都是浅色，深色只在 `themeId === night` 时出现。
+- 非跟随时 `nativeTheme` 和 `resolveTheme` 的兜底都是浅色，深色只在 `themeId === dark` 时出现。
+- 旧版本把主题 id 存成 `day` / `night`；`normalizeThemeId` 在主进程初始主题读取与渲染层 `setThemeId`（reducer 和 thunk）里把它们归一为 `light` / `dark`，不需要改数据库。
 - 默认最短专注是 25 分钟，等于默认专注时长：跑满一节就能结束，提前结束被挡住，想放开就调到 0。
 
 「恢复默认设置」在系统分区的最后一张卡片，走 `feedback.confirm`，确认文案要列出按钮标签说不出来的部分（自定义主题、壁纸、分心应用列表、自定义提示音）。执行时：

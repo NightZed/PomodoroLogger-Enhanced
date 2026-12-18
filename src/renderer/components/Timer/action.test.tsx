@@ -193,7 +193,7 @@ describe('Reducer', () => {
             {
                 ...defaultState,
                 focusDuration: 40 * 60,
-                themeId: 'night',
+                themeId: 'dark',
                 followSystemTheme: false,
                 workSoundPath: 'C:\\sounds\\rain.mp3',
                 contentOpacity: 0.4,
@@ -209,12 +209,51 @@ describe('Reducer', () => {
             contentOpacity: state.contentOpacity,
         }).toEqual({
             focusDuration: 25 * 60,
-            themeId: 'day',
+            themeId: 'light',
             followSystemTheme: true,
             workSoundPath: undefined,
             contentOpacity: 1,
         });
     });
+
+    // Regression: settings written before the light/dark rename store `day` /
+    // `night`; `fetchSettings` has to normalize them so the theme toggle and
+    // the ending mask see the current theme id.
+    it.each([
+        ['day', 'light'],
+        ['night', 'dark'],
+    ])(
+        'normalizes the stored %s theme id to %s when reading settings',
+        async (stored, expected) => {
+            const previous = await dbs.settingDB.findOne({ name: 'setting' });
+            try {
+                await dbs.settingDB.update(
+                    { name: 'setting' },
+                    { $set: { themeId: stored } },
+                    { upsert: true }
+                );
+
+                let state: TimerState = { ...defaultState };
+                const dispatch = ((action: any) => {
+                    state = reducer(state, action);
+                }) as unknown as Dispatch;
+                await actions.fetchSettings()(dispatch);
+
+                expect({ stored, themeId: state.themeId }).toEqual({ stored, themeId: expected });
+            } finally {
+                if (previous === null) {
+                    await dbs.settingDB.remove({ name: 'setting' });
+                } else if (previous.themeId === undefined) {
+                    await dbs.settingDB.update({ name: 'setting' }, { $unset: { themeId: true } });
+                } else {
+                    await dbs.settingDB.update(
+                        { name: 'setting' },
+                        { $set: { themeId: previous.themeId } }
+                    );
+                }
+            }
+        }
+    );
 
     // A reset changes preferences, not what the user is doing: stopping their
     // session or bouncing them to another page would lose work.
@@ -468,7 +507,7 @@ describe('Reducer', () => {
             }).toEqual({
                 focusDuration: 25 * 60,
                 minFinishDuration: 25 * 60,
-                themeId: 'day',
+                themeId: 'light',
                 followSystemTheme: true,
                 workSoundPath: false,
             });

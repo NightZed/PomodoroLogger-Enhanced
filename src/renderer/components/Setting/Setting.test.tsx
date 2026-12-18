@@ -108,7 +108,7 @@ const props = (): any => ({
     compactAlwaysOnTop: false,
     contentOpacity: 1,
     themeBackgroundOpacity: 1,
-    themeId: 'day',
+    themeId: 'light',
     followSystemTheme: true,
     customThemes: undefined,
     wallpaperPath: undefined,

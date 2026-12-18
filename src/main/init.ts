@@ -14,7 +14,7 @@ import * as path from 'path';
 import * as url from 'url';
 import * as db from './db';
 import logo from '../res/icon_sm.png';
-import { NIGHT_THEME_ID } from '../renderer/theme/tokens';
+import { DARK_THEME_ID, normalizeThemeId } from '../renderer/theme/tokens';
 import packageJson from '../../package.json';
 import { AutoUpdater } from './AutoUpdater';
 import { handle, handleCommand, initialize } from './ipc/ipc';
@@ -447,7 +447,7 @@ function readInitialSettings(): {
 
     return {
         theme: {
-            themeId: settings.themeId,
+            themeId: normalizeThemeId(settings.themeId),
             // Following the OS is the factory default, so only an explicit
             // `false` in the settings table turns it off. A first start (no
             // row yet) and every install that never touched the theme follow
@@ -475,7 +475,7 @@ const createWindow = async () => {
     const initialTheme = initialSettings.theme;
     nativeTheme.themeSource = initialTheme.followSystemTheme
         ? 'system'
-        : initialTheme.themeId === NIGHT_THEME_ID
+        : initialTheme.themeId === DARK_THEME_ID
           ? 'dark'
           : 'light';
 

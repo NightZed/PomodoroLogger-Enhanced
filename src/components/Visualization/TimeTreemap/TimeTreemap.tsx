@@ -2,8 +2,8 @@ import { EChartsOption, SeriesOption } from 'echarts';
 import ReactEcharts from 'echarts-for-react';
 import * as React from 'react';
 import {
-    DAY_TREEMAP_COLORS,
-    NIGHT_TREEMAP_COLORS,
+    DARK_TREEMAP_COLORS,
+    LIGHT_TREEMAP_COLORS,
     ThemeTokens,
 } from '../../../renderer/theme/tokens';
 import { useThemeTokens } from '../../../renderer/theme/useThemeTokens';
@@ -187,7 +187,7 @@ function treemapSeries(
 ): SeriesOption {
     const colors =
         tokens.treemapColors ??
-        (tokens.base === 'dark' ? NIGHT_TREEMAP_COLORS : DAY_TREEMAP_COLORS);
+        (tokens.base === 'dark' ? DARK_TREEMAP_COLORS : LIGHT_TREEMAP_COLORS);
     // A per-block color replaces the position-based `levels` palette: two
     // projects that swap ranks must not swap colors.
     const coloredData =

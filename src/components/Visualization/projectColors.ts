@@ -1,5 +1,9 @@
 import * as React from 'react';
-import { DAY_TREEMAP_COLORS, NIGHT_TREEMAP_COLORS, ThemeTokens } from '../../renderer/theme/tokens';
+import {
+    DARK_TREEMAP_COLORS,
+    LIGHT_TREEMAP_COLORS,
+    ThemeTokens,
+} from '../../renderer/theme/tokens';
 import { useThemeTokens } from '../../renderer/theme/useThemeTokens';
 
 /** The minimum a board has to expose to take part in the project palette. */
@@ -41,7 +45,7 @@ export function createProjectColorOf(
 ): ProjectColorOf {
     const palette =
         tokens.treemapColors ??
-        (tokens.base === 'dark' ? NIGHT_TREEMAP_COLORS : DAY_TREEMAP_COLORS);
+        (tokens.base === 'dark' ? DARK_TREEMAP_COLORS : LIGHT_TREEMAP_COLORS);
     const colors = new Map<string, string>();
 
     if (boards !== undefined) {

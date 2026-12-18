@@ -20,6 +20,7 @@ import type {
 import type { DataIssuesReport, DataRepairResult } from '../../../shared/dataRepair';
 import type { ImportSummary } from '../../../shared/dataTransfer/importSummary';
 import { refreshDbs } from '../../dbs';
+import { DARK_THEME_ID, LIGHT_THEME_ID } from '../../theme/tokens';
 import type { ThemeDefinition } from '../../theme/tokens';
 import SettingNav from './SettingNav';
 import PreviewSlider from './PreviewSlider';
@@ -1380,8 +1381,14 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                                                 'settings.appearance.followSystem'
                                                             ),
                                                         },
-                                                        { value: 'day', label: t('theme.day') },
-                                                        { value: 'night', label: t('theme.night') },
+                                                        {
+                                                            value: LIGHT_THEME_ID,
+                                                            label: t('theme.light'),
+                                                        },
+                                                        {
+                                                            value: DARK_THEME_ID,
+                                                            label: t('theme.dark'),
+                                                        },
                                                     ]}
                                                     onChange={(mode) => {
                                                         if (mode === 'system') {

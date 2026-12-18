@@ -58,10 +58,26 @@ export interface ThemeDefinition {
     tokens: ThemeTokens;
 }
 
-export const DAY_THEME_ID = 'day';
-export const NIGHT_THEME_ID = 'night';
+export const LIGHT_THEME_ID = 'light';
+export const DARK_THEME_ID = 'dark';
 
-export const DAY_TREEMAP_COLORS = [
+/**
+ * Maps the built-in theme ids stored by earlier versions (`day` / `night`) to
+ * their current names. Unknown ids pass through unchanged.
+ */
+export function normalizeThemeId(themeId: string): string;
+export function normalizeThemeId(themeId: string | undefined): string | undefined;
+export function normalizeThemeId(themeId: string | undefined): string | undefined {
+    if (themeId === 'day') {
+        return LIGHT_THEME_ID;
+    }
+    if (themeId === 'night') {
+        return DARK_THEME_ID;
+    }
+    return themeId;
+}
+
+export const LIGHT_TREEMAP_COLORS = [
     '#FFA3AC',
     '#FECEA8',
     '#EDEBCA',
@@ -88,7 +104,7 @@ export const DAY_TREEMAP_COLORS = [
     '#FEC8D8',
 ];
 
-export const NIGHT_TREEMAP_COLORS = [
+export const DARK_TREEMAP_COLORS = [
     '#E23E57',
     '#F07B3F',
     '#F0D43A',
@@ -121,13 +137,13 @@ export const NIGHT_TREEMAP_COLORS = [
  * theme used when the system reports neither light nor dark, and the theme the
  * settings page shows while "follow system" is off.
  */
-export const DEFAULT_THEME_ID = DAY_THEME_ID;
+export const DEFAULT_THEME_ID = LIGHT_THEME_ID;
 
 /**
- * Day theme -- matches the colors the app used before theming was introduced, so
- * the light appearance stays untouched.
+ * Light theme -- matches the colors the app used before theming was introduced,
+ * so the light appearance stays untouched.
  */
-export const dayTokens: ThemeTokens = {
+export const lightTokens: ThemeTokens = {
     base: 'light',
     bg: '#f5f5f5',
     bgElevated: '#ffffff',
@@ -140,11 +156,11 @@ export const dayTokens: ThemeTokens = {
     primary: '#1890ff',
     accent: '#87d068',
     shadow: 'rgba(0, 0, 0, 0.15)',
-    treemapColors: DAY_TREEMAP_COLORS,
+    treemapColors: LIGHT_TREEMAP_COLORS,
 };
 
-/** Night theme -- follows the antd 4 dark palette for a familiar look. */
-export const nightTokens: ThemeTokens = {
+/** Dark theme -- follows the antd 4 dark palette for a familiar look. */
+export const darkTokens: ThemeTokens = {
     base: 'dark',
     bg: '#141414',
     bgElevated: '#1f1f1f',
@@ -157,10 +173,10 @@ export const nightTokens: ThemeTokens = {
     primary: '#177ddc',
     accent: '#49aa19',
     shadow: 'rgba(0, 0, 0, 0.45)',
-    treemapColors: NIGHT_TREEMAP_COLORS,
+    treemapColors: DARK_TREEMAP_COLORS,
 };
 
 export const BUILTIN_THEMES: ThemeDefinition[] = [
-    { id: DAY_THEME_ID, name: 'Day', builtin: true, tokens: dayTokens },
-    { id: NIGHT_THEME_ID, name: 'Night', builtin: true, tokens: nightTokens },
+    { id: LIGHT_THEME_ID, name: 'Light', builtin: true, tokens: lightTokens },
+    { id: DARK_THEME_ID, name: 'Dark', builtin: true, tokens: darkTokens },
 ];

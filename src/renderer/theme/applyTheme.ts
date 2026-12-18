@@ -1,7 +1,8 @@
 import {
     BUILTIN_THEMES,
-    DAY_THEME_ID,
-    NIGHT_THEME_ID,
+    DARK_THEME_ID,
+    LIGHT_THEME_ID,
+    normalizeThemeId,
     ThemeBase,
     ThemeDefinition,
     ThemeTokens,
@@ -74,7 +75,8 @@ export function findThemeDefinition(
     customThemes?: ThemeDefinition[]
 ): ThemeDefinition | undefined {
     const all = customThemes ? BUILTIN_THEMES.concat(customThemes) : BUILTIN_THEMES;
-    return all.find((theme) => theme.id === themeId);
+    const id = normalizeThemeId(themeId);
+    return all.find((theme) => theme.id === id);
 }
 
 /**
@@ -89,7 +91,7 @@ export function resolveTheme(
     customThemes?: ThemeDefinition[]
 ): { tokens: ThemeTokens; source: ThemeSource; themeId: string } {
     if (followSystemTheme) {
-        const id = systemPrefersDark() ? NIGHT_THEME_ID : DAY_THEME_ID;
+        const id = systemPrefersDark() ? DARK_THEME_ID : LIGHT_THEME_ID;
         const theme = findThemeDefinition(id)!;
         return { tokens: theme.tokens, source: 'system', themeId: id };
     }
@@ -104,8 +106,8 @@ export function resolveTheme(
         return { tokens: fallback.tokens, source: fallback.tokens.base, themeId: fallback.id };
     }
 
-    // Should not happen: the built-in list is never empty. Order is day first,
-    // so the fallback is the light theme the app ships with.
-    const day = BUILTIN_THEMES[0];
-    return { tokens: day.tokens, source: day.tokens.base, themeId: day.id };
+    // Should not happen: the built-in list is never empty. Order is light first,
+    // so the fallback is the theme the app ships with.
+    const light = BUILTIN_THEMES[0];
+    return { tokens: light.tokens, source: light.tokens.base, themeId: light.id };
 }

@@ -2,11 +2,11 @@ import { encodeInitialTheme, parseInitialTheme } from './initialTheme';
 
 describe('initial theme hand-over', () => {
     it('round-trips through a single command line argument', () => {
-        const setting = { themeId: 'day', followSystemTheme: false };
+        const setting = { themeId: 'light', followSystemTheme: false };
         const argument = encodeInitialTheme(setting);
 
         expect(argument).toBe(
-            '--pl-initial-theme=%7B%22themeId%22%3A%22day%22%2C%22followSystemTheme%22%3Afalse%7D'
+            '--pl-initial-theme=%7B%22themeId%22%3A%22light%22%2C%22followSystemTheme%22%3Afalse%7D'
         );
         expect(parseInitialTheme(['--inspect', argument])).toEqual(setting);
     });

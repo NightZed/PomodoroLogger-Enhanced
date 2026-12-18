@@ -21,7 +21,7 @@ import {
     APPLICATIONS_OTHER_NAME,
     TimeTreemap,
 } from './TimeTreemap';
-import { dayTokens, nightTokens } from '../../../renderer/theme/tokens';
+import { lightTokens, darkTokens } from '../../../renderer/theme/tokens';
 
 const props = (overrides: Partial<Props> = {}): Props => ({
     projectData: [
@@ -48,7 +48,7 @@ describe('TimeTreemap option', () => {
                 projectTotal: 11.25,
                 appTotal: 11.25,
             }),
-            dayTokens
+            lightTokens
         ) as any;
 
         expect(option.title[0].subtext).toBe('11.3 h');
@@ -62,7 +62,7 @@ describe('TimeTreemap option', () => {
             { name: 'A', value: 11.25 },
             { name: 'B', value: 11.2 },
         ];
-        const option = getOption(props({ projectData, projectTotal: 22.5 }), dayTokens) as any;
+        const option = getOption(props({ projectData, projectTotal: 22.5 }), lightTokens) as any;
         const label = option.series[0].label.formatter;
 
         expect(label({ name: 'A', value: 11.25 })).toBe('A\n11.3 h (50.1%)');
@@ -76,7 +76,7 @@ describe('TimeTreemap option', () => {
             { name: 'A', value: 11.25 },
             { name: 'B', value: 11.2 },
         ];
-        const option = getOption(props({ projectData, projectTotal: 22.5 }), dayTokens) as any;
+        const option = getOption(props({ projectData, projectTotal: 22.5 }), lightTokens) as any;
 
         expect(option.series[0].label.formatter({ name: 'A', value: 11.25 })).toBe(
             'A\n11.3 h (50.1%)'
@@ -89,14 +89,14 @@ describe('TimeTreemap option', () => {
     it('falls back to the entry sum when no totals are supplied', () => {
         const option = getOption(
             props({ projectData: [{ name: 'A', value: 1.25 }], appData: [] }),
-            dayTokens
+            lightTokens
         ) as any;
 
         expect(option.title[0].subtext).toBe('1.3 h');
     });
 
     it('lays the two treemap panels side by side filling the canvas', () => {
-        const option = getOption(props(), dayTokens) as any;
+        const option = getOption(props(), lightTokens) as any;
         const [projects, apps] = option.series;
 
         expect([projects.type, apps.type]).toEqual(['treemap', 'treemap']);
@@ -122,18 +122,18 @@ describe('TimeTreemap option', () => {
     it('paints both panel levels from one theme palette', () => {
         // Without a board map the blocks are colored by `levels`. Both levels
         // share a palette so expanding the "Others" block keeps every child on
-        // the same fill as its parent, and the night theme never paints the
-        // near-white day palette onto a dark canvas.
-        const paletteOf = (tokens: typeof dayTokens, index: number) =>
+        // the same fill as its parent, and the dark theme never paints the
+        // near-white light palette onto a dark canvas.
+        const paletteOf = (tokens: typeof lightTokens, index: number) =>
             (getOption(props(), tokens) as any).series[index].levels.map(
                 (level: any) => level.color
             );
-        const dayProjects = paletteOf(dayTokens, 0);
-        const dayApps = paletteOf(dayTokens, 1);
+        const lightProjects = paletteOf(lightTokens, 0);
+        const lightApps = paletteOf(lightTokens, 1);
 
-        expect(dayProjects).toEqual([dayProjects[0], dayProjects[0]]);
-        expect(dayApps).toEqual([dayApps[0], dayApps[0]]);
-        expect(paletteOf(nightTokens, 0)).not.toEqual(dayProjects);
+        expect(lightProjects).toEqual([lightProjects[0], lightProjects[0]]);
+        expect(lightApps).toEqual([lightApps[0], lightApps[0]]);
+        expect(paletteOf(darkTokens, 0)).not.toEqual(lightProjects);
     });
 
     it('keeps a project on the same color when its rank changes', () => {
@@ -146,7 +146,7 @@ describe('TimeTreemap option', () => {
         };
         const colorOfBlock = (option: any, name: string) =>
             option.series[0].data.find((item: any) => item.name === name).itemStyle.color;
-        const rankedAFirst = getOption(props({ boards }), dayTokens) as any;
+        const rankedAFirst = getOption(props({ boards }), lightTokens) as any;
         const rankedBFirst = getOption(
             props({
                 boards,
@@ -155,7 +155,7 @@ describe('TimeTreemap option', () => {
                     { name: 'Board A', value: 10 },
                 ],
             }),
-            dayTokens
+            lightTokens
         ) as any;
 
         expect(colorOfBlock(rankedAFirst, 'Board A')).toBe(colorOfBlock(rankedBFirst, 'Board A'));
@@ -165,26 +165,26 @@ describe('TimeTreemap option', () => {
     });
 
     it('titles each panel with its total hours', () => {
-        const option = getOption(props(), nightTokens) as any;
+        const option = getOption(props(), darkTokens) as any;
 
         expect(option.title[0].text).toBe('Projects');
         expect(option.title[0].subtext).toBe(`${PROJECT_TOTAL.toFixed(1)} h`);
         expect(option.title[1].text).toBe('Applications');
         expect(option.title[1].subtext).toBe(`${APP_TOTAL.toFixed(1)} h`);
         // Canvas text cannot resolve var(), so real token colors are used.
-        expect(option.title[0].textStyle.color).toBe(nightTokens.text);
-        expect(option.title[0].subtextStyle.color).toBe(nightTokens.textSecondary);
+        expect(option.title[0].textStyle.color).toBe(darkTokens.text);
+        expect(option.title[0].subtextStyle.color).toBe(darkTokens.textSecondary);
     });
 
     it('appends the shared pomodoro count to both panel subtitles', () => {
-        const option = getOption(props({ pomodoroCount: 25 }), nightTokens) as any;
+        const option = getOption(props({ pomodoroCount: 25 }), darkTokens) as any;
 
         expect(option.title[0].subtext).toBe(`${PROJECT_TOTAL.toFixed(1)} h (25)`);
         expect(option.title[1].subtext).toBe(`${APP_TOTAL.toFixed(1)} h (25)`);
     });
 
     it('labels each block with its hours and share of the panel’s blocks', () => {
-        const option = getOption(props(), dayTokens) as any;
+        const option = getOption(props(), lightTokens) as any;
         const projectLabel = option.series[0].label.formatter;
         const appLabel = option.series[1].label.formatter;
 
@@ -200,7 +200,7 @@ describe('TimeTreemap option', () => {
         // a formatter that mixed the two sums would fail.
         const option = getOption(
             props({ projectData: [{ name: 'Solo', value: 20 }] }),
-            dayTokens
+            lightTokens
         ) as any;
         const projectLabel = option.series[0].label.formatter;
         const appLabel = option.series[1].label.formatter;
@@ -210,7 +210,7 @@ describe('TimeTreemap option', () => {
     });
 
     it('tolerates dimension-array values from the treemap tree', () => {
-        const option = getOption(props(), dayTokens) as any;
+        const option = getOption(props(), lightTokens) as any;
 
         expect(option.series[0].label.formatter({ name: 'Board A', value: [30] })).toBe(
             'Board A\n30.0 h (75.0%)'
@@ -220,7 +220,7 @@ describe('TimeTreemap option', () => {
     it('shows hours and percent in the tooltip against the right panel’s blocks', () => {
         const option = getOption(
             props({ projectData: [{ name: 'Solo', value: 20 }] }),
-            dayTokens
+            lightTokens
         ) as any;
         const { formatter } = option.tooltip;
 
@@ -234,7 +234,7 @@ describe('TimeTreemap option', () => {
     });
 
     it('renders no percent noise on an empty dataset', () => {
-        const option = getOption(props({ projectData: [], appData: [] }), dayTokens) as any;
+        const option = getOption(props({ projectData: [], appData: [] }), lightTokens) as any;
 
         expect(option.series[0].data).toEqual([]);
         expect(option.title[0].subtext).toBe('0.0 h');
@@ -251,7 +251,7 @@ describe('TimeTreemap option', () => {
             { name: 'Small B', value: 1 },
         ];
 
-        const option = getOption({ ...props(), projectData: data }, dayTokens) as any;
+        const option = getOption({ ...props(), projectData: data }, lightTokens) as any;
         expect(option.series[0].data).toEqual(data);
         expect(option.series[1].data).toEqual(props().appData);
     });
@@ -262,7 +262,7 @@ describe('TimeTreemap option', () => {
             { name: 'Small App A', value: 1 },
             { name: 'Small App B', value: 1 },
         ];
-        const option = getOption({ ...props(), appData: apps }, dayTokens) as any;
+        const option = getOption({ ...props(), appData: apps }, lightTokens) as any;
 
         expect(option.series[0].data).toEqual(props().projectData);
         expect(option.series[1].data).toEqual([
@@ -279,7 +279,7 @@ describe('TimeTreemap option', () => {
             { name: 'Small App A', value: 0.1 },
             { name: 'Small App B', value: 0.2 },
         ];
-        const option = getOption({ ...props(), appData: apps }, dayTokens) as any;
+        const option = getOption({ ...props(), appData: apps }, lightTokens) as any;
         const others = option.series[1].data[1];
 
         expect(
@@ -300,7 +300,7 @@ describe('TimeTreemap option', () => {
         ];
         const option = getOption(
             { ...props(), appData: apps, showAllApplications: true },
-            dayTokens
+            lightTokens
         ) as any;
 
         expect(option.series[1].data).toEqual([

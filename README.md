@@ -55,7 +55,7 @@ After creating a task on the Kanban board, select it on the timer page to track 
   <img width="800" src="./docs/images/normal-timer-night.png" alt="Normal Mode Pomodoro View"/>
 </p>
 
-### Tray / Mini / Compact / Night Mode / Transparency / Wallpaper
+### Tray / Mini / Compact / Light & Dark Themes / Transparency / Wallpaper
 
 - **Tray**: closing the main window minimizes the app to the system tray.
 
@@ -66,21 +66,21 @@ After creating a task on the Kanban board, select it on the timer page to track 
 - **Mini mode**: use `F12` to switch between the full interface and mini mode.
 
 <p align="center">
-  <img width="200" src="./docs/images/mini-day-shadow.png" alt="Day Mini Mode"/>
-  <img width="200" src="./docs/images/mini-night-shadow.png" alt="Night Mini Mode"/>
+  <img width="200" src="./docs/images/mini-day-shadow.png" alt="Light Mini Mode"/>
+  <img width="200" src="./docs/images/mini-night-shadow.png" alt="Dark Mini Mode"/>
 </p>
 
 - **Compact mode**: use `F11` to switch between the full interface and compact mode.
 
 <p align="center">
-  <img height="300" src="./docs/images/compact-wallpaper-day-shadow.png" alt="Day Compact Mode"/>
-  <img height="300" src="./docs/images/compact-wallpaper-night-shadow.png" alt="Night Compact Mode"/>
+  <img height="300" src="./docs/images/compact-wallpaper-day-shadow.png" alt="Light Compact Mode"/>
+  <img height="300" src="./docs/images/compact-wallpaper-night-shadow.png" alt="Dark Compact Mode"/>
 </p>
 
-- **Night Mode / Transparency / Wallpaper**：switch between day and night mode. Support free setting of application transparency and wallpaper.
+- **Light / Dark Themes / Transparency / Wallpaper**: switch between light and dark mode. Support free setting of application transparency and wallpaper.
 
 <p align="center">
-  <img width="400" src="./docs/images/normal-day-night-shadow.png" alt="Night Mode"/>
+  <img width="400" src="./docs/images/normal-day-night-shadow.png" alt="Light and dark mode switch"/>
   <img width="400" src="./docs/images/setting-shadow.png" alt="Setting View"/>
 </p>
 
@@ -187,7 +187,7 @@ The **chart** shows the share of time per project / app, and the **word cloud** 
   - Warning when no project is selected
   - Warning when a session is stopped
 - **Theme**
-  - Day / night themes
+  - Light / dark themes
   - Custom content and background opacity
   - Custom wallpaper and wallpaper opacity
   - Custom calendar heat color

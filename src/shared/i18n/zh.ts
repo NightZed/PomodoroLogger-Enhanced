@@ -30,8 +30,8 @@ export const zh: CatalogShape<typeof en> = {
     },
 
     theme: {
-        day: '浅色',
-        night: '深色',
+        light: '浅色',
+        dark: '深色',
     },
 
     window: {

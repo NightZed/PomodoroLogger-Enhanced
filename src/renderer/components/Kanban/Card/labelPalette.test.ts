@@ -1,9 +1,9 @@
-import { dayTokens, nightTokens } from '../../../theme/tokens';
+import { darkTokens, lightTokens } from '../../../theme/tokens';
 import { LABEL_COLORS, labelPalette, normalizeLabelColors } from './labelPalette';
 
-const DAY_SURFACE = dayTokens.bgElevated;
-const NIGHT_SURFACE = nightTokens.bgElevated;
-const SURFACES = [DAY_SURFACE, NIGHT_SURFACE];
+const LIGHT_SURFACE = lightTokens.bgElevated;
+const DARK_SURFACE = darkTokens.bgElevated;
+const SURFACES = [LIGHT_SURFACE, DARK_SURFACE];
 /** The WCAG AA figure itself, not the module's constant. */
 const AA_NORMAL_TEXT = 4.5;
 
@@ -104,18 +104,18 @@ describe('kanban/labelPalette', () => {
     });
 
     it('mixes the fill from the label colour and the surface', () => {
-        const day = labelPalette('#f2d600', DAY_SURFACE);
-        const night = labelPalette('#f2d600', NIGHT_SURFACE);
+        const light = labelPalette('#f2d600', LIGHT_SURFACE);
+        const dark = labelPalette('#f2d600', DARK_SURFACE);
 
         // Same label, different surfaces: the fill must follow the surface.
         // A fixed fill could only be tuned for one theme. The direction is the
         // contract -- a tint darkens a white card and lightens a dark one.
-        expect(luminance(day.backgroundColor)).toBeLessThan(luminance(DAY_SURFACE));
-        expect(luminance(night.backgroundColor)).toBeGreaterThan(luminance(NIGHT_SURFACE));
+        expect(luminance(light.backgroundColor)).toBeLessThan(luminance(LIGHT_SURFACE));
+        expect(luminance(dark.backgroundColor)).toBeGreaterThan(luminance(DARK_SURFACE));
     });
 
     it('falls back to a transparent pill for a colour it cannot parse', () => {
-        const style = labelPalette('not-a-colour', DAY_SURFACE);
+        const style = labelPalette('not-a-colour', LIGHT_SURFACE);
 
         // An unparseable colour must not be turned into an invented hex: the
         // pill borrows the surrounding text colour instead.

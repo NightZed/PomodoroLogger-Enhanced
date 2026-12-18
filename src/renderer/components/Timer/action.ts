@@ -10,7 +10,7 @@ import { PomodoroRecord } from '../../monitor/type';
 import { DEBUG_TIME_SCALE, scaleMs } from '../../../config';
 import { AsyncDB } from '../../../utils/dbHelper';
 import { createDefaultSettings, NULLABLE_SETTINGS } from './defaults';
-import { ThemeDefinition } from '../../theme/tokens';
+import { normalizeThemeId, ThemeDefinition } from '../../theme/tokens';
 import type { LanguagePreference } from '../../../shared/i18n';
 import type { LogLevel } from '../../../shared/log';
 import { isScreenshotAvailable } from '../../screenshotSupport';
@@ -825,8 +825,13 @@ export const actions = {
         );
     },
     setThemeId: (themeId: string) => async (dispatch: Dispatch) => {
-        dispatch(setThemeId(themeId));
-        await settingDB.update({ name: 'setting' }, { $set: { themeId } }, { upsert: true });
+        const normalized = normalizeThemeId(themeId);
+        dispatch(setThemeId(normalized));
+        await settingDB.update(
+            { name: 'setting' },
+            { $set: { themeId: normalized } },
+            { upsert: true }
+        );
     },
     setFollowSystemTheme: (follow: boolean) => async (dispatch: Dispatch) => {
         dispatch(setFollowSystemTheme(follow));
@@ -1044,7 +1049,10 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
             ...state,
             calendarBaseColor: payload,
         }))
-        .addCase(setThemeId, (state, { payload }) => ({ ...state, themeId: payload }))
+        .addCase(setThemeId, (state, { payload }) => ({
+            ...state,
+            themeId: normalizeThemeId(payload),
+        }))
         .addCase(setFollowSystemTheme, (state, { payload }) => ({
             ...state,
             followSystemTheme: payload,

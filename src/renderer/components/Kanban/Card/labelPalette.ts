@@ -13,7 +13,7 @@
  *
  * Everything is expressed against the surface the pill sits on
  * (`--pl-bg-elevated`: card face, editor dialog, suggestion dropdown are all
- * that colour), so day and night surfaces get different values from the same
+ * that colour), so light and dark surfaces get different values from the same
  * rule. A custom surface only has to be passed in — nothing here reads the
  * theme itself.
  */

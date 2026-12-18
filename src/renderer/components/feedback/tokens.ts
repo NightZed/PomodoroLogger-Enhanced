@@ -28,7 +28,7 @@ export const FEEDBACK_ICONS: { [K in FeedbackKind]: typeof InfoCircleOutlined } 
 /**
  * Icon color per kind. Neutral kinds read the active theme, while
  * warning/error keep antd's semantic colors so they stay recognizable in both
- * the day and the night theme.
+ * the light and the dark theme.
  */
 export const FEEDBACK_ICON_COLORS: { [K in FeedbackKind]: string } = {
     info: 'var(--pl-primary)',

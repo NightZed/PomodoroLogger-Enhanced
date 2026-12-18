@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { dayTokens, nightTokens, ThemeTokens } from './tokens';
+import { darkTokens, lightTokens, ThemeTokens } from './tokens';
 
 /**
  * Resolves the tokens of the currently applied theme from the `data-theme`
@@ -11,10 +11,12 @@ import { dayTokens, nightTokens, ThemeTokens } from './tokens';
  */
 export function getThemeTokens(): ThemeTokens {
     if (typeof document === 'undefined' || !document.documentElement) {
-        return dayTokens;
+        return lightTokens;
     }
 
-    return document.documentElement.getAttribute('data-theme') === 'dark' ? nightTokens : dayTokens;
+    return document.documentElement.getAttribute('data-theme') === 'dark'
+        ? darkTokens
+        : lightTokens;
 }
 
 export function useThemeTokens(): { tokens: ThemeTokens; isDark: boolean } {

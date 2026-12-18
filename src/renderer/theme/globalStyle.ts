@@ -418,9 +418,9 @@ export const GlobalStyle = createGlobalStyle`
         /* antd forces background-color: #fff on inputs inside a failed form
            item (.ant-form-item-has-error .ant-input, 0-3-0),
            which beats the plain .ant-input override above and paints a white
-           block over the light night-theme text (e.g. the board Name field
-           while its name is reported as duplicated). Keep the themed surface;
-           only the border stays red to signal the error. */
+           block over the light text of the dark theme (e.g. the board Name
+           field while its name is reported as duplicated). Keep the themed
+           surface; only the border stays red to signal the error. */
         .ant-form-item-has-error .ant-input,
         .ant-form-item-has-error .ant-input:hover,
         .ant-form-item-has-error .ant-input-affix-wrapper .ant-input,
@@ -824,7 +824,7 @@ export const GlobalStyle = createGlobalStyle`
         border-top: 1px solid var(--pl-border);
     }
     /* Confirm title and body use explicit colors instead of inheriting from the
-       modal, so override both for the night theme. */
+       modal, so override both for the dark theme. */
     html[data-theme] .ant-modal-confirm-title {
         color: var(--pl-text);
     }

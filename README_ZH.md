@@ -55,7 +55,7 @@
   <img width="800" src="./docs/images/normal-timer-night.png" alt="普通模式番茄钟主页"/>
 </p>
 
-### 托盘 / 迷你 / 紧凑 / 夜间模式 / 透明度 / 壁纸
+### 托盘 / 迷你 / 紧凑 / 浅色与深色主题 / 透明度 / 壁纸
 
 - **托盘**：关闭主页面缩放到系统托盘
 
@@ -66,21 +66,21 @@
 - **迷你模式**：用 `F12` 在完整界面与迷你模式之间切换。
 
 <p align="center">
-  <img width="200" src="./docs/images/mini-day-shadow.png" alt="日间迷你模式"/>
-  <img width="200" src="./docs/images/mini-night-shadow.png" alt="夜间迷你模式"/>
+  <img width="200" src="./docs/images/mini-day-shadow.png" alt="浅色迷你模式"/>
+  <img width="200" src="./docs/images/mini-night-shadow.png" alt="深色迷你模式"/>
 </p>
 
 - **紧凑模式**：用 `F11` 在完整界面与紧凑模式之间切换。
 
 <p align="center">
-  <img height="300" src="./docs/images/compact-wallpaper-day-shadow.png" alt="日间紧凑模式"/>
-  <img height="300" src="./docs/images/compact-wallpaper-night-shadow.png" alt="夜间紧凑模式"/>
+  <img height="300" src="./docs/images/compact-wallpaper-day-shadow.png" alt="浅色紧凑模式"/>
+  <img height="300" src="./docs/images/compact-wallpaper-night-shadow.png" alt="深色紧凑模式"/>
 </p>
 
-- **夜间模式 / 透明度 / 壁纸**：可以在白天和夜间模式之间切换；支持自由设置应用透明度和壁纸。
+- **浅色 / 深色主题 / 透明度 / 壁纸**：可以在浅色和深色模式之间切换；支持自由设置应用透明度和壁纸。
 
 <p align="center">
-  <img width="400" src="./docs/images/normal-day-night-shadow.png" alt="日间夜间模式切换"/>
+  <img width="400" src="./docs/images/normal-day-night-shadow.png" alt="浅色与深色模式切换"/>
   <img width="400" src="./docs/images/setting-shadow.png" alt="设置页面"/>
 </p>
 
@@ -187,7 +187,7 @@ pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Applicat
   - 未选项目提示
   - 停止会话提示
 - **主题**
-  - 日间 / 夜间主题
+  - 浅色 / 深色主题
   - 自定义内容与背景不透明度
   - 自定义壁纸与壁纸不透明度
   - 自定义日历热力色

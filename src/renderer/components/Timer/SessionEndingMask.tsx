@@ -12,7 +12,7 @@ import type { CardsState } from '../Kanban/Card/action';
 import type { ListsState } from '../Kanban/type';
 import { Hint } from '../../../components/common/Hint/Hint';
 import { PomodoroRecord } from '../../monitor/type';
-import { NIGHT_THEME_ID } from '../../theme/tokens';
+import { DARK_THEME_ID } from '../../theme/tokens';
 import { getSessionMaskContainer } from '../popupLayer';
 import { LAYER } from '../layers';
 import { t } from '../../i18n';
@@ -25,7 +25,7 @@ const ButtonContainer = styled.div`
     right: 16px;
 `;
 
-const Mask = styled.div<{ $nightTheme: boolean }>`
+const Mask = styled.div<{ $darkTheme: boolean }>`
     left: 0;
     top: 0;
     height: 100%;
@@ -35,8 +35,8 @@ const Mask = styled.div<{ $nightTheme: boolean }>`
        follows the background opacity so the desktop still shows through, but
        the value is floored so the alert can never be tuned away into white text
        floating over the desktop. */
-    background-color: ${({ $nightTheme }) =>
-        $nightTheme
+    background-color: ${({ $darkTheme }) =>
+        $darkTheme
             ? 'color-mix(in srgb, #27323a max(var(--pl-theme-bg-opacity), 60%), transparent)'
             : 'color-mix(in srgb, #dd5339 max(var(--pl-theme-bg-opacity), 60%), transparent)'};
     text-align: center;
@@ -170,7 +170,7 @@ export interface MaskProps extends InputProps {
     cards: CardsState;
     isLongBreak: boolean;
     compact: boolean;
-    nightTheme: boolean;
+    darkTheme: boolean;
 }
 
 /**
@@ -347,7 +347,7 @@ const TimerMaskInner = (props: MaskProps) => {
         <SessionMaskPortal>
             <Mask
                 ref={maskRef}
-                $nightTheme={props.nightTheme}
+                $darkTheme={props.darkTheme}
                 role="group"
                 aria-label={t('timer.maskLabel')}
                 style={{ display: props.showMask ? 'flex' : 'none' }}
@@ -491,5 +491,5 @@ export const TimerMask = connect((state: RootState, _props: InputProps) => ({
     lists: state.kanban.lists,
     cards: state.kanban.cards,
     compact: state.timer.compact,
-    nightTheme: state.timer.themeId === NIGHT_THEME_ID,
+    darkTheme: state.timer.themeId === DARK_THEME_ID,
 }))(TimerMaskInner);

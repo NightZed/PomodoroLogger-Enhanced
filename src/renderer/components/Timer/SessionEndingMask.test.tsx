@@ -4,7 +4,7 @@ import { Provider } from 'react-redux';
 import { createStore } from 'redux';
 import { TimerMask } from './SessionEndingMask';
 import { SESSION_MASK_LAYER_ID } from '../popupLayer';
-import { DAY_THEME_ID } from '../../theme/tokens';
+import { LIGHT_THEME_ID } from '../../theme/tokens';
 import { t } from '../../i18n';
 import type { PomodoroRecord } from '../../monitor/type';
 
@@ -50,7 +50,7 @@ const state = {
         iBreak: 0,
         boardId: 'b1',
         compact: false,
-        themeId: DAY_THEME_ID,
+        themeId: LIGHT_THEME_ID,
     },
     kanban: { boards, lists, cards },
 };

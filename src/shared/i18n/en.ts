@@ -42,8 +42,8 @@ export const en = {
     },
 
     theme: {
-        day: 'Day',
-        night: 'Night',
+        light: 'Light',
+        dark: 'Dark',
     },
 
     window: {

@@ -288,7 +288,7 @@ const Bar = styled.span`
     right: 0;
     height: ${BAR_HEIGHT}px;
     border-radius: 2px;
-    /* The day palette ends in near-white pastels (#ffffc2), which vanish on the
+    /* The light palette ends in near-white pastels (#ffffc2), which vanish on the
        page background. A hairline in the tertiary text color gives every block
        an edge while staying lighter than the block's own fill. */
     box-shadow: inset 0 0 0 1px var(--pl-text-tertiary);

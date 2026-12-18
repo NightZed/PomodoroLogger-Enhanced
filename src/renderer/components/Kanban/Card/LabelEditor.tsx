@@ -123,9 +123,9 @@ const ColorDot = styled.span<{ $color: string; $selected: boolean }>`
     cursor: pointer;
     margin-right: 4px;
     /* Selection ring follows the theme: the old hard-coded #333 was invisible
-       on the night theme (#1f1f1f) popover surface. The --pl-text token keeps
-       the old dark look in the day theme (rgba(0,0,0,0.85)) and turns it into
-       a light ring at night (rgba(255,255,255,0.85)). */
+       on the dark theme (#1f1f1f) popover surface. The --pl-text token keeps
+       the old dark look in the light theme (rgba(0,0,0,0.85)) and turns it
+       into a light ring on a dark surface (rgba(255,255,255,0.85)). */
     border: ${(props) => (props.$selected ? '2px solid var(--pl-text)' : '2px solid transparent')};
     box-sizing: border-box;
 `;

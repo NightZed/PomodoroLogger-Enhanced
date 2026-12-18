@@ -22,7 +22,7 @@ import { BoardActionTypes } from '../Kanban/Board/action';
 import { HelpIcon } from '../UserGuide/HelpIcon';
 import backIcon from '../../../res/back.svg';
 import tomatoSvg from '../../../res/tomato.svg';
-import { DAY_THEME_ID, NIGHT_THEME_ID } from '../../theme/tokens';
+import { DARK_THEME_ID, LIGHT_THEME_ID } from '../../theme/tokens';
 import { COMPACT_TITLE_BAR_HEIGHT, TITLE_BAR_HEIGHT } from '../AppTitleBar/tokens';
 import { PomodoroTimeTreemap } from '../Visualization/PomodoroTimeTreemap';
 import { ProjectTimeline } from '../../../components/Visualization/ProjectTimeline';
@@ -1980,7 +1980,7 @@ class Timer extends Component<Props, State> {
 
     toggleTheme = () => {
         const nextThemeId =
-            this.props.timer.themeId === NIGHT_THEME_ID ? DAY_THEME_ID : NIGHT_THEME_ID;
+            this.props.timer.themeId === DARK_THEME_ID ? LIGHT_THEME_ID : DARK_THEME_ID;
         this.props.setThemeId(nextThemeId);
         // Picking a theme explicitly takes over from the OS preference.
         if (this.props.timer.followSystemTheme) {

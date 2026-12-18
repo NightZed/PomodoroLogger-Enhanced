@@ -94,7 +94,7 @@ const CardOption = styled.button<{ $selected: boolean }>`
     border: 1px solid ${({ $selected }) => ($selected ? 'transparent' : 'var(--pl-border)')};
     background-color: ${({ $selected }) =>
         $selected ? 'var(--pl-accent)' : 'var(--pl-bg-elevated)'};
-    color: ${({ $selected }) => ($selected ? '#fff' : 'var(--pl-text)')};
+    color: ${({ $selected }) => ($selected ? 'var(--pl-on-accent)' : 'var(--pl-text)')};
     font-size: 13px;
     line-height: 1.4;
     text-align: left;

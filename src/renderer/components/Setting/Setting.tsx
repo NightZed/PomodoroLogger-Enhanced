@@ -20,8 +20,14 @@ import type {
 import type { DataIssuesReport, DataRepairResult } from '../../../shared/dataRepair';
 import type { ImportSummary } from '../../../shared/dataTransfer/importSummary';
 import { refreshDbs } from '../../dbs';
-import { DARK_THEME_ID, LIGHT_THEME_ID } from '../../theme/tokens';
-import type { ThemeDefinition } from '../../theme/tokens';
+import {
+    BUILTIN_THEMES,
+    DARK_THEME_ID,
+    LIGHT_THEME_ID,
+    normalizeThemeId,
+    themeBaseOf,
+} from '../../theme/tokens';
+import type { ThemeDefinition, ThemeTokens } from '../../theme/tokens';
 import SettingNav from './SettingNav';
 import PreviewSlider from './PreviewSlider';
 import { KeyBadge } from './KeyBadge';
@@ -168,33 +174,43 @@ const GroupNote = styled.p`
 `;
 
 const ThemeOptions = styled.div`
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 8px;
+    width: 640px;
+    max-width: 100%;
+
+    @media (max-width: 820px) {
+        width: 100%;
+    }
 `;
 
-interface ThemeButtonProps {
+interface ThemeOptionProps {
     $active: boolean;
 }
 
-const ThemeButton = styled.button<ThemeButtonProps>`
+const ThemeOption = styled.button<ThemeOptionProps>`
     display: flex;
-    align-items: center;
-    padding: 5px 9px;
-    border-radius: 7px;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    padding: 6px;
+    box-sizing: border-box;
+    border: 1px solid ${({ $active }) => ($active ? 'var(--pl-primary)' : 'var(--pl-border)')};
+    border-radius: 8px;
+    background-color: ${({ $active }) =>
+        $active ? 'var(--pl-bg-hover)' : 'var(--pl-bg-elevated)'};
+    box-shadow: ${({ $active }) => ($active ? '0 0 0 1px var(--pl-primary)' : 'none')};
+    color: var(--pl-text);
     font-family: inherit;
     font-size: 12px;
+    line-height: 16px;
+    text-align: left;
     cursor: pointer;
     transition:
         border-color 0.15s,
-        color 0.15s,
         background-color 0.15s;
-    background-color: ${({ $active }) =>
-        $active ? 'var(--pl-bg-hover)' : 'var(--pl-bg-elevated)'};
-    border: 1px solid ${({ $active }) => ($active ? 'var(--pl-primary)' : 'var(--pl-border)')};
-    color: ${({ $active }) => ($active ? 'var(--pl-primary)' : 'var(--pl-text)')};
 
     &:hover {
         border-color: var(--pl-primary);
@@ -206,19 +222,124 @@ const ThemeButton = styled.button<ThemeButtonProps>`
     }
 `;
 
-const Swatches = styled.span`
-    display: inline-flex;
-    margin-right: 7px;
-    border-radius: 2px;
+/** Miniature interface preview: shows background, surfaces, text, primary and accent at once. */
+const ThemePreview = styled.span`
+    display: flex;
+    width: 100%;
+    height: 58px;
+    border: 1px solid;
+    border-radius: 5px;
     overflow: hidden;
-    border: 1px solid var(--pl-border);
-
-    i {
-        display: block;
-        width: 10px;
-        height: 12px;
-    }
 `;
+
+const PreviewRail = styled.span`
+    display: flex;
+    flex: 0 0 22%;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding-top: 7px;
+`;
+
+const PreviewRailMark = styled.span`
+    display: block;
+    width: 10px;
+    height: 3px;
+    border-radius: 2px;
+`;
+
+const PreviewBody = styled.span`
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 7px 7px 7px 0;
+`;
+
+const PreviewCard = styled.span`
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 0 7px;
+    border: 1px solid;
+    border-radius: 4px;
+`;
+
+const PreviewLine = styled.span`
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+`;
+
+const PreviewFooter = styled.span`
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 2px;
+`;
+
+const PreviewButton = styled.span`
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 8px;
+    border-radius: 3px;
+`;
+
+const PreviewButtonLabel = styled.span`
+    display: block;
+    width: 12px;
+    height: 2px;
+    border-radius: 1px;
+    background-color: currentColor;
+`;
+
+const PreviewAccent = styled.span`
+    display: block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+`;
+
+const ThemeLabel = styled.span`
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+`;
+
+const ThemePreviewMock: React.FC<{ tokens: ThemeTokens }> = ({ tokens }) => (
+    <ThemePreview
+        aria-hidden="true"
+        style={{ backgroundColor: tokens.bg, borderColor: tokens.border }}
+    >
+        <PreviewRail style={{ backgroundColor: tokens.bgSunken }}>
+            <PreviewRailMark style={{ backgroundColor: tokens.primary }} />
+            <PreviewRailMark style={{ backgroundColor: tokens.textTertiary }} />
+            <PreviewRailMark style={{ backgroundColor: tokens.textTertiary }} />
+        </PreviewRail>
+        <PreviewBody>
+            <PreviewCard style={{ backgroundColor: tokens.bgElevated, borderColor: tokens.border }}>
+                <PreviewLine style={{ backgroundColor: tokens.text, width: '76%' }} />
+                <PreviewLine style={{ backgroundColor: tokens.textSecondary, width: '52%' }} />
+                <PreviewFooter>
+                    <PreviewButton
+                        style={{
+                            backgroundColor: tokens.primary,
+                            color: tokens.onPrimary ?? '#ffffff',
+                        }}
+                    >
+                        <PreviewButtonLabel />
+                    </PreviewButton>
+                    <PreviewAccent style={{ backgroundColor: tokens.accent }} />
+                </PreviewFooter>
+            </PreviewCard>
+        </PreviewBody>
+    </ThemePreview>
+);
 
 const AboutWrap = styled.div`
     width: 100%;
@@ -529,6 +650,8 @@ const settingUiStates = [
     'distractingList',
     'calendarBaseColor',
     'themeId',
+    'lightThemeId',
+    'darkThemeId',
     'followSystemTheme',
     'customThemes',
     'language',
@@ -604,6 +727,8 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
             setWallpaperOpacity,
             setFocusDuration,
             setFollowSystemTheme,
+            setLightThemeId,
+            setDarkThemeId,
             setLongBreakDuration,
             setMinFinishDuration,
             setRestDuration,
@@ -911,6 +1036,35 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                 setFollowSystemTheme(follow);
             },
             [setFollowSystemTheme]
+        );
+
+        const onSelectPalette = useCallback(
+            (base: 'light' | 'dark', themeId: string) => {
+                if (base === 'light') {
+                    setLightThemeId(themeId);
+                } else {
+                    setDarkThemeId(themeId);
+                }
+                // Selecting a palette applies it and takes over from the OS,
+                // matching what picking a mode does.
+                onSelectTheme(themeId);
+            },
+            [onSelectTheme, setLightThemeId, setDarkThemeId]
+        );
+
+        const onSelectMode = useCallback(
+            (mode: 'system' | 'light' | 'dark') => {
+                if (mode === 'system') {
+                    onToggleFollowSystem(true);
+                    return;
+                }
+                onSelectTheme(
+                    mode === 'light'
+                        ? props.lightThemeId || LIGHT_THEME_ID
+                        : props.darkThemeId || DARK_THEME_ID
+                );
+            },
+            [onSelectTheme, onToggleFollowSystem, props.darkThemeId, props.lightThemeId]
         );
 
         const onSelectWallpaper = useCallback(async () => {
@@ -1226,6 +1380,28 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
         // dropped on load.
         const screenshotAvailable = isScreenshotAvailable(window.api?.isPackaged);
 
+        const renderThemeOptions = (base: 'light' | 'dark') => {
+            const selectedId = normalizeThemeId(
+                base === 'light' ? props.lightThemeId : props.darkThemeId
+            );
+            return BUILTIN_THEMES.filter((theme) => theme.tokens.base === base).map((theme) => {
+                const active = selectedId === theme.id;
+                return (
+                    <ThemeOption
+                        key={theme.id}
+                        type="button"
+                        $active={active}
+                        aria-pressed={active}
+                        aria-label={t('settings.appearance.switchToTheme', theme.name)}
+                        onClick={() => onSelectPalette(base, theme.id)}
+                    >
+                        <ThemePreviewMock tokens={theme.tokens} />
+                        <ThemeLabel>{theme.name}</ThemeLabel>
+                    </ThemeOption>
+                );
+            });
+        };
+
         return (
             <Container>
                 <SettingNav active={section} onChange={setSection} />
@@ -1367,12 +1543,12 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                         <SettingsRow
                                             title={t('settings.appearance.mode')}
                                             control={
-                                                <Segmented<string>
-                                                    ariaLabel={t('settings.appearance.theme')}
+                                                <Segmented<'system' | 'light' | 'dark'>
+                                                    ariaLabel={t('settings.appearance.mode')}
                                                     value={
                                                         props.followSystemTheme
                                                             ? 'system'
-                                                            : props.themeId
+                                                            : themeBaseOf(props.themeId)
                                                     }
                                                     options={[
                                                         {
@@ -1382,67 +1558,71 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                                             ),
                                                         },
                                                         {
-                                                            value: LIGHT_THEME_ID,
+                                                            value: 'light',
                                                             label: t('theme.light'),
                                                         },
                                                         {
-                                                            value: DARK_THEME_ID,
+                                                            value: 'dark',
                                                             label: t('theme.dark'),
                                                         },
                                                     ]}
-                                                    onChange={(mode) => {
-                                                        if (mode === 'system') {
-                                                            onToggleFollowSystem(true);
-                                                        } else {
-                                                            onSelectTheme(mode);
-                                                        }
-                                                    }}
+                                                    onChange={onSelectMode}
                                                 />
+                                            }
+                                        />
+                                        <SettingsRow
+                                            title={t('settings.appearance.lightTheme')}
+                                            wide
+                                            control={
+                                                <ThemeOptions>
+                                                    {renderThemeOptions('light')}
+                                                </ThemeOptions>
+                                            }
+                                        />
+                                        <SettingsRow
+                                            title={t('settings.appearance.darkTheme')}
+                                            wide
+                                            control={
+                                                <ThemeOptions>
+                                                    {renderThemeOptions('dark')}
+                                                </ThemeOptions>
                                             }
                                         />
                                         {props.customThemes && props.customThemes.length > 0 && (
                                             <SettingsRow
                                                 title={t('settings.appearance.customTheme')}
+                                                wide
                                                 control={
                                                     <ThemeOptions>
                                                         {props.customThemes.map(
-                                                            (theme: ThemeDefinition) => (
-                                                                <ThemeButton
-                                                                    key={theme.id}
-                                                                    type="button"
-                                                                    $active={
-                                                                        !props.followSystemTheme &&
-                                                                        props.themeId === theme.id
-                                                                    }
-                                                                    onClick={() =>
-                                                                        onSelectTheme(theme.id)
-                                                                    }
-                                                                >
-                                                                    <Swatches>
-                                                                        <i
-                                                                            style={{
-                                                                                backgroundColor:
-                                                                                    theme.tokens.bg,
-                                                                            }}
+                                                            (theme: ThemeDefinition) => {
+                                                                const label = theme.name;
+                                                                const active =
+                                                                    !props.followSystemTheme &&
+                                                                    props.themeId === theme.id;
+                                                                return (
+                                                                    <ThemeOption
+                                                                        key={theme.id}
+                                                                        type="button"
+                                                                        $active={active}
+                                                                        aria-pressed={active}
+                                                                        aria-label={t(
+                                                                            'settings.appearance.switchToTheme',
+                                                                            label
+                                                                        )}
+                                                                        onClick={() =>
+                                                                            onSelectTheme(theme.id)
+                                                                        }
+                                                                    >
+                                                                        <ThemePreviewMock
+                                                                            tokens={theme.tokens}
                                                                         />
-                                                                        <i
-                                                                            style={{
-                                                                                backgroundColor:
-                                                                                    theme.tokens
-                                                                                        .bgElevated,
-                                                                            }}
-                                                                        />
-                                                                        <i
-                                                                            style={{
-                                                                                backgroundColor:
-                                                                                    theme.tokens
-                                                                                        .primary,
-                                                                            }}
-                                                                        />
-                                                                    </Swatches>
-                                                                    {theme.name}
-                                                                </ThemeButton>
-                                                            )
+                                                                        <ThemeLabel>
+                                                                            {label}
+                                                                        </ThemeLabel>
+                                                                    </ThemeOption>
+                                                                );
+                                                            }
                                                         )}
                                                     </ThemeOptions>
                                                 }

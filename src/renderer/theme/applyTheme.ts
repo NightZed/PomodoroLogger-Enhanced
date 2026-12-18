@@ -2,6 +2,7 @@ import {
     BUILTIN_THEMES,
     DARK_THEME_ID,
     LIGHT_THEME_ID,
+    lightTokens,
     normalizeThemeId,
     ThemeBase,
     ThemeDefinition,
@@ -21,7 +22,9 @@ const CSS_VAR_NAMES: { [K in ColorTokenKey]: string } = {
     textTertiary: '--pl-text-tertiary',
     border: '--pl-border',
     primary: '--pl-primary',
+    onPrimary: '--pl-on-primary',
     accent: '--pl-accent',
+    onAccent: '--pl-on-accent',
     shadow: '--pl-shadow',
 };
 
@@ -29,6 +32,25 @@ const CSS_VAR_NAMES: { [K in ColorTokenKey]: string } = {
 export type ThemeSource = ThemeBase | 'system';
 
 const colorTokenKeys = Object.keys(CSS_VAR_NAMES) as ColorTokenKey[];
+
+/**
+ * Tokens of the theme currently applied. CSS surfaces resolve the variables
+ * directly, but canvas / SVG / antd need the palette as JavaScript values; this
+ * is the single source those consumers subscribe to.
+ */
+let activeTokens: ThemeTokens = lightTokens;
+const themeListeners = new Set<() => void>();
+
+export function getThemeTokens(): ThemeTokens {
+    return activeTokens;
+}
+
+export function subscribeTheme(listener: () => void): () => void {
+    themeListeners.add(listener);
+    return () => {
+        themeListeners.delete(listener);
+    };
+}
 
 export function systemPrefersDark(): boolean {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -68,6 +90,9 @@ export function applyTheme(tokens: ThemeTokens, themeSource: ThemeSource): void 
     if (typeof window !== 'undefined' && window.api?.setNativeTheme) {
         window.api.setNativeTheme(themeSource);
     }
+
+    activeTokens = tokens;
+    themeListeners.forEach((listener) => listener());
 }
 
 export function findThemeDefinition(
@@ -83,17 +108,27 @@ export function findThemeDefinition(
  * Picks the tokens that should be displayed right now.
  *
  * Built-in themes cannot be edited, and user defined themes are not implemented
- * yet -- `customThemes` is the hook they will be read from.
+ * yet -- `customThemes` is the hook they will be read from. When following the
+ * system, the OS preference chooses which of the two saved palette preferences
+ * (light / dark) is used, so each side can be a different built-in family.
  */
 export function resolveTheme(
     themeId: string | undefined,
     followSystemTheme: boolean,
-    customThemes?: ThemeDefinition[]
+    customThemes?: ThemeDefinition[],
+    lightThemeId?: string,
+    darkThemeId?: string
 ): { tokens: ThemeTokens; source: ThemeSource; themeId: string } {
     if (followSystemTheme) {
-        const id = systemPrefersDark() ? DARK_THEME_ID : LIGHT_THEME_ID;
-        const theme = findThemeDefinition(id)!;
-        return { tokens: theme.tokens, source: 'system', themeId: id };
+        const dark = systemPrefersDark();
+        const preferred = findThemeDefinition(
+            dark
+                ? (normalizeThemeId(darkThemeId) ?? DARK_THEME_ID)
+                : (normalizeThemeId(lightThemeId) ?? LIGHT_THEME_ID),
+            customThemes
+        );
+        const theme = preferred ?? findThemeDefinition(dark ? DARK_THEME_ID : LIGHT_THEME_ID)!;
+        return { tokens: theme.tokens, source: 'system', themeId: theme.id };
     }
 
     const theme = findThemeDefinition(themeId, customThemes);

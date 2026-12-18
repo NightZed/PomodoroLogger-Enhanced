@@ -77,7 +77,7 @@ After creating a task on the Kanban board, select it on the timer page to track 
   <img height="300" src="./docs/images/compact-wallpaper-night-shadow.png" alt="Dark Compact Mode"/>
 </p>
 
-- **Light / Dark Themes / Transparency / Wallpaper**: switch between light and dark mode. Support free setting of application transparency and wallpaper.
+- **Light / Dark Themes / Transparency / Wallpaper**: multiple sets of light / dark palettes. Support free setting of application transparency and wallpaper.
 
 <p align="center">
   <img width="400" src="./docs/images/normal-day-night-shadow.png" alt="Light and dark mode switch"/>
@@ -187,7 +187,7 @@ The **chart** shows the share of time per project / app, and the **word cloud** 
   - Warning when no project is selected
   - Warning when a session is stopped
 - **Theme**
-  - Light / dark themes
+  - Multiple sets of Light / dark palettes
   - Custom content and background opacity
   - Custom wallpaper and wallpaper opacity
   - Custom calendar heat color

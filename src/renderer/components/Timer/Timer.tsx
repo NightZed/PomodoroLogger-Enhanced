@@ -22,7 +22,8 @@ import { BoardActionTypes } from '../Kanban/Board/action';
 import { HelpIcon } from '../UserGuide/HelpIcon';
 import backIcon from '../../../res/back.svg';
 import tomatoSvg from '../../../res/tomato.svg';
-import { DARK_THEME_ID, LIGHT_THEME_ID } from '../../theme/tokens';
+import { DARK_THEME_ID, LIGHT_THEME_ID, themeBaseOf } from '../../theme/tokens';
+import { systemPrefersDark } from '../../theme/applyTheme';
 import { COMPACT_TITLE_BAR_HEIGHT, TITLE_BAR_HEIGHT } from '../AppTitleBar/tokens';
 import { PomodoroTimeTreemap } from '../Visualization/PomodoroTimeTreemap';
 import { ProjectTimeline } from '../../../components/Visualization/ProjectTimeline';
@@ -1979,11 +1980,20 @@ class Timer extends Component<Props, State> {
     };
 
     toggleTheme = () => {
+        const { themeId, lightThemeId, darkThemeId, followSystemTheme } = this.props.timer;
+        // While following the OS, the displayed palette is whichever saved
+        // preference matches the system, not the stored `themeId`; toggling
+        // must switch away from what the user actually sees.
+        const currentBase = followSystemTheme
+            ? systemPrefersDark()
+                ? 'dark'
+                : 'light'
+            : themeBaseOf(themeId);
         const nextThemeId =
-            this.props.timer.themeId === DARK_THEME_ID ? LIGHT_THEME_ID : DARK_THEME_ID;
+            currentBase === 'dark' ? lightThemeId || LIGHT_THEME_ID : darkThemeId || DARK_THEME_ID;
         this.props.setThemeId(nextThemeId);
         // Picking a theme explicitly takes over from the OS preference.
-        if (this.props.timer.followSystemTheme) {
+        if (followSystemTheme) {
             this.props.setFollowSystemTheme(false);
         }
     };

@@ -3,7 +3,13 @@ import { thunk } from 'redux-thunk';
 import { composeWithDevTools } from '@redux-devtools/extension';
 
 import { rootReducer, RootState } from '../reducers';
-import { setFollowSystemTheme, setLanguage, setThemeId } from '../components/Timer/action';
+import {
+    setDarkThemeId,
+    setFollowSystemTheme,
+    setLanguage,
+    setLightThemeId,
+    setThemeId,
+} from '../components/Timer/action';
 import { resolveLanguage, setActiveLanguage, SYSTEM_LANGUAGE } from '../i18n/runtime';
 
 const configureStore = (): Store<RootState> => {
@@ -28,6 +34,12 @@ const initialTheme = window.api?.initialTheme;
 if (initialTheme) {
     if (initialTheme.themeId) {
         store.dispatch(setThemeId(initialTheme.themeId));
+    }
+    if (initialTheme.lightThemeId) {
+        store.dispatch(setLightThemeId(initialTheme.lightThemeId));
+    }
+    if (initialTheme.darkThemeId) {
+        store.dispatch(setDarkThemeId(initialTheme.darkThemeId));
     }
     store.dispatch(setFollowSystemTheme(initialTheme.followSystemTheme));
 }

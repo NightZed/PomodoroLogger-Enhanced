@@ -109,6 +109,8 @@ const props = (): any => ({
     contentOpacity: 1,
     themeBackgroundOpacity: 1,
     themeId: 'light',
+    lightThemeId: 'light',
+    darkThemeId: 'dark',
     followSystemTheme: true,
     customThemes: undefined,
     wallpaperPath: undefined,
@@ -136,6 +138,8 @@ const props = (): any => ({
     setContentOpacity: jest.fn(),
     setThemeBackgroundOpacity: jest.fn(),
     setThemeId: jest.fn(),
+    setLightThemeId: jest.fn(),
+    setDarkThemeId: jest.fn(),
     setFollowSystemTheme: jest.fn(),
     setWallpaperPath: jest.fn(),
     setWallpaperOpacity: jest.fn(),
@@ -1088,6 +1092,96 @@ describe('Setting about links', () => {
         // opening it must not start a second check.
         expect(window.api.openExternal).not.toHaveBeenCalled();
         expect((window as any).api.checkUpdate).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('theme selection', () => {
+    const openAppearance = () => {
+        const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+        fireEvent.click(within(nav).getByRole('button', { name: /Appearance/ }));
+    };
+
+    it('picks a palette for its own base and applies it explicitly', () => {
+        const p = props();
+        render(<Setting {...p} />);
+        openAppearance();
+
+        const everforest = screen.getByRole('button', {
+            name: t('settings.appearance.switchToTheme', 'Everforest Dark'),
+        });
+        expect(everforest.getAttribute('aria-pressed')).toBe('false');
+
+        fireEvent.click(everforest);
+
+        expect(p.setDarkThemeId).toHaveBeenCalledWith('everforest-dark');
+        expect(p.setThemeId).toHaveBeenCalledWith('everforest-dark');
+        expect(p.setFollowSystemTheme).toHaveBeenCalledWith(false);
+    });
+
+    it('shows the saved light and dark preferences independently', () => {
+        const p = {
+            ...props(),
+            followSystemTheme: false,
+            themeId: 'rose-pine-main',
+            lightThemeId: 'radix-pink-light',
+            darkThemeId: 'everforest-dark',
+        };
+        render(<Setting {...p} />);
+        openAppearance();
+
+        const pressed = (label: string) =>
+            screen
+                .getByRole('button', {
+                    name: t('settings.appearance.switchToTheme', label),
+                })
+                .getAttribute('aria-pressed');
+
+        expect({
+            radixLight: pressed('Radix Light'),
+            latte: pressed('Catppuccin Latte'),
+            dawn: pressed('Rosé Pine Dawn'),
+            pinkLight: pressed('Radix Pink Light'),
+            everforestLight: pressed('Everforest Light'),
+            radixDark: pressed('Radix Dark'),
+            githubDark: pressed('GitHub Dark'),
+            main: pressed('Rosé Pine Main'),
+            pinkDark: pressed('Radix Pink Dark'),
+            everforestDark: pressed('Everforest Dark'),
+        }).toEqual({
+            radixLight: 'false',
+            latte: 'false',
+            dawn: 'false',
+            pinkLight: 'true',
+            everforestLight: 'false',
+            radixDark: 'false',
+            githubDark: 'false',
+            main: 'false',
+            pinkDark: 'false',
+            everforestDark: 'true',
+        });
+    });
+
+    it('switches the mode using the palette saved for that mode', () => {
+        const p = {
+            ...props(),
+            followSystemTheme: false,
+            themeId: 'rose-pine-dawn',
+            lightThemeId: 'rose-pine-dawn',
+            darkThemeId: 'everforest-dark',
+        };
+        render(<Setting {...p} />);
+        openAppearance();
+
+        fireEvent.click(screen.getByRole('button', { name: t('theme.dark') }));
+        expect(p.setThemeId).toHaveBeenCalledWith('everforest-dark');
+
+        fireEvent.click(screen.getByRole('button', { name: t('theme.light') }));
+        expect(p.setThemeId).toHaveBeenLastCalledWith('rose-pine-dawn');
+
+        fireEvent.click(
+            screen.getByRole('button', { name: t('settings.appearance.followSystem') })
+        );
+        expect(p.setFollowSystemTheme).toHaveBeenCalledWith(true);
     });
 });
 

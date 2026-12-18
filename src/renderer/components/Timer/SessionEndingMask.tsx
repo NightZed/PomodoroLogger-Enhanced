@@ -12,7 +12,7 @@ import type { CardsState } from '../Kanban/Card/action';
 import type { ListsState } from '../Kanban/type';
 import { Hint } from '../../../components/common/Hint/Hint';
 import { PomodoroRecord } from '../../monitor/type';
-import { DARK_THEME_ID } from '../../theme/tokens';
+import { useThemeTokens } from '../../theme/useThemeTokens';
 import { getSessionMaskContainer } from '../popupLayer';
 import { LAYER } from '../layers';
 import { t } from '../../i18n';
@@ -170,7 +170,6 @@ export interface MaskProps extends InputProps {
     cards: CardsState;
     isLongBreak: boolean;
     compact: boolean;
-    darkTheme: boolean;
 }
 
 /**
@@ -196,6 +195,7 @@ const SessionMaskPortal: React.FC<{ children: React.ReactNode }> = ({ children }
 
 const TimerMaskInner = (props: MaskProps) => {
     const { extendCurrentSession } = props;
+    const { isDark } = useThemeTokens();
     /**
      * The dot row below draws `pomodoros` plus the session that just finished
      * (`newPomodoro`, which only joins the list once it is confirmed), so the
@@ -347,7 +347,7 @@ const TimerMaskInner = (props: MaskProps) => {
         <SessionMaskPortal>
             <Mask
                 ref={maskRef}
-                $darkTheme={props.darkTheme}
+                $darkTheme={isDark}
                 role="group"
                 aria-label={t('timer.maskLabel')}
                 style={{ display: props.showMask ? 'flex' : 'none' }}
@@ -491,5 +491,4 @@ export const TimerMask = connect((state: RootState, _props: InputProps) => ({
     lists: state.kanban.lists,
     cards: state.kanban.cards,
     compact: state.timer.compact,
-    darkTheme: state.timer.themeId === DARK_THEME_ID,
 }))(TimerMaskInner);

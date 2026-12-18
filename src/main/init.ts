@@ -14,7 +14,12 @@ import * as path from 'path';
 import * as url from 'url';
 import * as db from './db';
 import logo from '../res/icon_sm.png';
-import { DARK_THEME_ID, normalizeThemeId } from '../renderer/theme/tokens';
+import {
+    BUILTIN_THEMES,
+    normalizeThemeId,
+    resolveStoredThemeIds,
+    themeBaseOf,
+} from '../renderer/theme/tokens';
 import packageJson from '../../package.json';
 import { AutoUpdater } from './AutoUpdater';
 import { handle, handleCommand, initialize } from './ipc/ipc';
@@ -445,9 +450,17 @@ function readInitialSettings(): {
         ? storedLanguage
         : 'system';
 
+    const paletteIds = resolveStoredThemeIds({
+        themeId: settings.themeId,
+        lightThemeId: settings.lightThemeId,
+        darkThemeId: settings.darkThemeId,
+    });
+
     return {
         theme: {
             themeId: normalizeThemeId(settings.themeId),
+            lightThemeId: paletteIds.lightThemeId,
+            darkThemeId: paletteIds.darkThemeId,
             // Following the OS is the factory default, so only an explicit
             // `false` in the settings table turns it off. A first start (no
             // row yet) and every install that never touched the theme follow
@@ -475,9 +488,20 @@ const createWindow = async () => {
     const initialTheme = initialSettings.theme;
     nativeTheme.themeSource = initialTheme.followSystemTheme
         ? 'system'
-        : initialTheme.themeId === DARK_THEME_ID
-          ? 'dark'
-          : 'light';
+        : themeBaseOf(initialTheme.themeId);
+    // The splash is painted by the HTML before the renderer bundle runs; hand
+    // over the active palette's page background so it matches the theme
+    // (including the pastel and warm presets) instead of the fixed light/dark
+    // fallback colors. With follow-system on, `shouldUseDarkColors` already
+    // reflects the OS preference after the `themeSource` assignment above.
+    const initialPaletteId = initialTheme.followSystemTheme
+        ? nativeTheme.shouldUseDarkColors
+            ? initialTheme.darkThemeId
+            : initialTheme.lightThemeId
+        : initialTheme.themeId;
+    const splashBackground =
+        BUILTIN_THEMES.find((theme) => theme.id === normalizeThemeId(initialPaletteId))?.tokens
+            .bg ?? BUILTIN_THEMES[0].tokens.bg;
 
     win = new BrowserWindow({
         width: 1440,
@@ -512,7 +536,7 @@ const createWindow = async () => {
             // `isPackaged` rides along for the same reason: the settings page
             // must know on its first render which options this build offers.
             additionalArguments: [
-                encodeInitialTheme(initialTheme),
+                encodeInitialTheme({ ...initialTheme, splashBackground }),
                 encodeInitialLanguage(initialSettings.language),
                 encodeBuildInfo(app.isPackaged),
             ],

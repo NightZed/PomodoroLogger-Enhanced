@@ -51,7 +51,9 @@ const initialTimerState = store.getState()!.timer;
 const initialTheme = resolveTheme(
     initialTimerState.themeId,
     initialTimerState.followSystemTheme,
-    initialTimerState.customThemes
+    initialTimerState.customThemes,
+    initialTimerState.lightThemeId,
+    initialTimerState.darkThemeId
 );
 applyTheme(initialTheme.tokens, initialTheme.source);
 // Same for the language: `<html lang>` decides the CJK glyph variants Chromium

@@ -27,6 +27,7 @@ import { ProjectTimeline } from '../../../components/Visualization/ProjectTimeli
 import { SessionDayEditor } from './SessionDayEditor';
 import { tomorrowStart } from '../../monitor/day';
 import { useI18n } from '../../i18n';
+import { SIGNAL_RED } from '../../theme/tokens';
 
 const { Option } = Select;
 
@@ -541,7 +542,7 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                             {statSlot(
                                 aggInfo.agg.month,
                                 t('history.pomodorosThisMonth'),
-                                '#cf1322'
+                                SIGNAL_RED
                             )}
                         </Card>
                     </Col>

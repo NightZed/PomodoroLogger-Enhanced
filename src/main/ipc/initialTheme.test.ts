@@ -17,6 +17,35 @@ describe('initial theme hand-over', () => {
         ).toEqual({ themeId: undefined, followSystemTheme: true });
     });
 
+    it('carries the saved light and dark palette preferences', () => {
+        const setting = {
+            themeId: 'everforest-dark',
+            lightThemeId: 'rose-pine-dawn',
+            darkThemeId: 'everforest-dark',
+            followSystemTheme: false,
+        };
+        expect(parseInitialTheme([encodeInitialTheme(setting)])).toEqual(setting);
+    });
+
+    it('carries the splash background and drops malformed values', () => {
+        const setting = {
+            themeId: 'everforest-light',
+            followSystemTheme: false,
+            splashBackground: '#fdf6e3',
+        };
+        expect(parseInitialTheme([encodeInitialTheme(setting)])).toEqual(setting);
+
+        expect(
+            parseInitialTheme([
+                encodeInitialTheme({
+                    themeId: 'light',
+                    followSystemTheme: false,
+                    splashBackground: 'red; } body { display: none',
+                }),
+            ])
+        ).toEqual({ themeId: 'light', followSystemTheme: false });
+    });
+
     it('ignores a missing or malformed argument', () => {
         expect(parseInitialTheme([])).toBeUndefined();
         expect(parseInitialTheme(['--pl-initial-theme=%E0%A4%A'])).toBeUndefined();

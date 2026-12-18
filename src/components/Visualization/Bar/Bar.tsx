@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import { SIGNAL_RED } from '../../../renderer/theme/tokens';
 
 const Svg = styled.svg`
     /* Keep the bars and labels out of hit testing while the chart is idle. The
@@ -189,7 +190,7 @@ export const Bar: React.FC<BarProps> = (props: BarProps) => {
                             return (
                                 <rect
                                     key={index}
-                                    fill={'red'}
+                                    fill={SIGNAL_RED}
                                     x={0}
                                     y={y}
                                     width={width}

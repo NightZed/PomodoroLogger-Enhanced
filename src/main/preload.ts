@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webFrame } from 'electron';
 import type { IpcRendererEvent } from 'electron';
 import {
     DbEventName,
@@ -94,16 +94,24 @@ function currentPlatform(): NodeJS.Platform {
     return 'linux';
 }
 
+const initialTheme =
+    typeof process !== 'undefined' && Array.isArray(process.argv)
+        ? parseInitialTheme(process.argv)
+        : undefined;
+
+// Runs before the page renders: the splash's CSS reads this variable so it
+// paints the active palette's background from the first frame.
+if (initialTheme?.splashBackground) {
+    webFrame.insertCSS(`:root { --pl-splash-bg: ${initialTheme.splashBackground}; }`);
+}
+
 const api: ExposedAPI = {
     platform: currentPlatform(),
     isPackaged:
         typeof process !== 'undefined' && Array.isArray(process.argv)
             ? parseBuildInfo(process.argv)
             : false,
-    initialTheme:
-        typeof process !== 'undefined' && Array.isArray(process.argv)
-            ? parseInitialTheme(process.argv)
-            : undefined,
+    initialTheme,
     initialLanguage:
         typeof process !== 'undefined' && Array.isArray(process.argv)
             ? parseInitialLanguage(process.argv)

@@ -99,7 +99,9 @@ tooltip 已移除：实测它的弹层链占一次快速拖动主线程时间的
 默认主题是**跟随系统**，`DEFAULT_THEME_ID`（`light`）只是兜底：
 
 - `main/init.ts` 只在设置表里显式写了 `false` 时才关掉跟随；没有这一行（首次启动、从未改过主题的老用户）就是跟随。
-- 非跟随时 `nativeTheme` 和 `resolveTheme` 的兜底都是浅色，深色只在 `themeId === dark` 时出现。
+- 非跟随时 `nativeTheme` 按 `themeBaseOf(themeId)` 取浅/深，`resolveTheme` 按主题的 `tokens.base` 解析；内置深色主题（`dark`、`github-dark`、`rose-pine-main`、`radix-pink-dark`、`everforest-dark`）都算深色。
+- 设置页顶行保留三态模式（跟随系统 / 浅色 / 深色）；下方两栏「浅色主题」「深色主题」各自选择并保存 `lightThemeId` / `darkThemeId`。模式切到浅色或深色时应用对应栏的选择；跟随系统按系统明暗在两者之间切；点选任一行里的主题会立即应用并关闭「跟随系统」。
+- 旧设置行只有 `themeId` 时，由 `resolveStoredThemeIds` 把它写进对应 base 的偏好，另一 base 用出厂默认；被移除的 `github-light` / `gruvbox-light` 和 `catppuccin-mocha` / `gruvbox-dark` 经 `normalizeThemeId` 分别回落到 `light` / `dark`。
 - 旧版本把主题 id 存成 `day` / `night`；`normalizeThemeId` 在主进程初始主题读取与渲染层 `setThemeId`（reducer 和 thunk）里把它们归一为 `light` / `dark`，不需要改数据库。
 - 默认最短专注是 25 分钟，等于默认专注时长：跑满一节就能结束，提前结束被挡住，想放开就调到 0。
 

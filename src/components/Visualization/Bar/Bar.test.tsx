@@ -30,13 +30,15 @@ describe('Bar', () => {
         expect(svg!.getAttribute('height')).toBe('26');
         // An all-zero chart draws no value rects (scale = 0 => n = 0), but the
         // svg shell itself must be there to reserve the strip.
-        expect(svg!.querySelectorAll('rect[fill="red"]').length).toBe(0);
+        expect(svg!.querySelectorAll('rect[fill="#e53935"]').length).toBe(0);
     });
 
-    it('still renders the svg when some values are positive', () => {
+    it('still renders the svg and value bars when some values are positive', () => {
         render(<Bar names={['a', 'b']} values={[0, 3]} height={26} />, { container });
 
-        expect(container.querySelector('svg')).not.toBeNull();
+        const svg = container.querySelector('svg');
+        expect(svg).not.toBeNull();
+        expect(svg!.querySelectorAll('rect[fill="#e53935"]').length).toBeGreaterThan(0);
     });
 
     it('only enables column labels after the pointer dwells', () => {

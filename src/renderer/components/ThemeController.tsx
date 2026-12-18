@@ -11,6 +11,8 @@ import {
 
 interface Props {
     themeId: string;
+    lightThemeId: string;
+    darkThemeId: string;
     followSystemTheme: boolean;
     themeBackgroundOpacity: number;
     contentOpacity: number;
@@ -50,7 +52,7 @@ function getDarkModeMediaQuery(): MediaQueryList | undefined {
  * arrives here the usual way.
  */
 const ThemeControllerBase: React.FunctionComponent<Props> = (props: Props) => {
-    const { themeId, followSystemTheme, customThemes } = props;
+    const { themeId, lightThemeId, darkThemeId, followSystemTheme, customThemes } = props;
 
     React.useEffect(() => {
         applyThemeBackgroundOpacity(props.themeBackgroundOpacity);
@@ -65,9 +67,15 @@ const ThemeControllerBase: React.FunctionComponent<Props> = (props: Props) => {
     }, [props.wallpaperOpacity]);
 
     React.useEffect(() => {
-        const { tokens, source } = resolveTheme(themeId, followSystemTheme, customThemes);
+        const { tokens, source } = resolveTheme(
+            themeId,
+            followSystemTheme,
+            customThemes,
+            lightThemeId,
+            darkThemeId
+        );
         applyTheme(tokens, source);
-    }, [themeId, followSystemTheme, customThemes]);
+    }, [themeId, lightThemeId, darkThemeId, followSystemTheme, customThemes]);
 
     // While "follow system" is on, react to OS level light/dark switches.
     React.useEffect(() => {
@@ -81,18 +89,26 @@ const ThemeControllerBase: React.FunctionComponent<Props> = (props: Props) => {
         }
 
         const onSystemThemeChange = () => {
-            const { tokens, source } = resolveTheme(themeId, true, customThemes);
+            const { tokens, source } = resolveTheme(
+                themeId,
+                true,
+                customThemes,
+                lightThemeId,
+                darkThemeId
+            );
             applyTheme(tokens, source);
         };
         mediaQuery.addListener(onSystemThemeChange);
         return () => mediaQuery.removeListener(onSystemThemeChange);
-    }, [followSystemTheme, themeId, customThemes]);
+    }, [followSystemTheme, themeId, lightThemeId, darkThemeId, customThemes]);
 
     return null;
 };
 
 export const ThemeController = connect((state: RootState) => ({
     themeId: state.timer.themeId,
+    lightThemeId: state.timer.lightThemeId,
+    darkThemeId: state.timer.darkThemeId,
     followSystemTheme: state.timer.followSystemTheme,
     themeBackgroundOpacity: state.timer.themeBackgroundOpacity,
     contentOpacity: state.timer.contentOpacity,

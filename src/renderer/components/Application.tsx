@@ -621,6 +621,7 @@ const ThemedApplication: React.FC<React.ComponentProps<typeof ApplicationContain
             token: {
                 fontFamily: APP_FONT_FAMILY,
                 colorPrimary: tokens.primary,
+                colorTextLightSolid: tokens.onPrimary ?? '#ffffff',
                 colorBgBase: tokens.bg,
                 colorBgContainer: tokens.bgElevated,
                 colorBgElevated: tokens.bgElevated,

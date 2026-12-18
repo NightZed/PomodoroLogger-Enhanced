@@ -24,7 +24,9 @@
             align-items: center;
             transform: translateZ(0);
             z-index: 100000;
-            background: #ffffff;
+            /* Preload writes the active palette's bg to --pl-splash-bg from the
+               startup settings; the fallbacks cover a missing bridge. */
+            background: var(--pl-splash-bg, #ffffff);
             /* The splash lives outside Application's Main, so the transparent
                window's rounded corners have to be carried here as well. Keep
                in sync with the normal-mode radius in Application.tsx. */
@@ -42,7 +44,7 @@
             }
 
             #logo-container {
-                background: #141414;
+                background: var(--pl-splash-bg, #141414);
             }
 
             /* animlogo.gif is drawn on an opaque white canvas. Inverting the

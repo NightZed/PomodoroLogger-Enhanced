@@ -37,10 +37,23 @@ export function parseInitialTheme(argv: readonly string[]): InitialThemeSetting 
             return undefined;
         }
 
-        return {
+        const setting: InitialThemeSetting = {
             themeId: typeof parsed.themeId === 'string' ? parsed.themeId : undefined,
             followSystemTheme: parsed.followSystemTheme === true,
         };
+        if (typeof parsed.lightThemeId === 'string') {
+            setting.lightThemeId = parsed.lightThemeId;
+        }
+        if (typeof parsed.darkThemeId === 'string') {
+            setting.darkThemeId = parsed.darkThemeId;
+        }
+        if (
+            typeof parsed.splashBackground === 'string' &&
+            /^#[0-9a-fA-F]{6}$/.test(parsed.splashBackground)
+        ) {
+            setting.splashBackground = parsed.splashBackground;
+        }
+        return setting;
     } catch {
         return undefined;
     }

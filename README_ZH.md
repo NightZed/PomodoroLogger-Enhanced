@@ -77,7 +77,7 @@
   <img height="300" src="./docs/images/compact-wallpaper-night-shadow.png" alt="深色紧凑模式"/>
 </p>
 
-- **浅色 / 深色主题 / 透明度 / 壁纸**：可以在浅色和深色模式之间切换；支持自由设置应用透明度和壁纸。
+- **浅色 / 深色主题 / 透明度 / 壁纸**：内置多套深浅主题配色；支持自由设置应用透明度和壁纸。
 
 <p align="center">
   <img width="400" src="./docs/images/normal-day-night-shadow.png" alt="浅色与深色模式切换"/>
@@ -187,7 +187,7 @@ pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Applicat
   - 未选项目提示
   - 停止会话提示
 - **主题**
-  - 浅色 / 深色主题
+  - 多套深浅主题配色
   - 自定义内容与背景不透明度
   - 自定义壁纸与壁纸不透明度
   - 自定义日历热力色

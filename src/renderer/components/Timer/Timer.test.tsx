@@ -8,7 +8,12 @@ import Timer from './Timer';
 import { dbs } from '../../dbs';
 import { FeedbackContextBridge } from '../feedback/Feedback';
 import { dialogTitled } from '../SessionEditor/SessionEditor.testSupport';
-import { DARK_THEME_ID, LIGHT_THEME_ID } from '../../theme/tokens';
+import {
+    CATPPUCCIN_LATTE_THEME_ID,
+    DARK_THEME_ID,
+    LIGHT_THEME_ID,
+    ROSE_PINE_MAIN_THEME_ID,
+} from '../../theme/tokens';
 import { scaleMs, timeScale } from '../../../config';
 import { DEFAULT_SOUND_URL, soundUrl } from '../../sound';
 import { announceWindowHideIntent } from '../windowHideIntent';
@@ -144,6 +149,8 @@ const baseTimer = {
     desktopNotification: true,
     followSystemTheme: false,
     themeId: LIGHT_THEME_ID,
+    lightThemeId: LIGHT_THEME_ID,
+    darkThemeId: DARK_THEME_ID,
     chosenRecord: undefined,
     distractingList: [],
 };
@@ -788,14 +795,53 @@ describe('Timer page', () => {
 
     it('toggles the theme and turns off following the system theme', async () => {
         const { ref, actions } = await renderTimer({
-            themeId: DARK_THEME_ID,
+            themeId: LIGHT_THEME_ID,
             followSystemTheme: true,
         });
 
         act(() => ref.current!.toggleTheme());
 
-        expect(actions.setThemeId).toHaveBeenCalledWith(LIGHT_THEME_ID);
+        expect(actions.setThemeId).toHaveBeenCalledWith(DARK_THEME_ID);
         expect(actions.setFollowSystemTheme).toHaveBeenCalledWith(false);
+    });
+
+    it('toggles from the palette actually shown when following a dark system', async () => {
+        const originalMatchMedia = window.matchMedia;
+        Object.defineProperty(window, 'matchMedia', {
+            configurable: true,
+            value: jest.fn().mockReturnValue({ matches: true }),
+        });
+        try {
+            const { ref, actions } = await renderTimer({
+                themeId: LIGHT_THEME_ID,
+                lightThemeId: CATPPUCCIN_LATTE_THEME_ID,
+                darkThemeId: ROSE_PINE_MAIN_THEME_ID,
+                followSystemTheme: true,
+            });
+
+            act(() => ref.current!.toggleTheme());
+
+            expect(actions.setThemeId).toHaveBeenCalledWith(CATPPUCCIN_LATTE_THEME_ID);
+            expect(actions.setFollowSystemTheme).toHaveBeenCalledWith(false);
+        } finally {
+            Object.defineProperty(window, 'matchMedia', {
+                configurable: true,
+                value: originalMatchMedia,
+            });
+        }
+    });
+
+    it('switches to the saved palette of the opposite base', async () => {
+        const { ref, actions } = await renderTimer({
+            themeId: ROSE_PINE_MAIN_THEME_ID,
+            lightThemeId: CATPPUCCIN_LATTE_THEME_ID,
+            darkThemeId: ROSE_PINE_MAIN_THEME_ID,
+            followSystemTheme: false,
+        });
+
+        act(() => ref.current!.toggleTheme());
+
+        expect(actions.setThemeId).toHaveBeenCalledWith(CATPPUCCIN_LATTE_THEME_ID);
     });
 
     it('renders the focusing board in the sider', async () => {

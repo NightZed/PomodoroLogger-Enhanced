@@ -736,6 +736,8 @@ export const zh: CatalogShape<typeof en> = {
         appearance: {
             theme: '主题',
             mode: '模式',
+            lightTheme: '浅色主题',
+            darkTheme: '深色主题',
             customTheme: '自定义主题',
             switchToTheme: (name: string): string => `切换到${name}主题`,
             followSystem: '跟随系统',

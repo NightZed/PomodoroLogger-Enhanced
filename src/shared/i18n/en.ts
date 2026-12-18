@@ -804,6 +804,8 @@ export const en = {
         appearance: {
             theme: 'Theme',
             mode: 'Mode',
+            lightTheme: 'Light Theme',
+            darkTheme: 'Dark Theme',
             customTheme: 'Custom Theme',
             switchToTheme: (name: string): string => `Switch to the ${name} theme`,
             followSystem: 'Follow System',

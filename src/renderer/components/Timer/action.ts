@@ -10,7 +10,7 @@ import { PomodoroRecord } from '../../monitor/type';
 import { DEBUG_TIME_SCALE, scaleMs } from '../../../config';
 import { AsyncDB } from '../../../utils/dbHelper';
 import { createDefaultSettings, NULLABLE_SETTINGS } from './defaults';
-import { normalizeThemeId, ThemeDefinition } from '../../theme/tokens';
+import { normalizeThemeId, resolveStoredThemeIds, ThemeDefinition } from '../../theme/tokens';
 import type { LanguagePreference } from '../../../shared/i18n';
 import type { LogLevel } from '../../../shared/log';
 import { isScreenshotAvailable } from '../../screenshotSupport';
@@ -210,8 +210,12 @@ export interface Setting {
      */
     labelColors: Array<string | null>;
     calendarBaseColor: string;
-    /** Id of the active theme, see `theme/tokens.ts`. */
+    /** Id of the selected theme while not following the system, see `theme/tokens.ts`. */
     themeId: string;
+    /** Palette remembered for light mode (used by the three-state mode switch). */
+    lightThemeId: string;
+    /** Palette remembered for dark mode. */
+    darkThemeId: string;
     /** When on, the theme follows the OS light/dark preference. */
     followSystemTheme: boolean;
     /** User defined themes. Not editable in the UI yet, kept for later use. */
@@ -467,6 +471,8 @@ export const setOpenWindowOnSessionEnd = createAction<boolean>(
 export const setCalendarBaseColor = createAction<string>('[Timer]SET_CALENDAR_BASE_COLOR');
 export const switchFocusRestMode = createAction('[Timer]SWITCH_FOCUS_MODE');
 export const setThemeId = createAction<string>('[Setting]SET_THEME_ID');
+export const setLightThemeId = createAction<string>('[Setting]SET_LIGHT_THEME_ID');
+export const setDarkThemeId = createAction<string>('[Setting]SET_DARK_THEME_ID');
 export const setFollowSystemTheme = createAction<boolean>('[Setting]SET_FOLLOW_SYSTEM_THEME');
 export const setCustomThemes = createAction<ThemeDefinition[]>('[Setting]SET_CUSTOM_THEMES');
 export const setLanguage = createAction<LanguagePreference>('[Setting]SET_LANGUAGE');
@@ -547,6 +553,8 @@ export const actions = {
             ['autoDownload', setAutoDownload],
             ['calendarBaseColor', setCalendarBaseColor],
             ['themeId', setThemeId],
+            ['lightThemeId', setLightThemeId],
+            ['darkThemeId', setDarkThemeId],
             ['followSystemTheme', setFollowSystemTheme],
             ['customThemes', setCustomThemes],
             ['language', setLanguage],
@@ -557,6 +565,17 @@ export const actions = {
                 // @ts-ignore
                 const action = key[1](settings[key[0]]);
                 dispatch(action);
+            }
+        }
+        // Upgrade rows written before light/dark preferences were saved
+        // separately: the old `themeId` seeds the palette of its own base.
+        if (!('lightThemeId' in settings) || !('darkThemeId' in settings)) {
+            const ids = resolveStoredThemeIds(settings);
+            if (!('lightThemeId' in settings)) {
+                dispatch(setLightThemeId(ids.lightThemeId));
+            }
+            if (!('darkThemeId' in settings)) {
+                dispatch(setDarkThemeId(ids.darkThemeId));
             }
         }
         if (settings.wallpaperPath) {
@@ -833,6 +852,24 @@ export const actions = {
             { upsert: true }
         );
     },
+    setLightThemeId: (themeId: string) => async (dispatch: Dispatch) => {
+        const normalized = normalizeThemeId(themeId);
+        dispatch(setLightThemeId(normalized));
+        await settingDB.update(
+            { name: 'setting' },
+            { $set: { lightThemeId: normalized } },
+            { upsert: true }
+        );
+    },
+    setDarkThemeId: (themeId: string) => async (dispatch: Dispatch) => {
+        const normalized = normalizeThemeId(themeId);
+        dispatch(setDarkThemeId(normalized));
+        await settingDB.update(
+            { name: 'setting' },
+            { $set: { darkThemeId: normalized } },
+            { upsert: true }
+        );
+    },
     setFollowSystemTheme: (follow: boolean) => async (dispatch: Dispatch) => {
         dispatch(setFollowSystemTheme(follow));
         await settingDB.update(
@@ -1052,6 +1089,14 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
         .addCase(setThemeId, (state, { payload }) => ({
             ...state,
             themeId: normalizeThemeId(payload),
+        }))
+        .addCase(setLightThemeId, (state, { payload }) => ({
+            ...state,
+            lightThemeId: normalizeThemeId(payload),
+        }))
+        .addCase(setDarkThemeId, (state, { payload }) => ({
+            ...state,
+            darkThemeId: normalizeThemeId(payload),
         }))
         .addCase(setFollowSystemTheme, (state, { payload }) => ({
             ...state,

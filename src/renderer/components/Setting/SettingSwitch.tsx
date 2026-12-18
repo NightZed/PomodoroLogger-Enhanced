@@ -9,7 +9,7 @@ interface Props {
     disabled?: boolean;
 }
 
-const trackColor = (checked: boolean) => (checked ? 'var(--pl-switch-on)' : 'var(--pl-switch-off)');
+const OFF_TRACK = 'color-mix(in srgb, var(--pl-text) 22%, var(--pl-bg-elevated))';
 
 const Track = styled.button<{ $checked: boolean; $disabled: boolean }>`
     position: relative;
@@ -17,9 +17,9 @@ const Track = styled.button<{ $checked: boolean; $disabled: boolean }>`
     width: 38px;
     height: 22px;
     padding: 0;
-    border: 1px solid ${({ $checked }) => trackColor($checked)};
+    border: 1px solid ${({ $checked }) => ($checked ? 'var(--pl-primary)' : OFF_TRACK)};
     border-radius: 11px;
-    background-color: ${({ $checked }) => trackColor($checked)};
+    background-color: ${({ $checked }) => ($checked ? 'var(--pl-primary)' : OFF_TRACK)};
     cursor: ${({ $disabled }) => ($disabled ? 'not-allowed' : 'pointer')};
     opacity: ${({ $disabled }) => ($disabled ? 0.45 : 1)};
     transition:
@@ -35,10 +35,12 @@ const Track = styled.button<{ $checked: boolean; $disabled: boolean }>`
         width: 16px;
         height: 16px;
         border-radius: 50%;
-        background-color: #fff;
+        background-color: ${({ $checked }) => ($checked ? 'var(--pl-on-primary)' : '#ffffff')};
         box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
         transform: translateX(${({ $checked }) => ($checked ? '16px' : '0')});
-        transition: transform 0.16s ease;
+        transition:
+            transform 0.16s ease,
+            background-color 0.16s;
     }
 
     &:focus-visible {
@@ -49,15 +51,14 @@ const Track = styled.button<{ $checked: boolean; $disabled: boolean }>`
 
 /**
  * The settings page's switch, styled after the macOS one: a 38x22 track with a
- * 16px white knob inset 3px from the edge (1px border + 2px), which keeps the
+ * 16px knob inset 3px from the edge (1px border + 2px), which keeps the
  * knob's travel symmetric at 16px.
  *
- * The track uses the platform switch greys (`--pl-switch-on` /
- * `--pl-switch-off`) rather than the theme's accent: the green accent is the
- * progress ring's colour, and next to the settings page's blue focus rings and
- * neutral segmented controls it read as a third brand colour. The knob's
- * position is the primary signal; the fill only has to differ from the other
- * state, which it does in both themes.
+ * The track follows the active theme instead of fixed greys: on is the
+ * palette's primary with the matching `onPrimary` knob (pastel dark themes need
+ * dark knob text), while off is a neutral wash mixed from the theme's text
+ * colour over the card surface, so it stays legible on every palette without
+ * introducing a third brand colour. The off knob stays white, as on macOS.
  *
  * A real `<button role="switch">` rather than antd's `Switch`: the switch only
  * appears on this page, and owning the DOM keeps the track height, knob travel

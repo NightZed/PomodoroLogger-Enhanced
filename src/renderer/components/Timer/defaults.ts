@@ -1,4 +1,4 @@
-import { DEFAULT_THEME_ID } from '../../theme/tokens';
+import { DARK_THEME_ID, DEFAULT_THEME_ID, LIGHT_THEME_ID } from '../../theme/tokens';
 import { normalizeLabelColors } from '../Kanban/Card/labelPalette';
 import type { DistractingRow, Setting } from './action';
 
@@ -85,8 +85,11 @@ export function createDefaultSettings(): Omit<Setting, NullableSettingKey | 'wal
         calendarBaseColor: '#aceebb',
         // Light is the theme the app ships with; following the OS is on, so
         // `themeId` only decides what a system that reports neither light nor
-        // dark falls back to.
+        // dark falls back to. The two palette preferences remember the chosen
+        // light and dark theme independently.
         themeId: DEFAULT_THEME_ID,
+        lightThemeId: LIGHT_THEME_ID,
+        darkThemeId: DARK_THEME_ID,
         followSystemTheme: true,
         language: 'system',
         logLevel: 'info',

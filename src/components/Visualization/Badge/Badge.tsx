@@ -3,6 +3,7 @@ import { formatTime } from '../../../renderer/utils';
 import { uid } from '../../../utils/uid';
 import styled from 'styled-components';
 import { useThemeTokens } from '../../../renderer/theme/useThemeTokens';
+import { SIGNAL_RED } from '../../../renderer/theme/tokens';
 import { Hint } from '../../common/Hint/Hint';
 
 const AnimeSvg = styled.svg`
@@ -34,8 +35,6 @@ const AccuracySlot = styled.span`
 /* Exam-paper red pen: the grade is written and then circled. The ring is a
    pseudo-element so it never takes part in layout -- the badge row stays 20px
    tall and the ring is free to sit slightly outside the text. */
-const CIRCLED_GRADE_COLOR = '#e53935';
-
 const AccuracyGrade = styled.span`
     position: relative;
     display: inline-block;
@@ -59,7 +58,7 @@ const AccuracyGrade = styled.span`
         content: '';
         position: absolute;
         inset: -3px -5px;
-        border: 2px solid ${CIRCLED_GRADE_COLOR};
+        border: 2px solid ${SIGNAL_RED};
         border-radius: 50%;
         pointer-events: none;
     }

@@ -153,7 +153,37 @@ antd v6 会给 Modal 自动分配 `zIndexPopupBase + 100`，从另一个 Modal �
 
 `src/renderer/theme`（tokens + `applyTheme`，CSS 自定义属性 `--pl-*`）通过 `ThemeController` 应用。
 
-首次绘制的主题经 `additionalArguments` → `window.api.initialTheme` 跨进程边界传递，这样渲染层不会闪一下错误的主题；动启动主题时两侧都要同步改。
+首次绘制的主题经 `additionalArguments` → `window.api.initialTheme` 跨进程边界传递，这样渲染层不会闪一下错误的主题；动启动主题时两侧都要同步改。同一份参数还带着启动时生效配色的 `splashBackground`，preload 用 `webFrame.insertCSS` 写入 `--pl-splash-bg`，让 `public/index.html` 的启动画面直接使用当前主题的 `bg`（`prefers-color-scheme` 下的 `#ffffff` / `#141414` 只是没有桥接时的兜底）。
+
+### 内置配色
+
+`BUILTIN_THEMES` 提供五套浅色、五套深色配色；设置页的模式仍为三态（跟随系统 / 浅色 / 深色），下方「浅色主题」「深色主题」两栏分别选择对应 base 的配色：
+
+| id | 名称 | base | 配色来源 |
+| --- | --- | --- | --- |
+| `light` | Radix Light | light | Radix Colors：Slate + Blue（primary 取 blue 11 保证对比度） |
+| `dark` | Radix Dark | dark | Radix Colors：Slate + Indigo |
+| `github-dark` | GitHub Dark | dark | GitHub Primer Soft Dark（dark_dimmed）：`#212830` 画布、`#262c36` 下沉、`#2a313c` 抬升 |
+| `catppuccin-latte` | Catppuccin Latte | light | Catppuccin（MIT） |
+| `rose-pine-dawn` | Rosé Pine Dawn | light | Rosé Pine（MIT） |
+| `rose-pine-main` | Rosé Pine Main | dark | Rosé Pine（MIT） |
+| `radix-pink-light` | Radix Pink Light | light | Radix Colors：Pink 表面/主色 + Mauve 文字（MIT） |
+| `radix-pink-dark` | Radix Pink Dark | dark | Radix Colors：Pink 表面/主色 + Mauve 文字（MIT） |
+| `everforest-light` | Everforest Light | light | Everforest（MIT） |
+| `everforest-dark` | Everforest Dark | dark | Everforest（MIT） |
+
+- 已移除的 `github-light` / `catppuccin-mocha` / `gruvbox-light` / `gruvbox-dark` 由 `normalizeThemeId` 分别回落到 `light` / `dark`。
+- 浅色/深色两栏都是 5 个主题，`ThemeOptions` 的宽度要保证一行放得下 5 张卡（当前 640px + `minmax(118px, 1fr)`），不要在常规窗口宽度下折成两行。
+
+- 浅色与深色栏的选择分别存 `lightThemeId` / `darkThemeId`；模式为「浅色 / 深色」时 `themeId` 是当前生效的那套，切模式取对应栏保存的值；「跟随系统」按系统明暗取对应栏。点选任一行里的主题会立即应用该主题并关闭「跟随系统」。
+- 主题选项用等宽的迷你界面预览（`ThemePreviewMock`）：一格里同时画出 `bg`、`bgSunken`、`bgElevated`、`text/textSecondary`、`border`、`primary/onPrimary`、`accent`，不靠三块色条猜外观；名称直接用 `ThemeDefinition.name`（品牌原名），不走 i18n，避免中英混排。
+- 卡片/面板描边走 `--pl-border`；各配色的 border 取色阶里较淡的一档（深色尤其不能用 step 6 / surface1 / highlight-med 这类高对比边），否则设置页整页卡片描边会发亮。
+- 树图、桑基图、词云的 `treemapColors` 保持原样：所有浅色主题共用 `LIGHT_TREEMAP_COLORS`，深色主题共用 `DARK_TREEMAP_COLORS`。
+- 深色主题的 pastel primary（GitHub Dark 的 blue、Rosé Pine Main 的 iris、Radix Pink Dark 的 pink、Everforest Dark 的 green）配 `onPrimary` 深色文字，经 antd 的 `colorTextLightSolid` 与 `--pl-on-primary` 生效；不要在没有 `onPrimary` 的地方给它们直接写白字。选中的列表/卡片行用 `--pl-on-accent`（各主题的 `onAccent`）而不是固定白色，否则浅色 accent 上会看不清。
+- 设置页开关（`Setting/SettingSwitch`）跟随主题：打开态轨道用 `--pl-primary`、圆点用 `--pl-on-primary`；关闭态轨道是 `--pl-text` 与 `--pl-bg-elevated` 的 `color-mix` 中性色，不再写死平台灰变量。
+- `applyTheme` 同时把当前 token 发布给 `useThemeTokens`（canvas/SVG/antd 用）：切换两个同 base 的主题时 `data-theme` 不变，不能只靠它判断更新。
+- 计时页的快捷切换先看当前实际显示的 base（跟随系统时按系统明暗，否则按 `themeBaseOf(themeId)`）再取相反栏保存的偏好（`lightThemeId` / `darkThemeId`），不要只看 `themeId` 或回到固定的 Radix 两套。
+- 主进程的 `nativeTheme.themeSource` 按 `themeBaseOf(themeId)` 决定，不能假设只有 id 为 `dark` 的才是深色主题；初始主题 IPC 同时带 `lightThemeId` / `darkThemeId`，避免首屏先画默认 Radix 再跳到保存的配色。
 
 ## 样式
 

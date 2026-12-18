@@ -288,7 +288,15 @@ export type NativeThemeSource = 'light' | 'dark' | 'system';
  */
 export type InitialThemeSetting = {
     themeId?: string;
+    lightThemeId?: string;
+    darkThemeId?: string;
     followSystemTheme: boolean;
+    /**
+     * Page background of the palette active at startup. Preload paints it
+     * behind the splash so the loading screen matches the chosen theme
+     * instead of the fixed light/dark placeholders in `index.html`.
+     */
+    splashBackground?: string;
 };
 
 /**

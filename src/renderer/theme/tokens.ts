@@ -150,7 +150,7 @@ export const nightTokens: ThemeTokens = {
     bgElevated: '#1f1f1f',
     bgSunken: '#262626',
     bgHover: 'rgba(255, 255, 255, 0.08)',
-    text: 'rgba(255, 255, 255, 0.85)',
+    text: 'rgba(255, 255, 255, 0.7)',
     textSecondary: 'rgba(255, 255, 255, 0.55)',
     textTertiary: 'rgba(255, 255, 255, 0.35)',
     border: '#303030',

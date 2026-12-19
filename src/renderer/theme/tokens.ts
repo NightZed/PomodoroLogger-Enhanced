@@ -124,13 +124,18 @@ export const LIGHT_TREEMAP_COLORS = [
     '#FEC8D8',
 ];
 
+/**
+ * Dark-theme treemap palette. The brightest slots (2, 3, 5, 6, 14, 16, 17)
+ * are toned down in brightness and saturation from the original hand-picked
+ * palette so light labels stay readable; the other slots are unchanged.
+ */
 export const DARK_TREEMAP_COLORS = [
     '#E23E57',
-    '#F07B3F',
-    '#F0D43A',
+    '#DF7A47',
+    '#AB9400',
     '#729D39',
-    '#7DA87B',
-    '#2EB872',
+    '#799E77',
+    '#37A86C',
     '#326765',
     '#47555E',
     '#2C2E3E',
@@ -138,10 +143,10 @@ export const DARK_TREEMAP_COLORS = [
     '#8B2F97',
     '#8A1253',
     '#E03E36',
-    '#F0B775',
+    '#BC8C54',
     '#616F39',
-    '#83B271',
-    '#8AAE92',
+    '#77A068',
+    '#7D9C84',
     '#557669',
     '#00818A',
     '#1A2F4B',

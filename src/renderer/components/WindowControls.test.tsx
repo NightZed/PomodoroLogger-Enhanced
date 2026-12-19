@@ -1,7 +1,8 @@
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import WindowControls from './WindowControls';
 import { subscribeWindowHideIntent } from './windowHideIntent';
+import { HINT_STATIC_DELAY_MS } from '../../components/common/Hint/Hint';
 
 const buttons = (container: HTMLElement) =>
     Array.from(container.querySelectorAll('button')) as HTMLButtonElement[];
@@ -113,6 +114,52 @@ describe('WindowControls (frameless caption buttons)', () => {
         });
 
         expect(getComputedStyle(close).backgroundColor).toBe(idle);
+    });
+
+    // Regression: restoring the window does not send a fresh mouseenter for
+    // the caption button the pointer was already over (Chromium still has it
+    // as the hover target), so the highlight stayed cleared until the pointer
+    // left and came back.
+    it('restores the hover highlight from a mousemove after the window was inactive', () => {
+        (window as any).api = { windowAction: jest.fn() };
+
+        const { container } = render(<WindowControls />);
+        const [, , close] = buttons(container);
+        const idle = getComputedStyle(close).backgroundColor;
+
+        fireEvent.mouseEnter(close);
+        act(() => {
+            window.dispatchEvent(new Event('blur'));
+        });
+        expect(getComputedStyle(close).backgroundColor).toBe(idle);
+
+        fireEvent.mouseMove(close);
+
+        expect(getComputedStyle(close).backgroundColor).not.toBe(idle);
+    });
+
+    // Regression: the hint only closed after the window had already hidden, so
+    // the frame the system kept for the restore still showed it and it flashed
+    // back on restore.
+    it('drops an open hint before closing', () => {
+        jest.useFakeTimers();
+        try {
+            (window as any).api = { windowAction: jest.fn() };
+            const { container } = render(<WindowControls />);
+            const [, , close] = buttons(container);
+
+            fireEvent.mouseEnter(close);
+            act(() => {
+                jest.advanceTimersByTime(HINT_STATIC_DELAY_MS);
+            });
+            expect(screen.getByText('Close')).toBeTruthy();
+
+            fireEvent.click(close);
+
+            expect(screen.queryByRole('tooltip', { name: 'Close' })).toBeNull();
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it('drops the hover highlight before minimizing', () => {

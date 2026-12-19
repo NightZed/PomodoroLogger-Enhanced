@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { HINT_STATIC_DELAY_MS, Hint } from './Hint';
+import { announceWindowInactive } from '../useWindowInactive';
 
 /**
  * The two kinds differ only in when the overlay opens: a static label is a
@@ -126,6 +127,67 @@ describe('Hint', () => {
         } finally {
             delete (document as { visibilityState?: unknown }).visibilityState;
         }
+    });
+
+    // Regression: restoring the window does not dispatch a fresh mouseenter
+    // for the trigger the pointer was already over when the window went away
+    // (Chromium still has it as the hover target), so the hint only came back
+    // after the pointer left and re-entered.
+    it('reopens a live hint from a mousemove after the window was inactive', () => {
+        const button = renderHint({ kind: 'live', label: '21:00 · 84%' });
+
+        fireEvent.mouseEnter(button);
+        act(() => {
+            window.dispatchEvent(new Event('blur'));
+        });
+        expect(screen.queryByRole('tooltip', { name: '21:00 · 84%' })).toBeNull();
+
+        fireEvent.mouseMove(button);
+
+        expect(screen.getByText('21:00 · 84%')).toBeTruthy();
+    });
+
+    // Regression: same restore-without-mouseenter accident for a static hint:
+    // the dwell has to restart from the mousemove.
+    it('restarts the dwell from a mousemove after the window was inactive', () => {
+        jest.useFakeTimers();
+        try {
+            const button = renderHint({ label: 'Minimize' });
+
+            fireEvent.mouseEnter(button);
+            act(() => {
+                window.dispatchEvent(new Event('blur'));
+            });
+
+            fireEvent.mouseMove(button);
+            act(() => {
+                jest.advanceTimersByTime(HINT_STATIC_DELAY_MS - 1);
+            });
+            expect(screen.queryByText('Minimize')).toBeNull();
+
+            act(() => {
+                jest.advanceTimersByTime(1);
+            });
+            expect(screen.getByText('Minimize')).toBeTruthy();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    // Regression: clicking minimize or close hides the window before `blur`
+    // lands, so the frame the system keeps for the next restore still carried
+    // the open hint and it flashed back on restore.
+    it('closes an open hint when the window is about to hide', () => {
+        const button = renderHint({ kind: 'live', label: 'Close' });
+
+        fireEvent.mouseEnter(button);
+        expect(screen.getByText('Close')).toBeTruthy();
+
+        act(() => {
+            announceWindowInactive();
+        });
+
+        expect(screen.queryByRole('tooltip', { name: 'Close' })).toBeNull();
     });
 
     it('leaves the child alone when the label is empty', () => {

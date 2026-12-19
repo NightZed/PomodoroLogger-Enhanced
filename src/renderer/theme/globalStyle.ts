@@ -672,20 +672,15 @@ export const GlobalStyle = createGlobalStyle`
         --ant-tooltip-arrow-background-color: var(--pl-bg-elevated);
     }
 
-    /* Hints are meant to feel instant, and the label-edit popover must not
-       re-rasterise its whole surface on every frame while it opens (the
-       window is transparent and composited in software, so a scale
-       animation repaints instead of shifting a bitmap). A 0s duration still
-       fires animationend, so rc-motion finishes the transition immediately.
-
-       The two components do NOT share a motion name: Tooltip defaults to
-       'zoom-big-fast', while Popover overrides it with 'zoom-big'
-       (antd/es/popover/index.js passes its own motionName to Tooltip), so
-       covering only '-fast' leaves the popover animating for 0.2s. Select
-       dropdowns use slide-up (a plain translate) and are left alone. */
-    html[data-theme] .ant-tooltip.ant-zoom-big-fast-enter,
-    html[data-theme] .ant-tooltip.ant-zoom-big-fast-appear,
-    html[data-theme] .ant-tooltip.ant-zoom-big-fast-leave,
+    /* The label-edit popover must not re-rasterise its whole surface on every
+       frame while it opens (the window is transparent and composited in
+       software, so a scale animation repaints instead of shifting a bitmap).
+       A 0s duration still fires animationend, so rc-motion finishes the
+       transition immediately. Hint's tooltip skips the motion path entirely
+       (empty motionName in Hint.tsx): a leave transition still in flight
+       when the window hid left the hint on screen until restore. Popover
+       keeps its own name ('zoom-big', passed by antd/es/popover/index.js);
+       Select dropdowns use slide-up (a plain translate) and are left alone. */
     html[data-theme] .ant-popover.ant-zoom-big-enter,
     html[data-theme] .ant-popover.ant-zoom-big-appear,
     html[data-theme] .ant-popover.ant-zoom-big-leave {

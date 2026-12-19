@@ -119,11 +119,17 @@ antd 的 `mouseEnterDelay` 也能做延迟，但 `Hint` 把它关掉了（`trigg
 
 ### 窗口失焦或隐藏
 
-窗口失焦（`window` 的 `blur`）或文档进入 `hidden` 时，标题栏按钮的悬停高亮立即清掉，所有 `Hint` 关闭并取消待打开的定时器；两处共用 `src/components/common/useWindowInactive.ts`。点击最小化 / 关闭后指针仍停在标题栏按钮上，窗口消失时 Chromium 不会补发 `mouseleave`，`:hover` 和 `Hint` 的悬停状态都会残留到恢复后，直到指针重新进入窗口才被悬停链更新清掉。因此标题栏控制按钮用 JS 状态和 `.is-hovered` 类画悬停高亮，不写 CSS `:hover`，并在点击最小化 / 关闭时先清掉。
+窗口失焦（`window` 的 `blur`）或文档进入 `hidden` 时，标题栏按钮的悬停高亮立即清掉，所有 `Hint` 关闭并取消待打开的定时器；两处共用 `src/components/common/useWindowInactive.ts`。点击最小化 / 关闭后指针仍停在标题栏按钮上，窗口消失时 Chromium 不会补发 `mouseleave`，`:hover` 和 `Hint` 的悬停状态都会残留到恢复后，直到指针重新进入窗口才被悬停链更新清掉。因此标题栏控制按钮用 JS 状态和 `.is-hovered` 类画悬停高亮，不写 CSS `:hover`。
+
+窗口即将最小化 / 关闭时（标题栏按钮的 `minimize` / `maximize` 与 `requestClose`，含 `Alt+F4`）要在窗口还可见时调用 `announceWindowInactive()`：它用 `flushSync` 同步提交，等 `blur` / `visibilitychange` 到达或 React 异步提交时窗口已经在消失，系统为下次恢复保留的那一帧仍带着提示或高亮。
+
+`Hint` 的 `Tooltip` 传空 `motionName` 跳过 rc-motion 动画，`open` 变 `false` 的同一提交里就加 `ant-tooltip-hidden`（`display: none`）。只把 CSS 动画压成 0s 不够：rc-motion 仍要等 `animationend`，窗口隐藏时离开过渡被挂起，恢复后 `animationend` 才到，提示会先残留再瞬间消失。
+
+恢复窗口时 Chromium 不会给隐藏前指针所在的元素补发 `mouseenter`（悬停链还认为指针没离开过），所以标题栏按钮与 `Hint` 的触发器另外从 `mousemove` 重新同步：按钮在指针移动时恢复高亮，`Hint` 在未打开且没有待开定时器时按进入处理（`live` 立即打开，`static` 重新计时），不依赖「移开再移入」。
 
 ### 外观与层级
 
-表面由 `GlobalStyle` 统一：背景 `--pl-bg-elevated`、文字 `--pl-text`、阴影 `--pl-shadow`，箭头跟随；antd 默认的 `zoom-big-fast` 动画时长压成 0。不要在调用点另写颜色或动画。
+表面由 `GlobalStyle` 统一：背景 `--pl-bg-elevated`、文字 `--pl-text`、阴影 `--pl-shadow`，箭头跟随。`Hint` 的提示在 `Hint.tsx` 里用空 `motionName` 跳过动画；`GlobalStyle` 只把 Popover 的 `zoom-big` 动画时长压成 0。不要在调用点另写颜色或动画。
 
 全窗口浮层的层级走 `layers.ts`：`LAYER.tooltip`（1070）是默认值，会话结束遮罩（1100）内的提示必须传 `zIndex={LAYER.sessionMaskTooltip}`（1110），否则会被遮罩盖住。`PomodoroNumView` 为此有一个 `hintZIndex`。
 

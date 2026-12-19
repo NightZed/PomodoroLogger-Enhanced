@@ -16,12 +16,26 @@ import { useWindowInactive } from '../useWindowInactive';
  *   frame, like the treemap and calendar labels.
  *
  * Everything else is shared: Hint owns the trigger (antd's own enter delay plus
- * zoom/fade reads as lag), and GlobalStyle collapses the transition to 0s.
+ * zoom/fade reads as lag) and skips antd's transition entirely (see
+ * `INSTANT_MOTION`).
  *
  * An empty label returns the child unchanged: antd would otherwise keep an
  * empty overlay in the DOM and wire hover handlers for nothing.
  */
 export const HINT_STATIC_DELAY_MS = 400;
+
+/**
+ * Hints open and close without antd's zoom transition.
+ *
+ * Collapsing the CSS animation to 0s in GlobalStyle still made rc-motion wait
+ * for an `animationend` frame before unmounting the overlay. When the window
+ * hid
+ * (minimize / close to tray) while a hint was open, that leave transition was
+ * suspended; restoring the window resumed it and the hint vanished a frame
+ * later. An empty `motionName` makes `CSSMotion.isSupportTransition` false, so
+ * the overlay is hidden in the same commit as `open` becomes false.
+ */
+const INSTANT_MOTION = { motionName: '' };
 
 export type HintKind = 'static' | 'live';
 
@@ -38,10 +52,11 @@ export interface HintProps {
     zIndex?: number;
 }
 
-/** The two handlers Hint chains onto the trigger element. */
+/** The handlers Hint chains onto the trigger element. */
 interface HintTriggerProps {
     onMouseEnter?: React.MouseEventHandler;
     onMouseLeave?: React.MouseEventHandler;
+    onMouseMove?: React.MouseEventHandler;
 }
 
 export const Hint = (props: HintProps) => {
@@ -55,6 +70,7 @@ export const Hint = (props: HintProps) => {
         zIndex,
     } = props;
     const [open, setOpen] = React.useState(false);
+    const openRef = React.useRef(false);
     const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const cancelPendingOpen = React.useCallback(() => {
@@ -66,8 +82,22 @@ export const Hint = (props: HintProps) => {
 
     const close = React.useCallback(() => {
         cancelPendingOpen();
+        openRef.current = false;
         setOpen(false);
     }, [cancelPendingOpen]);
+
+    const startOpen = () => {
+        if (kind === 'live') {
+            openRef.current = true;
+            setOpen(true);
+            return;
+        }
+        timerRef.current = setTimeout(() => {
+            timerRef.current = null;
+            openRef.current = true;
+            setOpen(true);
+        }, HINT_STATIC_DELAY_MS);
+    };
 
     /**
      * Minimizing or hiding the window takes the pointer off screen without
@@ -98,14 +128,18 @@ export const Hint = (props: HintProps) => {
             // Re-entering before the delay elapsed restarts it rather than
             // leaving a stale timer that would open over the next element.
             cancelPendingOpen();
-            if (kind === 'live') {
-                setOpen(true);
+            startOpen();
+        },
+        onMouseMove: (event: React.MouseEvent) => {
+            (children.props as HintTriggerProps).onMouseMove?.(event);
+            // Restoring the window does not dispatch mouseenter for the
+            // trigger the pointer was already over when the window went away
+            // (Chromium still has it as the hover target), so the first
+            // mousemove on it is the only sign the pointer is back.
+            if (openRef.current || timerRef.current !== null) {
                 return;
             }
-            timerRef.current = setTimeout(() => {
-                timerRef.current = null;
-                setOpen(true);
-            }, HINT_STATIC_DELAY_MS);
+            startOpen();
         },
         onMouseLeave: (event: React.MouseEvent) => {
             (children.props as HintTriggerProps).onMouseLeave?.(event);
@@ -120,6 +154,7 @@ export const Hint = (props: HintProps) => {
             title={label}
             placement={placement}
             getPopupContainer={getPopupContainer}
+            motion={INSTANT_MOTION}
             styles={
                 maxWidth === undefined && zIndex === undefined
                     ? undefined

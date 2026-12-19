@@ -5,7 +5,10 @@ import { COMPACT_TITLE_BAR_HEIGHT, TITLE_BAR_HEIGHT } from './AppTitleBar/tokens
 import { t } from '../i18n';
 import { requestClose } from './windowHideIntent';
 import { Hint } from '../../components/common/Hint/Hint';
-import { useWindowInactive } from '../../components/common/useWindowInactive';
+import {
+    announceWindowInactive,
+    useWindowInactive,
+} from '../../components/common/useWindowInactive';
 
 /**
  * Caption buttons (minimize / maximize / close) for the frameless window
@@ -87,6 +90,10 @@ const WindowControls: FC<Props> = ({
             undefined,
         onMouseEnter: () => setHovered(key),
         onMouseLeave: () => setHovered((current) => (current === key ? null : current)),
+        // Restoring the window does not send mouseenter for the button the
+        // pointer was already over when the window went away, so a mousemove
+        // is what brings the highlight back after the inactive reset.
+        onMouseMove: () => setHovered((current) => (current === key ? current : key)),
     });
 
     /**
@@ -97,14 +104,15 @@ const WindowControls: FC<Props> = ({
      * `windowHideIntent.ts`).
      */
     const call = (action: 'minimize' | 'maximize' | 'close') => () => {
-        // The window moves or disappears under the pointer, so no mouseleave
-        // arrives; drop the highlight before the action paints.
-        setHovered(null);
         if (action === 'close') {
             requestClose();
             return;
         }
 
+        // The window moves or disappears under the pointer, so no mouseleave
+        // arrives; drop the highlight and any open hint before the action
+        // paints. `requestClose` does the same for the close path.
+        announceWindowInactive();
         window.api.windowAction(action);
     };
     return (

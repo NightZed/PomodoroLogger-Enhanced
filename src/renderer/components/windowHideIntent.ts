@@ -1,3 +1,5 @@
+import { announceWindowInactive } from '../../components/common/useWindowInactive';
+
 /**
  * Closing the window has to drop the page content BEFORE the window hides.
  *
@@ -45,6 +47,9 @@ export function announceWindowHideIntent(): void {
  * the screen, let it paint, then hand the window over.
  */
 export function requestClose(): void {
+    // Drop hover highlights and hints while the window is still on screen:
+    // the frame the system keeps for the restore must not show them.
+    announceWindowInactive();
     announceWindowHideIntent();
     requestAnimationFrame(() => {
         requestAnimationFrame(() => window.api.windowAction('close'));

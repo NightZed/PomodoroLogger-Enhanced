@@ -445,12 +445,14 @@ export const en = {
 
     history: {
         all: 'All',
+        allTime: 'All time',
         pomodorosToday: 'Pomodoros Today',
         pomodorosThisWeek: 'Pomodoros This Week',
         pomodorosThisMonth: 'Pomodoros This Month',
         loadFailed: (detail: string): string =>
             'Failed to load history data' + (detail ? `: ${detail}` : ''),
         noData: 'No Data',
+        noRecords: 'No pomodoro records in this period',
         projectFilter: 'Set Project Filter',
         allProjects: 'All Projects',
         manage: 'Manage',

@@ -421,11 +421,13 @@ export const zh: CatalogShape<typeof en> = {
 
     history: {
         all: '全部',
+        allTime: '全部时间',
         pomodorosToday: '今日番茄',
         pomodorosThisWeek: '本周番茄',
         pomodorosThisMonth: '本月番茄',
         loadFailed: (detail: string): string => '加载历史数据失败' + (detail ? `：${detail}` : ''),
         noData: '暂无数据',
+        noRecords: '该时间段没有番茄',
         projectFilter: '设置项目筛选',
         allProjects: '所有项目',
         manage: '管理',

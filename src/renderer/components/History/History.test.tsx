@@ -71,6 +71,7 @@ import { History } from './History';
 import { AggPomodoroInfo } from './op';
 import { workers } from '../../workers';
 import { formatTimeYMD } from '../Visualization/Timeline';
+import { setActiveLanguage } from '../../i18n';
 import { todayStart, tomorrowStart } from '../../monitor/day';
 
 const AGG: AggPomodoroInfo = {
@@ -665,6 +666,29 @@ describe('History (stat card quick filters)', () => {
         expect(lastCall().recentQuery).toBeUndefined();
         expect(lastCall().periodRange).toEqual({ from: weekStart, to: tomorrowStart(now) });
         expect(badge(view.container)).toBe('1 Pomodoros');
+        view.unmount();
+    });
+});
+
+describe('History (localized labels)', () => {
+    beforeEach(() => {
+        aggHistory().mockReset();
+        aggHistory().mockResolvedValue({ ...AGG, total: { count: 0, usedTime: 0 } });
+        calendarProps = null;
+        Object.defineProperty(document.body, 'clientWidth', {
+            value: 1200,
+            configurable: true,
+        });
+    });
+
+    // Regression: the All time option and the empty-period message used to be
+    // hardcoded English, so the Chinese UI showed them untranslated.
+    it('renders the year option and the empty-period message in Chinese', async () => {
+        setActiveLanguage('zh');
+        const view = await renderHistory();
+
+        expect(screen.getByText('全部时间')).toBeTruthy();
+        expect(pageText(view.container)).toContain('该时间段没有番茄');
         view.unmount();
     });
 });

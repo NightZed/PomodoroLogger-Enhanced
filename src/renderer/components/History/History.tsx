@@ -609,7 +609,7 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                         style={{ width: 90, marginLeft: 10 }}
                     >
                         <Option value={ALL_TIME} key="all-time">
-                            All time
+                            {t('history.allTime')}
                         </Option>
                         {Array.from(
                             { length: new Date().getFullYear() - 2018 + 1 },
@@ -779,7 +779,7 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                                         textAlign: 'center',
                                     }}
                                 >
-                                    No pomodoro records in this period
+                                    {t('history.noRecords')}
                                 </div>
                             ) : (
                                 <>

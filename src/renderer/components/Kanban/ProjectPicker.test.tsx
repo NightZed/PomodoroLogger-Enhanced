@@ -94,4 +94,39 @@ describe('ProjectPicker', () => {
         fireEvent.click(screen.getByRole('button', { name: /No project|无项目/ }));
         expect(onPick).toHaveBeenCalledWith(undefined);
     });
+
+    it('lets the caller rename that button, e.g. for a filter meaning "all projects"', () => {
+        const { onPick } = renderPicker([board({ _id: 'a', name: 'Alpha' })], {
+            allowNone: true,
+            noneLabel: 'All Projects',
+        });
+
+        expect(screen.queryByRole('button', { name: /No project|无项目/ })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'All Projects' }));
+        expect(onPick).toHaveBeenCalledWith(undefined);
+    });
+
+    it('tells the caller once the close transition ends', () => {
+        const onClosed = jest.fn();
+        const store = makeStore([board({ _id: 'a', name: 'Alpha' })]);
+        const { rerender } = render(
+            <Provider store={store}>
+                <ProjectPicker open onPick={jest.fn()} onClose={jest.fn()} onClosed={onClosed} />
+            </Provider>
+        );
+        expect(onClosed).not.toHaveBeenCalled();
+
+        rerender(
+            <Provider store={store}>
+                <ProjectPicker
+                    open={false}
+                    onPick={jest.fn()}
+                    onClose={jest.fn()}
+                    onClosed={onClosed}
+                />
+            </Provider>
+        );
+
+        expect(onClosed).toHaveBeenCalledTimes(1);
+    });
 });

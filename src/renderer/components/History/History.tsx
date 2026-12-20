@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Button, Card, Col, ConfigProvider, Row, Select, Spin, Statistic } from 'antd';
+import { Button, Card, Col, Row, Select, Spin, Statistic } from 'antd';
 import { HistoryActionCreatorTypes, HistoryState } from './action';
 import {
     GridCalendar,
@@ -24,6 +24,7 @@ import { Card as CardState } from '../Kanban/type';
 import { TimeTreemap } from '../../../components/Visualization/TimeTreemap';
 import { ProjectTimeline } from '../../../components/Visualization/ProjectTimeline';
 import { SessionDayEditor } from './SessionDayEditor';
+import { ProjectPicker } from '../Kanban/ProjectPicker';
 import { tomorrowStart } from '../../monitor/day';
 import { useI18n } from '../../i18n';
 import { SIGNAL_RED } from '../../theme/tokens';
@@ -133,6 +134,31 @@ const TimelineSlot = styled.div<{ $width: number }>`
     width: ${(props) => props.$width}px;
 `;
 
+/**
+ * Stand-in for the old project `Select`: same footprint, but it opens the
+ * shared project picker (search, sort, hidden marker) instead of a dropdown
+ * that grows unbounded. Text left-aligns like the select did.
+ */
+const ProjectFilterButton = styled.button<{ $chosen: boolean }>`
+    width: 200px;
+    height: 32px;
+    padding: 0 11px;
+    border: 1px solid var(--pl-border);
+    border-radius: 6px;
+    background-color: var(--pl-bg-elevated);
+    color: ${({ $chosen }) => ($chosen ? 'var(--pl-text)' : 'var(--pl-text-secondary)')};
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:hover {
+        border-color: var(--pl-accent);
+    }
+`;
+
 interface Props extends HistoryActionCreatorTypes, HistoryState {
     chosenId?: string;
     boards: KanbanBoardState;
@@ -164,6 +190,16 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
     // The per-day editor: its Save changes sessions and cards, so both the
     // aggregation and the selected day's records have to be re-read.
     const [editorOpen, setEditorOpen] = useState(false);
+    const [projectPickerOpen, setProjectPickerOpen] = useState(false);
+    /**
+     * The board picked in the filter dialog, held until the dialog's close
+     * transition finishes (`onClosed`). Dispatching it right away makes
+     * History switch to its loading state (unmounting the charts, clearing
+     * the calendar) in the same commit as the close, and that render blocks
+     * the close animation for a moment. A ref, not state: the pending pick
+     * needs no render of its own before the dialog closes.
+     */
+    const pendingProjectPick = useRef<{ boardId?: string } | null>(null);
     const container = useRef<HTMLDivElement | null>(null);
     const [calendarWidth, setCalendarWidth] = useState(document.body.clientWidth - 40);
 
@@ -388,10 +424,6 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
         };
     }, [targetDate, props.chosenId, reloadToken, props.expiringKey]);
 
-    const onChange = (v: string) => {
-        props.setChosenProjectId(v || undefined);
-    };
-
     const onProjectClick = (name: string) => {
         const v = Object.values(props.boards).find((v) => v.name === name);
         if (v) {
@@ -403,15 +435,11 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
         setTargetDate([year, month, day]);
     }, []);
 
-    // Sort boards by creation time in descending order so the newest project
-    // is rendered first in the dropdown, i.e. closest to the select box —
-    // the same order the timer's FocusSelector uses. Legacy boards without
-    // createdTime are treated as the oldest.
-    const sortedBoards = React.useMemo(
-        () =>
-            Object.values(props.boards).sort((a, b) => (b.createdTime ?? 0) - (a.createdTime ?? 0)),
-        [props.boards]
-    );
+    const chosenProjectName =
+        props.chosenId === undefined
+            ? undefined
+            : (props.boards[props.chosenId]?.name ?? t('history.sessionEditor.unknownProject'));
+    const projectFilterLabel = chosenProjectName ?? t('history.projectFilter');
 
     // Feed the calendar only with data of the currently selected year, so a stale
     // aggregation from the previous selection never meets the new calendar window
@@ -474,25 +502,14 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
         <Container>
             <SubContainer ref={container}>
                 <Row style={{ marginBottom: 20, display: 'flex', alignItems: 'center' }}>
-                    <ConfigProvider theme={{ token: { motionDurationMid: '120ms' } }}>
-                        <Select
-                            onChange={onChange}
-                            value={props.chosenId}
-                            style={{ width: 200 }}
-                            placeholder={t('history.projectFilter')}
-                        >
-                            <Option value="" key="all-projects">
-                                {t('history.allProjects')}
-                            </Option>
-                            {sortedBoards.map((v) => {
-                                return (
-                                    <Option value={v._id} key={v._id}>
-                                        {v.name}
-                                    </Option>
-                                );
-                            })}
-                        </Select>
-                    </ConfigProvider>
+                    <ProjectFilterButton
+                        type="button"
+                        aria-haspopup="dialog"
+                        $chosen={chosenProjectName !== undefined}
+                        onClick={() => setProjectPickerOpen(true)}
+                    >
+                        {projectFilterLabel}
+                    </ProjectFilterButton>
                     {/* Short enough that the month picker fits beside it without
                         pushing the badges around. */}
                     <Select
@@ -690,6 +707,29 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                 // Sessions and cards both changed; the aggregation effect and
                 // the selected day's query read the same token.
                 onSaved={() => setReloadToken((token) => token + 1)}
+            />
+            <ProjectPicker
+                open={projectPickerOpen}
+                value={props.chosenId}
+                /* In a filter, "nothing picked" means every project, not a
+                   session detached from its board. */
+                allowNone
+                noneLabel={t('history.allProjects')}
+                onPick={(boardId) => {
+                    pendingProjectPick.current = { boardId };
+                    setProjectPickerOpen(false);
+                }}
+                onClose={() => {
+                    pendingProjectPick.current = null;
+                    setProjectPickerOpen(false);
+                }}
+                onClosed={() => {
+                    const pending = pendingProjectPick.current;
+                    pendingProjectPick.current = null;
+                    if (pending !== null) {
+                        props.setChosenProjectId(pending.boardId);
+                    }
+                }}
             />
         </Container>
     );

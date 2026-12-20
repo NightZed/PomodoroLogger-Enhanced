@@ -30,6 +30,18 @@ export interface ProjectPickerProps {
      * destination board, so the move dialog leaves it off too.
      */
     allowNone?: boolean;
+    /**
+     * Overrides the label of that button. A filter's "nothing picked" means
+     * "all projects" rather than "no project", and calling it the latter
+     * would promise the sessions lose their board. Defaults to "No project".
+     */
+    noneLabel?: string;
+    /**
+     * Fired once the close transition has finished (not on open). A filter
+     * that reloads a heavy page on pick can apply the pick here, so that
+     * render does not hold up the dialog's close frame.
+     */
+    onClosed?: () => void;
 }
 
 export interface ProjectPickerBodyProps {
@@ -37,6 +49,7 @@ export interface ProjectPickerBodyProps {
     onPick: (boardId?: string) => void;
     onCancel: () => void;
     allowNone?: boolean;
+    noneLabel?: string;
 }
 
 interface BodyProps extends ProjectPickerBodyProps {
@@ -209,7 +222,7 @@ const ProjectPickerBodyInner = (props: BodyProps) => {
             )}
             {props.allowNone ? (
                 <NoProject type="button" onClick={() => props.onPick(undefined)}>
-                    {t('kanban.projectPicker.none')}
+                    {props.noneLabel ?? t('kanban.projectPicker.none')}
                 </NoProject>
             ) : undefined}
             <PickerFooter>
@@ -239,6 +252,11 @@ const ProjectPickerInner = (props: ProjectPickerProps) => {
             zIndex={props.zIndex ?? LAYER.picker}
             width={DAY_EDITOR_WIDTH}
             footer={null}
+            afterOpenChange={(open) => {
+                if (!open) {
+                    props.onClosed?.();
+                }
+            }}
             /* Starting clean is the point: a stale search term from last time
                would hide most of the grid on open. */
             destroyOnHidden
@@ -246,6 +264,7 @@ const ProjectPickerInner = (props: ProjectPickerProps) => {
             <ProjectPickerBody
                 value={props.value}
                 allowNone={props.allowNone}
+                noneLabel={props.noneLabel}
                 onPick={props.onPick}
                 onCancel={props.onClose}
             />

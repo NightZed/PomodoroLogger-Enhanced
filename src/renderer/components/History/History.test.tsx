@@ -1,5 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { createStore } from 'redux';
 
 jest.mock('../../workers', () => ({
     workers: {
@@ -20,9 +22,9 @@ jest.mock('../../workers', () => ({
 // visible.
 jest.mock('../Visualization/WordCloud', () => ({ WordCloud: () => null }));
 /**
- * The per-day editor is a connected component; these tests render `History`
- * bare (it takes everything through props), so it has no store to read. Its own
- * test file covers it against a real store.
+ * The per-day editor is a connected component and is stubbed here. `History`
+ * itself takes everything through props, but the shared `ProjectPicker` it
+ * opens is connected too, so the page needs a store whenever it is rendered.
  */
 jest.mock('./SessionDayEditor', () => ({ SessionDayEditor: () => null }));
 jest.mock('../../../components/Visualization/TimeTreemap', () => ({
@@ -99,6 +101,21 @@ const flush = async () => {
     });
 };
 
+/**
+ * `History` itself is store-free, but the shared `ProjectPicker` it opens is
+ * connected, so the page needs a store whenever it is rendered.
+ */
+const makeStore = (boards: any) =>
+    createStore((state: any) => state, {
+        kanban: { boards: boards ?? {}, lists: {}, cards: {} },
+    } as any);
+
+const withStore = (p: any) => (
+    <Provider store={makeStore(p.boards)}>
+        <History {...p} />
+    </Provider>
+);
+
 const pageText = (container: HTMLElement) => container.textContent ?? '';
 
 const spinnerCount = (container: HTMLElement) => container.querySelectorAll('.ant-spin').length;
@@ -119,7 +136,7 @@ describe('History (aggregation load lifecycle)', () => {
 
     it('shows a retryable error instead of spinning forever when the query fails', async () => {
         aggHistory().mockRejectedValue(new Error('Timeout 60000 ms after message'));
-        const view = render(<History {...props()} />);
+        const view = render(withStore(props()));
         await flush();
 
         expect(pageText(view.container)).toContain('Failed to load history data');
@@ -142,7 +159,7 @@ describe('History (aggregation load lifecycle)', () => {
     // block while loading, so the card border was taller until the data came.
     it('keeps the stat card titles visible while a load is running', async () => {
         aggHistory().mockReturnValue(new Promise(() => undefined));
-        const view = render(<History {...props()} />);
+        const view = render(withStore(props()));
         await flush();
 
         // The card border is sized by the Statistic title and content row, so
@@ -156,7 +173,7 @@ describe('History (aggregation load lifecycle)', () => {
     it('shows each stat card with its hours beside the pomodoro count', async () => {
         // The hours used to live only in the card column's hover tooltip.
         aggHistory().mockResolvedValue(AGG);
-        const view = render(<History {...props()} />);
+        const view = render(withStore(props()));
         await flush();
 
         expect(pageText(view.container)).toContain('1(1.0h)');
@@ -168,7 +185,7 @@ describe('History (aggregation load lifecycle)', () => {
     it('does not re-run the aggregation when the board map is replaced', async () => {
         aggHistory().mockResolvedValue(AGG);
         const initial = props();
-        const view = render(<History {...initial} />);
+        const view = render(withStore(initial));
         await flush();
         expect(aggHistory()).toHaveBeenCalledTimes(1);
         expect(spinnerCount(view.container)).toBe(0);
@@ -176,7 +193,7 @@ describe('History (aggregation load lifecycle)', () => {
         // `state.kanban.boards` is a brand new object after the Kanban page
         // fetched its boards. That used to re-run the effect, blank the page
         // back to its Loading state and query the session DB a second time.
-        view.rerender(<History {...initial} boards={{}} />);
+        view.rerender(withStore({ ...initial, boards: {} }));
         await flush();
 
         expect(aggHistory()).toHaveBeenCalledTimes(1);
@@ -215,7 +232,7 @@ describe('History (month filter)', () => {
     });
 
     const renderHistory = async () => {
-        const view = render(<History {...props()} />);
+        const view = render(withStore(props()));
         await flush();
         return view;
     };
@@ -226,7 +243,8 @@ describe('History (month filter)', () => {
             .getByRole('img', { name: /Pomodoros/ })
             .getAttribute('aria-label');
 
-    // The filter row holds exactly three pickers: project, year, month.
+    // The filter row holds two selects: year, month. The project filter opens
+    // the shared picker dialog instead of a `Select`.
     const pickers = (container: HTMLElement) =>
         Array.from(container.querySelectorAll('select')) as HTMLSelectElement[];
     const lastCall = () => aggHistory().mock.calls[aggHistory().mock.calls.length - 1][0];
@@ -247,7 +265,7 @@ describe('History (month filter)', () => {
         expect(lastCall().recentQuery.startTime.$lt).toBe(tomorrowStart());
         expect(badge(container)).toBe(`${WHOLE_YEAR_COUNT} Pomodoros`);
 
-        const [, yearPicker, monthPicker] = pickers(container);
+        const [yearPicker, monthPicker] = pickers(container);
         expect(Number(yearPicker.value)).toBe(year);
         expect(monthPicker.value).toBe('all');
         // Nothing is singled out on the heat map, which still spans the year.
@@ -265,7 +283,7 @@ describe('History (month filter)', () => {
                 resolveAgg = resolve;
             })
         );
-        const view = render(<History {...props()} />);
+        const view = render(withStore(props()));
         await flush();
 
         expect(calendarProps).not.toBeNull();
@@ -282,7 +300,7 @@ describe('History (month filter)', () => {
     it('re-aggregates for the month that gets picked', async () => {
         const { container } = await renderHistory();
         const year = new Date().getFullYear();
-        fireEvent.change(pickers(container)[2], { target: { value: '3' } });
+        fireEvent.change(pickers(container)[1], { target: { value: '3' } });
         await flush();
 
         expect(aggHistory()).toHaveBeenCalledTimes(2);
@@ -300,7 +318,7 @@ describe('History (month filter)', () => {
     it('handles December rolling over into the next year', async () => {
         const { container } = await renderHistory();
         const year = new Date().getFullYear();
-        fireEvent.change(pickers(container)[2], { target: { value: '12' } });
+        fireEvent.change(pickers(container)[1], { target: { value: '12' } });
         await flush();
 
         expect(lastCall().periodRange).toEqual({
@@ -311,13 +329,13 @@ describe('History (month filter)', () => {
 
     it('drops the month filter and greys the picker out under All time', async () => {
         const { container } = await renderHistory();
-        fireEvent.change(pickers(container)[1], { target: { value: 'all' } });
+        fireEvent.change(pickers(container)[0], { target: { value: 'all' } });
         await flush();
 
         expect(lastCall().periodRange).toBeUndefined();
         expect(lastCall().yearQuery.startTime).toBeUndefined();
-        expect(pickers(container)[2].disabled).toBe(true);
-        expect(pickers(container)[2].className).toBe('history-month-filter');
+        expect(pickers(container)[1].disabled).toBe(true);
+        expect(pickers(container)[1].className).toBe('history-month-filter');
         expect(calendarProps.highlightMonth).toBeUndefined();
     });
 
@@ -326,7 +344,7 @@ describe('History (month filter)', () => {
         const year = new Date().getFullYear();
         expect(badge(container)).toBe(`${WHOLE_YEAR_COUNT} Pomodoros`);
 
-        fireEvent.change(pickers(container)[2], { target: { value: '4' } });
+        fireEvent.change(pickers(container)[1], { target: { value: '4' } });
         await flush();
         expect(lastCall().periodRange).toEqual({
             from: new Date(year, 3, 1).getTime(),
@@ -334,7 +352,7 @@ describe('History (month filter)', () => {
         });
         expect(badge(container)).toBe(`${MONTH_COUNT} Pomodoros`);
 
-        fireEvent.change(pickers(container)[2], { target: { value: 'all' } });
+        fireEvent.change(pickers(container)[1], { target: { value: 'all' } });
         await flush();
 
         // The badge and the charts cover the year again, which is what the view
@@ -343,8 +361,8 @@ describe('History (month filter)', () => {
         expect(badge(container)).toBe(`${WHOLE_YEAR_COUNT} Pomodoros`);
         expect(aggHistory()).toHaveBeenCalledTimes(2);
         // Nothing is singled out, and the picker stays enabled for a real year.
-        expect(pickers(container)[2].disabled).toBe(false);
-        expect(pickers(container)[2].value).toBe('all');
+        expect(pickers(container)[1].disabled).toBe(false);
+        expect(pickers(container)[1].value).toBe('all');
         expect(calendarProps.highlightMonth).toBeUndefined();
         expect(calendarProps.till).toBe(new Date(year, 11, 31).getTime());
     });
@@ -357,7 +375,7 @@ describe('History (month filter)', () => {
             to: new Date(year, 7, 1).getTime(),
         };
         const choose = async (value: string) => {
-            fireEvent.change(pickers(container)[2], { target: { value } });
+            fireEvent.change(pickers(container)[1], { target: { value } });
             await flush();
         };
 
@@ -375,39 +393,109 @@ describe('History (month filter)', () => {
     });
 });
 
-describe('History (project filter order)', () => {
+describe('History (project filter)', () => {
     beforeEach(() => {
         aggHistory().mockReset();
         aggHistory().mockResolvedValue(AGG);
     });
 
-    it('lists projects newest-created first with legacy boards last', async () => {
-        // Boards arrive from the DB in insertion order; the dropdown has to
-        // re-order them by creation time. `createdTime` is optional, so a
-        // legacy board without one sorts as the oldest.
-        const board = (name: string, createdTime?: number): any => ({
-            _id: `id-${name}`,
-            name,
-            createdTime,
-        });
+    const board = (name: string, createdTime?: number): any => ({
+        _id: `id-${name}`,
+        name,
+        createdTime,
+    });
+
+    const boards = {
+        'id-Older': board('Older', 1000),
+        'id-Newest': board('Newest', 3000),
+        'id-Middle': board('Middle', 2000),
+        'id-Legacy': board('Legacy'),
+    };
+
+    const projectOptions = () =>
+        within(screen.getByRole('listbox', { name: 'Choose a project' }))
+            .getAllByRole('option')
+            .map((option) => option.textContent);
+
+    it('opens the shared picker with projects newest-created first, legacy last', async () => {
+        // Boards arrive from the DB in insertion order; the picker re-orders
+        // them by creation time. `createdTime` is optional, so a legacy board
+        // without one sorts as the oldest -- now the shared ProjectPicker's
+        // ordering, which the History filter used to reimplement for its Select.
         const p = props();
-        p.boards = {
-            older: board('Older', 1000),
-            newest: board('Newest', 3000),
-            middle: board('Middle', 2000),
-            legacy: board('Legacy'),
-        };
-        const view = render(<History {...p} />);
+        p.boards = boards;
+        const view = render(withStore(p));
         await flush();
 
-        // The project picker is the first Select in the filter row.
-        const projectPicker = view.container.querySelector('select') as HTMLSelectElement;
-        const labels = Array.from(projectPicker.querySelectorAll('option')).map((option) =>
-            String(option.textContent)
-        );
-        // "All Projects" stays pinned on top; the rest follow newest-created
-        // first, matching the timer's FocusSelector.
-        expect(labels).toEqual(['All Projects', 'Newest', 'Middle', 'Older', 'Legacy']);
+        fireEvent.click(screen.getByRole('button', { name: 'Set Project Filter' }));
+
+        expect(projectOptions()).toEqual(['Newest', 'Middle', 'Older', 'Legacy']);
+        view.unmount();
+    });
+
+    it('filters as soon as a project is picked and closes the picker', async () => {
+        const p = props();
+        p.boards = boards;
+        const view = render(withStore(p));
+        await flush();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Set Project Filter' }));
+        fireEvent.click(screen.getByRole('option', { name: 'Newest' }));
+
+        expect(p.setChosenProjectId).toHaveBeenCalledWith('id-Newest');
+        await flush();
+        expect(screen.queryByRole('listbox', { name: 'Choose a project' })).toBeNull();
+        view.unmount();
+    });
+
+    it('closes the picker before the new aggregation resolves', async () => {
+        // Regression: the close must not depend on the new aggregation. The
+        // pick is applied once the dialog closes (`onClosed`), not awaited
+        // here: keep the promise pending forever, so a close that waited for
+        // the data would leave the dialog open.
+        aggHistory().mockReset();
+        aggHistory().mockReturnValue(new Promise(() => undefined));
+        const p = props();
+        p.boards = boards;
+        const Harness = () => {
+            const [chosenId, setChosenId] = React.useState<string | undefined>(undefined);
+            return (
+                <Provider store={makeStore(p.boards)}>
+                    <History
+                        {...p}
+                        chosenId={chosenId}
+                        setChosenProjectId={(id?: string) => {
+                            p.setChosenProjectId(id);
+                            setChosenId(id);
+                        }}
+                    />
+                </Provider>
+            );
+        };
+        const view = render(<Harness />);
+        await flush();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Set Project Filter' }));
+        fireEvent.click(screen.getByRole('option', { name: 'Newest' }));
+        await flush();
+
+        expect(p.setChosenProjectId).toHaveBeenCalledWith('id-Newest');
+        expect(screen.queryByRole('listbox', { name: 'Choose a project' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Newest' })).toBeTruthy();
+        view.unmount();
+    });
+
+    it('shows the chosen project on the trigger and clears the filter via All Projects', async () => {
+        const p = props();
+        p.chosenId = 'id-Newest';
+        p.boards = boards;
+        const view = render(withStore(p));
+        await flush();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Newest' }));
+        fireEvent.click(screen.getByRole('button', { name: 'All Projects' }));
+
+        expect(p.setChosenProjectId).toHaveBeenCalledWith(undefined);
         view.unmount();
     });
 });

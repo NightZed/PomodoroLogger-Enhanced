@@ -138,6 +138,21 @@ describe('History (aggregation load lifecycle)', () => {
         view.unmount();
     });
 
+    // Regression: the stat cards swapped Statistic for the generic Loading
+    // block while loading, so the card border was taller until the data came.
+    it('keeps the stat card titles visible while a load is running', async () => {
+        aggHistory().mockReturnValue(new Promise(() => undefined));
+        const view = render(<History {...props()} />);
+        await flush();
+
+        // The card border is sized by the Statistic title and content row, so
+        // both are present from the first frame; only the value becomes a spin.
+        expect(screen.getByText('Pomodoros Today')).toBeTruthy();
+        expect(screen.getByText('Pomodoros This Week')).toBeTruthy();
+        expect(screen.getByText('Pomodoros This Month')).toBeTruthy();
+        view.unmount();
+    });
+
     it('shows each stat card with its hours beside the pomodoro count', async () => {
         // The hours used to live only in the card column's hover tooltip.
         aggHistory().mockResolvedValue(AGG);
@@ -239,6 +254,29 @@ describe('History (month filter)', () => {
         expect(calendarProps.till).toBe(new Date(year, 11, 31).getTime());
         expect(calendarProps.shownWeeks).toBeUndefined();
         expect(calendarProps.highlightMonth).toBeUndefined();
+    });
+
+    // Regression: the calendar used to be unmounted and replaced by a generic
+    // Loading block while a period reloaded, then resize when the data landed.
+    it('keeps the calendar mounted at the same width while a period is loading', async () => {
+        let resolveAgg: (value: AggPomodoroInfo) => void = () => undefined;
+        aggHistory().mockReturnValue(
+            new Promise<AggPomodoroInfo>((resolve) => {
+                resolveAgg = resolve;
+            })
+        );
+        const view = render(<History {...props()} />);
+        await flush();
+
+        expect(calendarProps).not.toBeNull();
+        const loadingWidth = calendarProps.width;
+        expect(loadingWidth).toBeGreaterThan(670);
+
+        resolveAgg(AGG);
+        await flush();
+        expect(calendarProps).not.toBeNull();
+        expect(calendarProps.width).toBe(loadingWidth);
+        view.unmount();
     });
 
     it('re-aggregates for the month that gets picked', async () => {

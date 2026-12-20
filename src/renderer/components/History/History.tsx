@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Button, Card, Col, ConfigProvider, Row, Select, Statistic } from 'antd';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Button, Card, Col, ConfigProvider, Row, Select, Spin, Statistic } from 'antd';
 import { HistoryActionCreatorTypes, HistoryState } from './action';
 import {
     GridCalendar,
@@ -10,7 +10,6 @@ import { AggPomodoroInfo, getTimeSpentDataFromRecords, TimeSpentData } from './o
 import { roundHours } from '../../../shared/hours';
 import { WordCloud } from '../Visualization/WordCloud';
 import { KanbanBoardState } from '../Kanban/Board/action';
-import { Loading } from '../utils/Loading';
 import { TITLE_BAR_HEIGHT } from '../AppTitleBar/tokens';
 import { debounce } from 'lodash';
 import { pageScrollBar } from '../../style/scrollbar';
@@ -51,6 +50,10 @@ type LoadStatus = 'loading' | 'ready' | 'error';
  * a fresh `[]` on every render would rebuild its segments each time.
  */
 const NO_RECORDS: PomodoroRecord[] = [];
+/** Stable empty heat-map data: keeps the calendar mounted at its final size while loading. */
+const EMPTY_CALENDAR_DATA = Object.freeze({});
+/** Fixed chart column measure: a wide container caps the charts at 1000px. */
+const widthFor = (measuredWidth: number) => (measuredWidth > 1060 ? 1000 : measuredWidth - 60);
 
 const EMPTY_AGG_INFO: AggPomodoroInfo = {
     agg: {
@@ -108,6 +111,19 @@ const ChartContainer = styled.div`
     align-items: center;
 `;
 
+const CalendarBox = styled.div<{ $width: number }>`
+    position: relative;
+    width: ${(props) => props.$width}px;
+`;
+
+const CalendarLoadingOverlay = styled.div`
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+`;
+
 /**
  * The calendar and every chart below it are laid out at `calendarWidth`; the
  * timeline measures its own box, so this slot is what pins it to that same
@@ -152,15 +168,22 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
     const [calendarWidth, setCalendarWidth] = useState(document.body.clientWidth - 40);
 
     const resizeEffect = () => {
+        // Measure before the first paint: starting from the window width would
+        // render the calendar at the wrong size for a frame and then let it
+        // shrink once the debounced measurement lands.
+        const initialWidth = container.current?.clientWidth ?? 0;
+        if (initialWidth > 0) {
+            setCalendarWidth(widthFor(initialWidth));
+        }
+
         const measure = debounce(() => {
-            const measuredWidth = container.current?.clientWidth ?? 800;
+            const measuredWidth = container.current?.clientWidth ?? 0;
             if (measuredWidth <= 0) {
                 return;
             }
 
-            setCalendarWidth(measuredWidth > 1060 ? 1000 : measuredWidth - 60);
+            setCalendarWidth(widthFor(measuredWidth));
         }, 200);
-        measure();
         window.addEventListener('resize', measure);
 
         const element = container.current;
@@ -177,7 +200,7 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
         };
     };
 
-    useEffect(resizeEffect, []);
+    useLayoutEffect(resizeEffect, []);
     // Cache aggregated results per (project, year, month) so switching back and
     // forth is instant. Cleared whenever expiringKey changes (a new pomodoro record
     // landed, so cached aggregates may be stale).
@@ -422,34 +445,28 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
     const shownTimeSpent = targetDate == null ? aggInfo.timeSpent : selectedDateTimeSpent;
     const shownWordWeights = targetDate == null ? aggInfo.wordWeights : selectedDateWordWeights;
 
-    // The three stat cards show a spinner only while a load is actually running.
-    // After a failure they would spin forever next to the error card, so they
-    // fall back to a dash instead.
+    // Kept as the same Statistic in every state: the title and the content row
+    // are what give the card its height, so swapping in the generic Loading
+    // block while a load runs made the card shrink once the data arrived.
     const statSlot = (
         loaded: { count: number; hours: number } | undefined,
         title: string,
         color: string
     ) => {
-        if (loaded != null) {
-            return (
-                <Statistic
-                    title={title}
-                    value={loaded.count}
-                    precision={0}
-                    /* `roundHours` first, the same normalization the treemap
-                       subtitles and the calendar use: a raw float sum of
-                       25-minute sessions can land below the .25 boundary and
-                       print one decimal lower than every other widget. */
-                    suffix={`(${roundHours(loaded.hours).toFixed(1)}h)`}
-                    styles={{ content: { color } }}
-                />
-            );
-        }
-
-        return status === 'error' ? (
-            <Statistic title={title} value={'-'} styles={{ content: { color } }} />
-        ) : (
-            <Loading hideBackground={true} />
+        const loading = loaded == null && status !== 'error';
+        return (
+            <Statistic
+                title={title}
+                value={loaded != null ? loaded.count : status === 'error' ? '-' : 0}
+                precision={loaded != null ? 0 : undefined}
+                /* `roundHours` first, the same normalization the treemap
+                   subtitles and the calendar use: a raw float sum of
+                   25-minute sessions can land below the .25 boundary and
+                   print one decimal lower than every other widget. */
+                suffix={loaded != null ? `(${roundHours(loaded.hours).toFixed(1)}h)` : undefined}
+                styles={{ content: { color } }}
+                valueRender={loading ? () => <Spin size="small" /> : undefined}
+            />
         );
     };
 
@@ -562,11 +579,15 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                             {t('common.retry')}
                         </Button>
                     </Card>
-                ) : aggInfo.timeSpent != null && aggInfo.wordWeights != null ? (
-                    calendarWidth > 670 ? (
-                        <ChartContainer>
+                ) : calendarWidth > 670 ? (
+                    <ChartContainer>
+                        {/* The calendar stays mounted at its final size through
+                            loading; replacing the whole chart column with a
+                            generic Loading block made the calendar and
+                            everything under it jump and resize on arrival. */}
+                        <CalendarBox $width={calendarWidth}>
                             <GridCalendar
-                                data={calendarData}
+                                data={calendarData ?? EMPTY_CALENDAR_DATA}
                                 width={calendarWidth}
                                 clickDate={clickDate}
                                 till={calendarTill}
@@ -578,55 +599,62 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                                         : chosenMonth
                                 }
                             />
-                            <div
-                                className={
-                                    shownPomodoros
-                                        ? 'visible-pomodoros-view'
-                                        : 'invisible-pomodoros-view'
-                                }
+                            {status === 'loading' ? (
+                                <CalendarLoadingOverlay>
+                                    <Spin size="large" />
+                                </CalendarLoadingOverlay>
+                            ) : undefined}
+                        </CalendarBox>
+                        <div
+                            className={
+                                shownPomodoros
+                                    ? 'visible-pomodoros-view'
+                                    : 'invisible-pomodoros-view'
+                            }
+                        >
+                            <span
+                                style={{
+                                    fontSize: 14,
+                                    color: 'var(--pl-text-secondary)',
+                                    margin: '0 5px',
+                                    display: 'inline-block',
+                                }}
                             >
-                                <span
-                                    style={{
-                                        fontSize: 14,
-                                        color: 'var(--pl-text-secondary)',
-                                        margin: '0 5px',
-                                        display: 'inline-block',
-                                    }}
+                                {shownPomodoros
+                                    ? formatTimeYMD(shownPomodoros[0].startTime)
+                                    : t('history.noData')}
+                            </span>
+                            <PomodoroNumView
+                                inline={true}
+                                pomodoros={shownPomodoros || []}
+                                showNum={false}
+                                chooseRecord={props.chooseRecord}
+                            />
+                            {shownPomodoros ? (
+                                <Button
+                                    size="small"
+                                    style={{ marginLeft: 8 }}
+                                    onClick={() => setEditorOpen(true)}
                                 >
-                                    {shownPomodoros
-                                        ? formatTimeYMD(shownPomodoros[0].startTime)
-                                        : t('history.noData')}
-                                </span>
-                                <PomodoroNumView
-                                    inline={true}
-                                    pomodoros={shownPomodoros || []}
-                                    showNum={false}
-                                    chooseRecord={props.chooseRecord}
-                                />
-                                {shownPomodoros ? (
-                                    <Button
-                                        size="small"
-                                        style={{ marginLeft: 8 }}
-                                        onClick={() => setEditorOpen(true)}
-                                    >
-                                        {t('history.manage')}
-                                    </Button>
-                                ) : undefined}
-                            </div>
-                            {/* Always mounted, and it follows the same scope as the
-                                charts below: a picked date draws that day's sessions,
-                                otherwise the lane shows when the filtered range was
-                                worked. Both modes share one box, so nothing below
-                                ever moves. */}
-                            <TimelineSlot $width={calendarWidth}>
-                                <ProjectTimeline
-                                    records={shownPomodoros ?? NO_RECORDS}
-                                    timeOfDay={targetDate == null ? aggInfo.timeOfDay : undefined}
-                                    boards={props.boards}
-                                    onChooseRecord={props.chooseRecord}
-                                />
-                            </TimelineSlot>
-                            {aggInfo.total.count === 0 ? (
+                                    {t('history.manage')}
+                                </Button>
+                            ) : undefined}
+                        </div>
+                        {/* Always mounted, and it follows the same scope as the
+                            charts below: a picked date draws that day's sessions,
+                            otherwise the lane shows when the filtered range was
+                            worked. Both modes share one box, so nothing below
+                            ever moves. */}
+                        <TimelineSlot $width={calendarWidth}>
+                            <ProjectTimeline
+                                records={shownPomodoros ?? NO_RECORDS}
+                                timeOfDay={targetDate == null ? aggInfo.timeOfDay : undefined}
+                                boards={props.boards}
+                                onChooseRecord={props.chooseRecord}
+                            />
+                        </TimelineSlot>
+                        {status !== 'loading' &&
+                            (aggInfo.total.count === 0 ? (
                                 <div
                                     style={{
                                         fontSize: 14,
@@ -651,12 +679,9 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                                         height={calendarWidth * 0.6}
                                     />
                                 </>
-                            )}
-                        </ChartContainer>
-                    ) : undefined
-                ) : (
-                    <Loading size={'large'} />
-                )}
+                            ))}
+                    </ChartContainer>
+                ) : undefined}
             </SubContainer>
             <SessionDayEditor
                 open={editorOpen}

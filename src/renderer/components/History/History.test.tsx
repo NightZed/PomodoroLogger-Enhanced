@@ -70,7 +70,8 @@ jest.mock('antd', () => {
 import { History } from './History';
 import { AggPomodoroInfo } from './op';
 import { workers } from '../../workers';
-import { tomorrowStart } from '../../monitor/day';
+import { formatTimeYMD } from '../Visualization/Timeline';
+import { todayStart, tomorrowStart } from '../../monitor/day';
 
 const AGG: AggPomodoroInfo = {
     agg: {
@@ -121,6 +122,24 @@ const pageText = (container: HTMLElement) => container.textContent ?? '';
 const spinnerCount = (container: HTMLElement) => container.querySelectorAll('.ant-spin').length;
 
 const aggHistory = () => workers.dbWorkers.sessionDB.aggHistory as unknown as jest.Mock;
+
+const renderHistory = async () => {
+    const view = render(withStore(props()));
+    await flush();
+    return view;
+};
+
+/** The count on PomodoroDot's accessible name, e.g. "99 Pomodoros". */
+const badge = (container: HTMLElement) =>
+    within(container)
+        .getByRole('img', { name: /Pomodoros/ })
+        .getAttribute('aria-label');
+
+// The filter row holds two selects: year, month. The project filter opens
+// the shared picker dialog instead of a `Select`.
+const pickers = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('select')) as HTMLSelectElement[];
+const lastCall = () => aggHistory().mock.calls[aggHistory().mock.calls.length - 1][0];
 
 describe('History (aggregation load lifecycle)', () => {
     let consoleError: jest.SpyInstance;
@@ -230,24 +249,6 @@ describe('History (month filter)', () => {
             configurable: true,
         });
     });
-
-    const renderHistory = async () => {
-        const view = render(withStore(props()));
-        await flush();
-        return view;
-    };
-
-    /** The count on PomodoroDot's accessible name, e.g. "99 Pomodoros". */
-    const badge = (container: HTMLElement) =>
-        within(container)
-            .getByRole('img', { name: /Pomodoros/ })
-            .getAttribute('aria-label');
-
-    // The filter row holds two selects: year, month. The project filter opens
-    // the shared picker dialog instead of a `Select`.
-    const pickers = (container: HTMLElement) =>
-        Array.from(container.querySelectorAll('select')) as HTMLSelectElement[];
-    const lastCall = () => aggHistory().mock.calls[aggHistory().mock.calls.length - 1][0];
 
     it('opens on the whole chosen year', async () => {
         const { container } = await renderHistory();
@@ -496,6 +497,174 @@ describe('History (project filter)', () => {
         fireEvent.click(screen.getByRole('button', { name: 'All Projects' }));
 
         expect(p.setChosenProjectId).toHaveBeenCalledWith(undefined);
+        view.unmount();
+    });
+});
+
+describe('History (stat card quick filters)', () => {
+    const find = () => workers.dbWorkers.sessionDB.find as unknown as jest.Mock;
+    const recordOn = (time: number): any => ({
+        _id: 'r1',
+        startTime: time,
+        spentTimeInHour: 0.5,
+        apps: {},
+    });
+
+    // Read the clock inside each test, not at describe time, so a run that
+    // crosses midnight does not compare against the previous day.
+    const clock = () => {
+        const now = new Date();
+        const year = now.getFullYear();
+        const dayStart = todayStart(now);
+        return {
+            now,
+            year,
+            month: now.getMonth() + 1,
+            day: now.getDate(),
+            dayStart,
+            weekStart: dayStart - now.getDay() * 86400 * 1000,
+        };
+    };
+
+    beforeEach(() => {
+        aggHistory().mockReset();
+        // The badge count echoes what the worker was asked for, so the rendered
+        // badge tells a narrowed period (1) and the whole year (99) apart.
+        aggHistory().mockImplementation((arg: any) =>
+            Promise.resolve({
+                ...AGG,
+                total: {
+                    count: arg.periodRange ? 1 : 99,
+                    usedTime: arg.periodRange ? 1 : 99,
+                },
+            })
+        );
+        find().mockReset();
+        find().mockResolvedValue([]);
+        calendarProps = null;
+        Object.defineProperty(document.body, 'clientWidth', {
+            value: 1200,
+            configurable: true,
+        });
+    });
+
+    const statCard = (name: RegExp) => screen.getByRole('button', { name });
+
+    it('filters the charts to this week without touching the year/month pickers', async () => {
+        const { now, year, weekStart } = clock();
+        const view = await renderHistory();
+        const [yearPicker, monthPicker] = pickers(view.container);
+        const beforeYear = yearPicker.value;
+        const beforeMonth = monthPicker.value;
+
+        fireEvent.click(statCard(/Pomodoros This Week/));
+        await flush();
+
+        expect(yearPicker.value).toBe(beforeYear);
+        expect(monthPicker.value).toBe(beforeMonth);
+        expect(lastCall().periodRange).toEqual({ from: weekStart, to: tomorrowStart(now) });
+        // The calendar stays on the year the dropdowns show.
+        expect(lastCall().yearQuery.startTime).toEqual({
+            $gte: new Date(year, 0, 1).getTime(),
+            $lt: new Date(year + 1, 0, 1).getTime(),
+        });
+        expect(statCard(/Pomodoros This Week/).getAttribute('aria-pressed')).toBe('true');
+        expect(badge(view.container)).toBe('1 Pomodoros');
+
+        // Clicking the active week card again returns to the picker range; the
+        // keyboard path runs through the same click handler. This period was
+        // already seen, so it comes from the cache: the badge tells it apart
+        // from the week without another worker call.
+        fireEvent.keyDown(statCard(/Pomodoros This Week/), { key: 'Enter' });
+        await flush();
+        expect(badge(view.container)).toBe('99 Pomodoros');
+        expect(statCard(/Pomodoros This Week/).getAttribute('aria-pressed')).toBe('false');
+        view.unmount();
+    });
+
+    it('shows today as a single-day view and keeps it after the aggregation resolves', async () => {
+        const { year, month, dayStart } = clock();
+        const recordTime = dayStart + 3600 * 1000;
+        find().mockResolvedValue([recordOn(recordTime)]);
+        const view = await renderHistory();
+        const [yearPicker, monthPicker] = pickers(view.container);
+
+        fireEvent.click(statCard(/Pomodoros Today/));
+        await flush();
+        await flush();
+
+        expect(Number(yearPicker.value)).toBe(year);
+        expect(monthPicker.value).toBe(String(month));
+        expect(screen.getByText(formatTimeYMD(recordTime))).toBeTruthy();
+        // Regression: the aggregation callback used to clear the selected day,
+        // so picking Today fell back to the whole month once the query resolved.
+        expect(screen.getByRole('button', { name: 'Manage' })).toBeTruthy();
+        expect(statCard(/Pomodoros Today/).getAttribute('aria-pressed')).toBe('true');
+        view.unmount();
+    });
+
+    it('switches both pickers to this month and its range', async () => {
+        const { now, year, month } = clock();
+        const view = await renderHistory();
+        const [yearPicker, monthPicker] = pickers(view.container);
+        fireEvent.change(yearPicker, { target: { value: String(year - 1) } });
+        await flush();
+
+        fireEvent.click(statCard(/Pomodoros This Month/));
+        await flush();
+
+        expect(Number(yearPicker.value)).toBe(year);
+        expect(monthPicker.value).toBe(String(month));
+        expect(lastCall().periodRange).toEqual({
+            from: new Date(year, now.getMonth(), 1).getTime(),
+            to: new Date(year, now.getMonth() + 1, 1).getTime(),
+        });
+        expect(statCard(/Pomodoros This Month/).getAttribute('aria-pressed')).toBe('true');
+        view.unmount();
+    });
+
+    it('keeps a calendar day picked while the week shortcut is on', async () => {
+        const { year, month, day, dayStart } = clock();
+        const recordTime = dayStart + 3600 * 1000;
+        find().mockResolvedValue([recordOn(recordTime)]);
+        const view = await renderHistory();
+        fireEvent.click(statCard(/Pomodoros This Week/));
+        await flush();
+
+        await act(async () => {
+            calendarProps.clickDate(year, month, day);
+        });
+        await flush();
+        await flush();
+
+        // Picking a day leaves the week shortcut; its aggregation resolving must
+        // not clear the day that was just picked.
+        expect(statCard(/Pomodoros This Week/).getAttribute('aria-pressed')).toBe('false');
+        expect(screen.getByText(formatTimeYMD(recordTime))).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Manage' })).toBeTruthy();
+        view.unmount();
+    });
+
+    it('keeps the pickers and project filter while this week is on', async () => {
+        const { now, weekStart } = clock();
+        const p = props();
+        p.chosenId = 'board-1';
+        const view = render(withStore(p));
+        await flush();
+        const [yearPicker, monthPicker] = pickers(view.container);
+        fireEvent.change(yearPicker, { target: { value: 'all' } });
+        await flush();
+
+        fireEvent.click(statCard(/Pomodoros This Week/));
+        await flush();
+
+        expect(yearPicker.value).toBe('all');
+        expect(monthPicker.value).toBe('all');
+        expect(monthPicker.disabled).toBe(true);
+        expect(lastCall().yearQuery).toEqual({ boardId: 'board-1' });
+        expect(lastCall().recentQuery).toBeUndefined();
+        expect(lastCall().periodRange).toEqual({ from: weekStart, to: tomorrowStart(now) });
+        expect(badge(view.container)).toBe('1 Pomodoros');
         view.unmount();
     });
 });

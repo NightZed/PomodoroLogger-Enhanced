@@ -25,7 +25,8 @@ import { TimeTreemap } from '../../../components/Visualization/TimeTreemap';
 import { ProjectTimeline } from '../../../components/Visualization/ProjectTimeline';
 import { SessionDayEditor } from './SessionDayEditor';
 import { ProjectPicker } from '../Kanban/ProjectPicker';
-import { tomorrowStart } from '../../monitor/day';
+import { pressable } from '../../../components/common/pressable';
+import { todayStart, tomorrowStart } from '../../monitor/day';
 import { useI18n } from '../../i18n';
 import { SIGNAL_RED } from '../../theme/tokens';
 
@@ -81,6 +82,14 @@ const Container = styled.div`
     padding: 20px 12px;
     height: calc(100vh - ${TITLE_BAR_HEIGHT}px);
     ${pageScrollBar}
+
+    & .history-stat-card {
+        cursor: pointer;
+
+        &:hover {
+            border-color: var(--pl-accent);
+        }
+    }
 
     & .history-month-filter.ant-select-disabled .ant-select-selector {
         background-color: var(--pl-bg-sunken) !important;
@@ -182,6 +191,13 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
     // month picker existed; picking a month narrows it. Every month is always
     // selectable, one without records simply aggregates to nothing.
     const [chosenMonth, setChosenMonth] = useState<MonthChoice>(ALL_MONTHS);
+    /**
+     * The "This week" stat card narrows the view to the current week without
+     * touching the year/month pickers. While it is on, the year/month pair
+     * keeps its displayed value but no longer decides the range; picking a
+     * year, month or calendar day clears it.
+     */
+    const [weekFilter, setWeekFilter] = useState(false);
     const [aggInfo, setAggInfo] = useState<AggPomodoroInfo>(EMPTY_AGG_INFO);
     const [status, setStatus] = useState<LoadStatus>('loading');
     const [errorMsg, setErrorMsg] = useState<string | undefined>(undefined);
@@ -237,7 +253,29 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
     };
 
     useLayoutEffect(resizeEffect, []);
-    // Cache aggregated results per (project, year, month) so switching back and
+
+    /**
+     * Drops the calendar day being inspected so the view follows the range
+     * filters again. Called explicitly by the actions that change a range,
+     * rather than from the aggregation callback: "Today" sets year/month and
+     * the day together, and a callback that always cleared the day would undo
+     * that pick.
+     */
+    const clearSelectedDate = React.useCallback(() => {
+        setTargetDate(undefined);
+        setSelectedDateTimeSpent(undefined);
+        setSelectedDateWordWeights(undefined);
+        setPomodoros(undefined);
+    }, []);
+
+    // A different project or a reloaded dataset invalidates the day being
+    // inspected; year/month changes clear the day at their call sites because
+    // the stat-card shortcuts change both in one action.
+    useEffect(() => {
+        clearSelectedDate();
+    }, [props.chosenId, props.expiringKey, reloadToken, clearSelectedDate]);
+
+    // Cache aggregated results per (project, year, month, week) so switching back and
     // forth is instant. Cleared whenever expiringKey changes (a new pomodoro record
     // landed, so cached aggregates may be stale).
     const aggCache = useRef(new Map<string, AggPomodoroInfo>());
@@ -269,7 +307,14 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
             aggCache.current.clear();
         }
 
-        const cacheKey = `${props.chosenId ?? 'all'}|${chosenYear}|${chosenMonth}`;
+        const now = new Date();
+        const dayStart = todayStart(now);
+        const weekStart = dayStart - now.getDay() * 86400 * 1000;
+        // `weekStart` is in the key: a page left open across Sunday must not
+        // reuse the previous week's cached "This week" result.
+        const cacheKey = `${props.chosenId ?? 'all'}|${chosenYear}|${chosenMonth}|${
+            weekFilter ? `week:${weekStart}` : 'range'
+        }`;
         const cached = aggCache.current.get(cacheKey);
         if (cached) {
             aggCache.current.delete(cacheKey);
@@ -277,10 +322,6 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
             setAggInfo(cached);
             setStatus('ready');
             setErrorMsg(undefined);
-            setTargetDate(undefined);
-            setSelectedDateTimeSpent(undefined);
-            setSelectedDateWordWeights(undefined);
-            setPomodoros(undefined);
             return () => {
                 cancelled = true;
             };
@@ -312,10 +353,7 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
         // is not part of the dependency list below: loading/renaming a board
         // must not re-run the aggregation and throw the page back into Loading.
         const db = workers.dbWorkers.sessionDB;
-        const now = new Date();
-        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
         const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-        const weekStart = todayStart - new Date().getDay() * 86400 * 1000;
         const recentStart = Math.min(monthStart, weekStart);
         const searchArg = props.chosenId === undefined ? {} : { boardId: props.chosenId };
         // Both ends: the Today/Week/Month cards are computed from this query,
@@ -339,12 +377,17 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
             // year records, which restores the previous whole-year badge/charts.
             // `new Date(year, 12, 1)` rolls over to January on its own, so December
             // needs no special case.
-            if (chosenMonth !== ALL_MONTHS) {
+            if (!weekFilter && chosenMonth !== ALL_MONTHS) {
                 periodRange = {
                     from: new Date(chosenYear, chosenMonth - 1, 1).getTime(),
                     to: new Date(chosenYear, chosenMonth, 1).getTime(),
                 };
             }
+        }
+        if (weekFilter) {
+            // The week shortcut keeps the year/month pickers as they are, so the
+            // week range replaces whatever range the pickers would have produced.
+            periodRange = { from: weekStart, to: tomorrowStart(now) };
         }
 
         db.aggHistory({
@@ -361,10 +404,6 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                 setAggInfo(ans);
                 setStatus('ready');
                 setErrorMsg(undefined);
-                setTargetDate(undefined);
-                setSelectedDateTimeSpent(undefined);
-                setSelectedDateWordWeights(undefined);
-                setPomodoros(undefined);
             })
             .catch((err) => {
                 console.error('[History] failed to load aggregation', err);
@@ -378,7 +417,7 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
         return () => {
             cancelled = true;
         };
-    }, [props.chosenId, props.expiringKey, chosenYear, chosenMonth, reloadToken]);
+    }, [props.chosenId, props.expiringKey, chosenYear, chosenMonth, weekFilter, reloadToken]);
 
     const retry = () => {
         setReloadToken((token) => token + 1);
@@ -432,8 +471,47 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
     };
 
     const clickDate = React.useCallback((year: number, month: number, day: number) => {
+        // Picking a calendar day shows that day's records; it also leaves the
+        // week shortcut, while the year/month pickers keep their values.
+        setWeekFilter(false);
         setTargetDate([year, month, day]);
     }, []);
+
+    const applyRange = (year: YearChoice, month: MonthChoice) => {
+        clearSelectedDate();
+        setWeekFilter(false);
+        setChosenYear(year);
+        setChosenMonth(month);
+    };
+
+    const selectToday = () => {
+        const today = new Date();
+        applyRange(today.getFullYear(), today.getMonth() + 1);
+        setTargetDate([today.getFullYear(), today.getMonth() + 1, today.getDate()]);
+    };
+
+    const selectThisWeek = () => {
+        clearSelectedDate();
+        setWeekFilter((active) => !active);
+    };
+
+    const selectThisMonth = () => {
+        const today = new Date();
+        applyRange(today.getFullYear(), today.getMonth() + 1);
+    };
+
+    const today = new Date();
+    const isTodaySelected =
+        !weekFilter &&
+        targetDate != null &&
+        targetDate[0] === today.getFullYear() &&
+        targetDate[1] === today.getMonth() + 1 &&
+        targetDate[2] === today.getDate();
+    const isThisMonthSelected =
+        !weekFilter &&
+        targetDate == null &&
+        chosenYear === today.getFullYear() &&
+        chosenMonth === today.getMonth() + 1;
 
     const chosenProjectName =
         props.chosenId === undefined
@@ -476,25 +554,38 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
     // Kept as the same Statistic in every state: the title and the content row
     // are what give the card its height, so swapping in the generic Loading
     // block while a load runs made the card shrink once the data arrived.
-    const statSlot = (
-        loaded: { count: number; hours: number } | undefined,
-        title: string,
-        color: string
-    ) => {
+    const statSlot = (slot: {
+        loaded: { count: number; hours: number } | undefined;
+        title: string;
+        color: string;
+        active: boolean;
+        onClick: () => void;
+    }) => {
+        const { loaded, title, color, active, onClick } = slot;
         const loading = loaded == null && status !== 'error';
         return (
-            <Statistic
-                title={title}
-                value={loaded != null ? loaded.count : status === 'error' ? '-' : 0}
-                precision={loaded != null ? 0 : undefined}
-                /* `roundHours` first, the same normalization the treemap
-                   subtitles and the calendar use: a raw float sum of
-                   25-minute sessions can land below the .25 boundary and
-                   print one decimal lower than every other widget. */
-                suffix={loaded != null ? `(${roundHours(loaded.hours).toFixed(1)}h)` : undefined}
-                styles={{ content: { color } }}
-                valueRender={loading ? () => <Spin size="small" /> : undefined}
-            />
+            <Card
+                {...pressable()}
+                className="history-stat-card"
+                aria-pressed={active}
+                style={active ? { borderColor: 'var(--pl-accent)' } : undefined}
+                onClick={onClick}
+            >
+                <Statistic
+                    title={title}
+                    value={loaded != null ? loaded.count : status === 'error' ? '-' : 0}
+                    precision={loaded != null ? 0 : undefined}
+                    /* `roundHours` first, the same normalization the treemap
+                       subtitles and the calendar use: a raw float sum of
+                       25-minute sessions can land below the .25 boundary and
+                       print one decimal lower than every other widget. */
+                    suffix={
+                        loaded != null ? `(${roundHours(loaded.hours).toFixed(1)}h)` : undefined
+                    }
+                    styles={{ content: { color } }}
+                    valueRender={loading ? () => <Spin size="small" /> : undefined}
+                />
+            </Card>
         );
     };
 
@@ -513,7 +604,7 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                     {/* Short enough that the month picker fits beside it without
                         pushing the badges around. */}
                     <Select
-                        onChange={(v: any) => setChosenYear(v as YearChoice)}
+                        onChange={(v: any) => applyRange(v as YearChoice, chosenMonth)}
                         value={chosenYear}
                         style={{ width: 90, marginLeft: 10 }}
                     >
@@ -535,7 +626,7 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                         greys out instead of pretending to filter something. */}
                     <Select
                         onChange={(v: any) =>
-                            setChosenMonth(v === ALL_MONTHS ? ALL_MONTHS : Number(v))
+                            applyRange(chosenYear, v === ALL_MONTHS ? ALL_MONTHS : Number(v))
                         }
                         value={chosenMonth}
                         disabled={chosenYear === ALL_TIME}
@@ -562,23 +653,31 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                 </Row>
                 <Row gutter={16}>
                     <Col span={8}>
-                        <Card>
-                            {statSlot(aggInfo.agg.day, t('history.pomodorosToday'), '#3f8600')}
-                        </Card>
+                        {statSlot({
+                            loaded: aggInfo.agg.day,
+                            title: t('history.pomodorosToday'),
+                            color: '#3f8600',
+                            active: isTodaySelected,
+                            onClick: selectToday,
+                        })}
                     </Col>
                     <Col span={8}>
-                        <Card>
-                            {statSlot(aggInfo.agg.week, t('history.pomodorosThisWeek'), '#3f8600')}
-                        </Card>
+                        {statSlot({
+                            loaded: aggInfo.agg.week,
+                            title: t('history.pomodorosThisWeek'),
+                            color: '#3f8600',
+                            active: weekFilter,
+                            onClick: selectThisWeek,
+                        })}
                     </Col>
                     <Col span={8}>
-                        <Card>
-                            {statSlot(
-                                aggInfo.agg.month,
-                                t('history.pomodorosThisMonth'),
-                                SIGNAL_RED
-                            )}
-                        </Card>
+                        {statSlot({
+                            loaded: aggInfo.agg.month,
+                            title: t('history.pomodorosThisMonth'),
+                            color: SIGNAL_RED,
+                            active: isThisMonthSelected,
+                            onClick: selectThisMonth,
+                        })}
                     </Col>
                 </Row>
                 {status === 'error' ? (

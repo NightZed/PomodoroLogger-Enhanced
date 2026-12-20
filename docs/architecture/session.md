@@ -46,6 +46,8 @@ Timer 页的 `pomodorosToday` 是缓存：挂载与数据重载（导入 / 全�
 
 「最近」类查询必须带明天 0 点的上界：`History` 的 `recentArg`、`getPomodoroAgg` 与 `ProjectTrend` 的 `since` 都已经补上。历史页顶部的今日 / 本周 / 本月由 `recentRecords` 算出，而 All-time 模式下 worker 会用 `yearRecords` 兜底，所以 `getPomodoroAgg` 自己也收一次上界，不只依赖调用方的查询。
 
+这三张统计卡也是快捷筛选入口：今日选中今天的单日视图并把年 / 月切到本月，本月把年 / 月切到本月，本周只把 `periodRange` 换成 `[weekStart, tomorrowStart)`、不改年 / 月下拉（用独立的 `weekFilter` 状态，`agg` 三张卡仍按 `recentRecords` 算）。选年 / 月、点日历日期或切换卡片会替换单日选择（今日设成今天，日历设成所点日期，本月与本周清空）并退出或切换周快捷；聚合缓存 key 带着这些状态和周起始时间，周视图与同月的普通筛选不能共用缓存。选单日的清理由这些动作显式执行，不要在聚合回调里无条件清——「今日」会同时改年月和选中日期，回调清掉它会让单日视图退回整月。
+
 ## 时区与夏令时
 
 记录只存绝对时间戳（`startTime`，UTC 毫秒），不存记录发生时的时区；所有按本地日期 / 时段分桶的统计都用**当前**时区重算。

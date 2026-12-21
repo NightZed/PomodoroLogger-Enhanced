@@ -34,6 +34,13 @@
             transition: all 1s;
         }
 
+        /* animlogo.gif is drawn on an opaque white canvas. Multiply makes the
+               white canvas melt into the active light palette's background;
+               the dark branch below swaps it for an inverted screen blend. */
+        #logo-container img {
+            mix-blend-mode: multiply;
+        }
+
         /* The main process sets `nativeTheme.themeSource` before the window is
                created, so the splash screen already follows the active theme. */
         @media (prefers-color-scheme: dark) {

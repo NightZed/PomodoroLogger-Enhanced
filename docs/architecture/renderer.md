@@ -159,7 +159,7 @@ antd v6 会给 Modal 自动分配 `zIndexPopupBase + 100`，从另一个 Modal �
 
 `src/renderer/theme`（tokens + `applyTheme`，CSS 自定义属性 `--pl-*`）通过 `ThemeController` 应用。
 
-首次绘制的主题经 `additionalArguments` → `window.api.initialTheme` 跨进程边界传递，这样渲染层不会闪一下错误的主题；动启动主题时两侧都要同步改。同一份参数还带着启动时生效配色的 `splashBackground`，preload 用 `webFrame.insertCSS` 写入 `--pl-splash-bg`，让 `public/index.html` 的启动画面直接使用当前主题的 `bg`（`prefers-color-scheme` 下的 `#ffffff` / `#141414` 只是没有桥接时的兜底）。
+首次绘制的主题经 `additionalArguments` → `window.api.initialTheme` 跨进程边界传递，这样渲染层不会闪一下错误的主题；动启动主题时两侧都要同步改。同一份参数还带着启动时生效配色的 `splashBackground`，preload 用 `webFrame.insertCSS` 写入 `--pl-splash-bg`，让 `public/index.html` 的启动画面直接使用当前主题的 `bg`（`prefers-color-scheme` 下的 `#ffffff` / `#141414` 只是没有桥接时的兜底）。启动动画 `animlogo.gif` 自带不透明白底，浅色下用 `multiply` 融进主题底色，深色下用反相 + `screen`。
 
 ### 内置配色
 

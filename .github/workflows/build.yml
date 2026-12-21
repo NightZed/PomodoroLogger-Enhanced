@@ -83,14 +83,16 @@ jobs:
         id: node
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          # semantic-release 26 and its plugins require Node.js >= 26.13.
+          node-version: 26.x
           cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Same cache as test.yml (same OS, Node version and lockfile, so the key
-      # matches exactly). See that file for why the Node version is in the key.
+      # The cache key includes the Node version, so this no longer hits test.yml's
+      # exact key (that workflow runs on Node 24); restore-keys falls back to a
+      # previous cache for this OS.
       - name: Restore Jest transform cache
         uses: actions/cache@v6
         with:
@@ -117,7 +119,7 @@ jobs:
           # action pre-installs the bundled core plugins, so only github
           # must be listed here.
           extra_plugins: |
-            @semantic-release/github@12
+            @semantic-release/github@13
         env:
           # The auto-provided GITHUB_TOKEN is enough: it cannot trigger
           # follow-up workflows anyway, and the build job below is started

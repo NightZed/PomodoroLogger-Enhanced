@@ -10,7 +10,7 @@
 
 Electron 桌面应用（番茄钟 + 看板 + 桌面活动追踪 + 统计）。
 渲染层是 React 19 + Redux；主进程独占 SQLite（`better-sqlite3`）。
-需要 Node.js 24+ 和 pnpm 11（版本钉在 `packageManager` 里）。
+本地开发与测试需要 Node.js 24+，发布工作流需要 Node.js 26.13+（semantic-release 26）；pnpm 11（版本钉在 `packageManager` 里）。
 
 ## 硬约束
 

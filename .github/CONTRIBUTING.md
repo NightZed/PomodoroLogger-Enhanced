@@ -12,7 +12,7 @@ Domain details live under [`docs/architecture/`](../docs/architecture); test con
 
 ## Setup
 
-You need Node.js 24+ and pnpm 11 (pinned in `packageManager`).
+You need Node.js 24+ for development and tests (the release workflow uses Node.js 26.13+, required by semantic-release 26) and pnpm 11 (pinned in `packageManager`).
 A global `node-gyp` is not needed — `electron-builder` rebuilds the native modules during `postinstall`.
 
 ```sh

@@ -120,7 +120,7 @@ UI 是两步（选项目 → 选列表）共用一个 `AppModal`（`BoardListPic
 - 恢复走 `moveCardToBoard`（会话的 `boardId` 要一起迁），不要往 `list.cards` 里塞 id。
 - 「处理」一律弹确认窗口，只给分类计数；每组最多渲染 50 条，全选与处理始终作用于全部。
 
-扫描只读需要的列（`idsSync` / `findFieldsSync`），原因见 `data.md`：2 万条会话上 `findSync` 一次约 1 秒，表现是点一下卡住、转圈和弹窗一起迟到。
+扫描只读需要的列（`idsSync` / `findFieldsSync`），原因见 `data.md`：2 万条会话上 `findSync` 一次约 1 秒，表现是点一下界面卡住、弹窗里的结果迟迟不出现。
 
 ## 已知取舍
 

@@ -23,18 +23,24 @@ const mockAlert = jest.fn();
 const mockToast = jest.fn();
 const mockConfirm = jest.fn();
 
-// Only the three side effects are replaced. `FEEDBACK_MESSAGES` stays real: it
+// Only the side effects are replaced. `FEEDBACK_MESSAGES` stays real: it
 // resolves through the i18n catalog that `test/i18n.ts` pins to English, so a
 // hand-written copy here would silently drift from the copy the page shows.
-jest.mock('../feedback', () => ({
-    ...jest.requireActual('../feedback'),
-    feedback: {
-        alert: (...args: any[]) => mockAlert(...args),
-        toast: (...args: any[]) => mockToast(...args),
-        confirm: (...args: any[]) => mockConfirm(...args),
-        notice: jest.fn(),
-    },
-}));
+// `busy` stays real as well: the blocking overlay is a dialog, so the page
+// tests open it through the real feedback layer and assert what the user sees.
+jest.mock('../feedback', () => {
+    const actual = jest.requireActual('../feedback');
+    return {
+        ...actual,
+        feedback: {
+            ...actual.feedback,
+            alert: (...args: any[]) => mockAlert(...args),
+            toast: (...args: any[]) => mockToast(...args),
+            confirm: (...args: any[]) => mockConfirm(...args),
+            notice: jest.fn(),
+        },
+    };
+});
 
 // The repair dialog's restore flow reads boards from the store and has its own
 // tests; this file pins the page's orchestration (scan → open → result).
@@ -68,7 +74,9 @@ jest.mock('antd', () => {
     return { ...actual, Slider };
 });
 
+import { App as AntdApp } from 'antd';
 import { Setting } from './Setting';
+import { FeedbackContextBridge } from '../feedback/Feedback';
 import type { ExportResult, ImportResult } from '../../../main/ipc/type';
 
 const exportData = jest.fn<Promise<ExportResult>, []>();
@@ -175,7 +183,12 @@ const soundAction = (action: 'testSound' | 'chooseSound' | 'restoreSound') =>
     t(`settings.notification.${action}`);
 
 const mount = async () => {
-    render(<Setting {...props()} />);
+    render(
+        <AntdApp>
+            <FeedbackContextBridge />
+            <Setting {...props()} />
+        </AntdApp>
+    );
     // The page starts on the timer section; the data buttons live in `system`.
     const nav = screen.getByRole('navigation', { name: 'Settings sections' });
     fireEvent.click(within(nav).getByRole('button', { name: /System/ }));
@@ -475,6 +488,32 @@ describe('export', () => {
         expect(mockAlert.mock.calls[0][0].title).toBe('Export Failed');
         expect(alertText()).toContain('EACCES: permission denied');
     });
+
+    it('keeps the blocking overlay up while exporting until the IPC settles', async () => {
+        let resolveExport: (value: ExportResult) => void = () => {};
+        exportData.mockReturnValue(
+            new Promise((resolve) => {
+                resolveExport = resolve;
+            })
+        );
+        await mount();
+
+        fireEvent.click(button('Export Data'));
+
+        const busy = screen.getByRole('dialog');
+        expect(within(busy).getAllByText('Exporting data…').length).toBeGreaterThan(0);
+        expect(within(busy).getByRole('status').textContent).toBe(
+            'Please wait and do not close the window.'
+        );
+        expect(within(busy).queryByRole('button')).toBeNull();
+
+        await act(async () => {
+            resolveExport({ status: 'cancelled' });
+            await Promise.resolve();
+        });
+
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
 });
 
 describe('import of a file that cannot be used', () => {
@@ -538,6 +577,38 @@ describe('import of a file that cannot be used', () => {
         expect(mockAlert).not.toHaveBeenCalled();
         expect(mockToast).not.toHaveBeenCalled();
         expect(mockReloadData).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('shows the blocking overlay while importing until the import settles', async () => {
+        let resolveImport: (value: ImportResult) => void = () => {};
+        importData.mockReturnValue(
+            new Promise((resolve) => {
+                resolveImport = resolve;
+            })
+        );
+        await mount();
+
+        fireEvent.click(button('Import Data'));
+        await act(async () => {
+            mockConfirm.mock.calls[0][0].onOk?.();
+            await Promise.resolve();
+        });
+
+        const busy = screen.getByRole('dialog');
+        expect(within(busy).getAllByText('Importing data…').length).toBeGreaterThan(0);
+        expect(within(busy).getByRole('status').textContent).toBe(
+            'Please wait and do not close the window.'
+        );
+        expect(within(busy).queryByRole('button')).toBeNull();
+
+        await act(async () => {
+            resolveImport({ status: 'cancelled' });
+            await Promise.resolve();
+        });
+
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(mockAlert).not.toHaveBeenCalled();
     });
 });
 
@@ -608,11 +679,13 @@ describe('import of a usable file', () => {
         });
 
         expect(scanDataIssues).toHaveBeenCalledTimes(1);
-        expect(screen.queryByRole('dialog', { name: 'Import complete' })).toBeNull();
-        // An empty scan only toasts; the repair dialog stays closed.
-        expect(mockToast).toHaveBeenCalledWith(
-            expect.objectContaining({ content: 'No data problems found' })
-        );
+        // The import report closed as the check dialog opened (no second live
+        // dialog; the animation library keeps the old DOM around in jsdom).
+        expect(screen.getAllByRole('dialog')).toHaveLength(1);
+        // The check opens its own dialog; with no issues it stays open in the
+        // empty state instead of turning into a toast.
+        expect(screen.getByText('Nothing to fix')).toBeTruthy();
+        expect(mockToast).not.toHaveBeenCalled();
     });
 });
 
@@ -811,19 +884,32 @@ describe('Setting data check', () => {
         sessionCount: 1,
     });
 
-    it('says so when nothing needs attention', async () => {
-        scanDataIssues.mockResolvedValue(emptyReport);
+    it('opens the dialog with a status line and stays in it when nothing needs attention', async () => {
+        let resolveScan: (value: any) => void = () => {};
+        scanDataIssues.mockReturnValue(
+            new Promise((resolve) => {
+                resolveScan = resolve;
+            })
+        );
         await mount();
 
         fireEvent.click(button('Check & Repair Data'));
+
+        // The dialog follows the promise, not a blocking call, and opens on
+        // the click rather than after the scan: no button spinner, and the
+        // status is visible inside the dialog itself. The modal mask owns the
+        // window until the scan answers, so the data buttons stay as they are.
+        const dialog = screen.getByRole('dialog', { name: 'Check & Repair Data' });
+        expect(within(dialog).getByRole('status').textContent).toBe('Checking data…');
+        expect((button('Check & Repair Data') as HTMLButtonElement).disabled).toBe(false);
+
         await act(async () => {
+            resolveScan(emptyReport);
             await Promise.resolve();
         });
 
-        expect(mockToast).toHaveBeenCalledWith(
-            expect.objectContaining({ content: 'No data problems found' })
-        );
-        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(within(dialog).getByRole('status').textContent).toBe('Nothing to fix');
+        expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('opens the dialog with the scan result', async () => {
@@ -875,40 +961,20 @@ describe('Setting data check', () => {
         expect(scanDataIssues).toHaveBeenCalledTimes(2);
     });
 
-    // Regression: the scan blocked the main thread, so the spinner and the
-    // dialog were both painted only after it finished.
-    it('keeps the dialog closed until the scan resolves', async () => {
-        let resolveScan: (value: any) => void = () => {};
+    it('reports a failed scan and keeps the dialog closed', async () => {
+        let rejectScan: (reason: unknown) => void = () => {};
         scanDataIssues.mockReturnValue(
-            new Promise((resolve) => {
-                resolveScan = resolve;
+            new Promise((_resolve, reject) => {
+                rejectScan = reject;
             })
         );
         await mount();
 
         fireEvent.click(button('Check & Repair Data'));
-        await act(async () => {
-            await Promise.resolve();
-        });
-
-        // The dialog follows the promise, not a blocking call. A synchronous
-        // scan would have opened it before this assertion ran, which is why a
-        // slow one looked like "click, nothing, dialog".
-        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(screen.getByRole('dialog', { name: 'Check & Repair Data' })).toBeTruthy();
 
         await act(async () => {
-            resolveScan({ ...emptyReport, orphanCards: [cardIssue('c1')] });
-            await Promise.resolve();
-        });
-        expect(screen.getByText('Not in any list (1)')).toBeTruthy();
-    });
-
-    it('reports a failed scan and keeps the dialog closed', async () => {
-        scanDataIssues.mockRejectedValue(new Error('disk gone'));
-        await mount();
-
-        fireEvent.click(button('Check & Repair Data'));
-        await act(async () => {
+            rejectScan(new Error('disk gone'));
             await Promise.resolve();
         });
 

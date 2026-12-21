@@ -83,6 +83,18 @@ export interface ConfirmOptions {
     onCancel?: () => void;
 }
 
+/**
+ * Blocking progress overlay: a read/write is running and the whole window has
+ * to stay still until it finishes. There are no buttons and nothing closes
+ * it besides the closer returned by `feedback.busy`.
+ */
+export interface BusyOptions {
+    /** Status line, e.g. "Exporting data…". */
+    title: React.ReactNode;
+    /** Optional secondary line under the status. */
+    description?: React.ReactNode;
+}
+
 /** Blocking information with a single acknowledgement button. */
 export interface AlertOptions {
     title?: React.ReactNode;

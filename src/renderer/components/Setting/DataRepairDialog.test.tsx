@@ -372,4 +372,53 @@ describe('DataRepairDialog', () => {
 
         expect(screen.getByText('Nothing to fix')).toBeTruthy();
     });
+
+    // The scan cannot be cancelled from the page, so closing the dialog while
+    // it runs would silently lose the result and force a second scan.
+    it('cannot be closed while the scan is running, but closes once it finishes', () => {
+        const view = renderDialog(report, { loading: true });
+        const dialog = screen.getByRole('dialog', { name: 'Check & Repair Data' });
+
+        // No X, blocked Esc and mask, disabled Cancel.
+        expect(within(dialog).queryByRole('button', { name: 'Close' })).toBeNull();
+        fireEvent.keyDown(dialog, { key: 'Escape', code: 'Escape' });
+        const wrap = dialog.parentElement as HTMLElement;
+        fireEvent.mouseDown(wrap);
+        fireEvent.click(wrap);
+        const cancel = within(dialog).getByRole('button', {
+            name: 'Cancel',
+        }) as HTMLButtonElement;
+        expect(cancel.disabled).toBe(true);
+        expect(onClose).not.toHaveBeenCalled();
+
+        fireEvent.click(cancel);
+        expect(onClose).not.toHaveBeenCalled();
+
+        view.rerender(<Harness report={report} loading={false} />);
+        const openDialog = screen.getByRole('dialog', { name: 'Check & Repair Data' });
+        const openWrap = openDialog.parentElement as HTMLElement;
+        fireEvent.mouseDown(openWrap);
+        fireEvent.click(openWrap);
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the checking status while loading, then applies defaults to the arriving report', () => {
+        const empty: DataIssuesReport = {
+            detachedCards: [],
+            orphanCards: [],
+            lists: [],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [],
+        };
+        const { rerender } = render(<Harness report={empty} loading />);
+
+        expect(screen.getByRole('status').textContent).toBe('Checking data…');
+        expect(screen.queryByText('Nothing to fix')).toBeNull();
+        expect((applyButton() as HTMLButtonElement).disabled).toBe(true);
+
+        rerender(<Harness report={report} loading={false} />);
+
+        expect(screen.getByText('5 selected')).toBeTruthy();
+        expect((applyButton() as HTMLButtonElement).disabled).toBe(false);
+    });
 });

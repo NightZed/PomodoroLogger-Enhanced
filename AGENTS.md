@@ -40,6 +40,7 @@ Electron 桌面应用（番茄钟 + 看板 + 桌面活动追踪 + 统计）。
 - 八个滑块一律非受控，拖动值不进 store。
 - 占满窗口的平面保持纯 `background-color`，不要用 `color-mix()`。
 - 每秒都会变的属性不要挂 `transition`（透明窗口 + 软件渲染，过渡帧按窗口面积收费）。
+- 数据管理按钮的进行中反馈与检查 / 校准弹窗的扫描态不要用 antd `loading`（连续转圈同样逐帧重绘整窗）：扫描在各自弹窗内原地显示静态状态文字，扫描期间弹窗禁止关闭（直到扫描完成）；导入 / 导出用 `feedback.busy` 的阻塞遮罩。进行中靠遮罩挡住整窗交互，不要给四个数据按钮加 `disabled`。
 - 倒计时 tick 按显示秒边界自校正（`sessionState.nextTickDelay`，每次从实际执行时刻重算），不要退回固定 500ms 轮询（原因见 `docs/architecture/session.md` 的「倒计时 tick」）。
 - 不要 import antd 的 `message` / `notification` / `Modal`，走 feedback 层与 `AppModal`。
 - 悬停提示走 `components/common/Hint`：按钮动作一类（开始、停止、添加）用默认 `static`，停留 0.4s 再显示；标签跟着数据变的（卡片标题、看板名、番茄时间、计数）必须写 `kind="live"`，否则用户要多等 0.4s 才能读到已经变过的内容。迷你窗的计时盘也属于这一类：盘面颜色只表达专注/休息/暂停，标签里的今日番茄数只能靠文字读。

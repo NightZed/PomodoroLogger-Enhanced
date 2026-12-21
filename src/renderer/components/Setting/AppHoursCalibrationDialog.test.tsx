@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { AppHoursCalibrationDialog } from './AppHoursCalibrationDialog';
 import type { SessionHourEntry, SessionHoursReport } from '../../../shared/sessionHours';
 
@@ -133,6 +133,43 @@ describe('AppHoursCalibrationDialog', () => {
         expect(await screen.findByText(/already adds up/i)).toBeTruthy();
     });
 
+    it('shows the reading status in the dialog while the scan is pending', async () => {
+        let resolveScan: (value: SessionHoursReport) => void = () => {};
+        scanSessionHours.mockReturnValue(
+            new Promise((resolve) => {
+                resolveScan = resolve;
+            })
+        );
+        render(<AppHoursCalibrationDialog open onClose={onClose} onRepaired={onRepaired} />);
+
+        expect(screen.getByRole('status').textContent).toBe('Reading pomodoros…');
+        // The scan cannot be cancelled, so the dialog stays open (no X, the
+        // Cancel button is disabled and neither Esc nor a mask click closes it).
+        const dialog = screen.getByRole('dialog', { name: 'Calibrate App Hours' });
+        expect(within(dialog).queryByRole('button', { name: 'Close' })).toBeNull();
+        const cancel = within(dialog).getByRole('button', {
+            name: 'Cancel',
+        }) as HTMLButtonElement;
+        expect(cancel.disabled).toBe(true);
+        fireEvent.keyDown(dialog, { key: 'Escape', code: 'Escape' });
+        const wrap = dialog.parentElement as HTMLElement;
+        fireEvent.mouseDown(wrap);
+        fireEvent.click(wrap);
+        fireEvent.click(cancel);
+        expect(onClose).not.toHaveBeenCalled();
+
+        await act(async () => {
+            resolveScan(report);
+            await Promise.resolve();
+        });
+        expect(await screen.findByText('s2')).toBeTruthy();
+        // Once the report is there, closing works again.
+        const openWrap = screen.getByRole('dialog').parentElement as HTMLElement;
+        fireEvent.mouseDown(openWrap);
+        fireEvent.click(openWrap);
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
     it('reports a scan failure instead of showing an empty dialog', async () => {
         scanSessionHours.mockRejectedValue(new Error('db is locked'));
         render(<AppHoursCalibrationDialog open onClose={onClose} onRepaired={onRepaired} />);
@@ -143,5 +180,7 @@ describe('AppHoursCalibrationDialog', () => {
 
         expect(mockAlert).toHaveBeenCalledTimes(1);
         expect(mockAlert.mock.calls[0][0].content).toContain('db is locked');
+        expect(screen.getByText('Could Not Read Pomodoros')).toBeTruthy();
+        expect(screen.queryByText(/already adds up/i)).toBeNull();
     });
 });

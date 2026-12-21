@@ -23,6 +23,12 @@ const MAX_IDS = 5;
 export interface DataRepairDialogProps {
     open: boolean;
     report: DataIssuesReport;
+    /**
+     * The scan is still running. The dialog opens at once with a status line
+     * and only then swaps to the report (or the empty state), so the two
+     * states share one height and the dialog never grows after opening.
+     */
+    loading?: boolean;
     onClose: () => void;
     /** Re-runs the scan after a restore or a repair. */
     onRescan: () => void;
@@ -131,14 +137,16 @@ const MoreIds = styled(Button)`
 `;
 
 const Scroller = styled.div`
-    max-height: 52vh;
+    height: 52vh;
     overflow-y: auto;
     padding-right: 4px;
 `;
 
 const Empty = styled.div`
-    padding: 32px;
-    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 52vh;
     font-size: 13px;
     color: var(--pl-text-secondary);
 `;
@@ -239,10 +247,20 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
 
     // Opening applies the defaults. A later rescan must NOT re-apply them: the
     // user may have deliberately unchecked a row that is still there, and
-    // silently checking it again would make the next Apply delete it.
+    // silently checking it again would make the next Apply delete it. While
+    // the page is still scanning, stay uninitialized so the defaults apply to
+    // the real report when it arrives instead of to the empty placeholder.
     React.useEffect(() => {
         if (!props.open) {
             initialized.current = false;
+            return;
+        }
+        if (props.loading) {
+            initialized.current = false;
+            // Nothing from the previous open belongs to the scan in flight.
+            setSelected(new Set());
+            setExpanded(new Set());
+            setExpandedIds(new Set());
             return;
         }
         if (!initialized.current) {
@@ -254,7 +272,7 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
         }
         const valid = new Set(reportKeys(report));
         setSelected((current) => new Set([...current].filter((key) => valid.has(key))));
-    }, [props.open, report, defaultSelection]);
+    }, [props.open, props.loading, report, defaultSelection]);
 
     const toggle = (key: string): void => {
         setSelected((current) => {
@@ -497,17 +515,29 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
             instant={props.instant}
             title={t('dataRepair.title')}
             width={680}
-            onCancel={props.onClose}
+            // The scan cannot be cancelled, so the dialog stays put until it
+            // answers: closing it just discards the result and forces a second
+            // scan. Once the report (or empty state) is there, closing is free.
+            closable={!props.loading}
+            keyboard={!props.loading}
+            mask={{ closable: !props.loading }}
+            onCancel={() => {
+                if (!props.loading) {
+                    props.onClose();
+                }
+            }}
             footer={
                 <Footer>
                     <SelectedCount>{t('dataRepair.selected', selected.size)}</SelectedCount>
                     <FooterButtons>
-                        <Button onClick={props.onClose}>{t('common.cancel')}</Button>
+                        <Button onClick={props.onClose} disabled={props.loading === true}>
+                            {t('common.cancel')}
+                        </Button>
                         <Button
                             type="primary"
                             danger={deleteCount > 0}
                             loading={busy}
-                            disabled={selected.size === 0}
+                            disabled={selected.size === 0 || props.loading === true}
                             onClick={apply}
                         >
                             {t('dataRepair.applySelected', selected.size)}
@@ -516,8 +546,10 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                 </Footer>
             }
         >
-            {!hasAnyIssue ? (
-                <Empty>{t('dataRepair.empty')}</Empty>
+            {props.loading ? (
+                <Empty role="status">{t('dataRepair.loading')}</Empty>
+            ) : !hasAnyIssue ? (
+                <Empty role="status">{t('dataRepair.empty')}</Empty>
             ) : (
                 <Scroller>
                     <Note>{t('dataRepair.intro')}</Note>

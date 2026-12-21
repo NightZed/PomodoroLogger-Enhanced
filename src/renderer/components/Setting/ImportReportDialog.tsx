@@ -13,6 +13,8 @@ export interface ImportReportDialogProps {
     onOpenLogDir: () => void;
     /** Closes the report and opens the data check, which can fix the rest. */
     onCheckData: () => void;
+    /** Close without motion while handing over to the data-check dialog. */
+    instant?: boolean;
 }
 
 const Group = styled.section`
@@ -71,6 +73,7 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => 
     return (
         <AppModal
             open={props.open}
+            instant={props.instant}
             title={copy.title}
             width={560}
             onCancel={props.onClose}

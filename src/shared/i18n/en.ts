@@ -561,6 +561,7 @@ export const en = {
             'Pick what to fix. Restoring a card puts it back into a list you choose; ' +
             'nothing is deleted by restoring.',
         empty: 'Nothing to fix',
+        loading: 'Checking data…',
         cards: 'Cards',
         detachedGroup: (count: number): string => `From deleted boards / lists (${count})`,
         orphanGroup: (count: number): string => `Not in any list (${count})`,
@@ -1022,10 +1023,12 @@ export const en = {
             deleteFailed: 'Could Not Delete Data',
             deleteFailedDetail: (reason: string): string =>
                 `The data could not be fully deleted: ${reason}. Some data may already be gone.`,
-            dataCheckNone: 'No data problems found',
             dataCheckFailed: 'Could Not Check the Data',
             dataCheckFailedDetail: (reason: string): string =>
                 `The data could not be checked: ${reason}`,
+            exporting: 'Exporting data…',
+            importing: 'Importing data…',
+            busyHint: 'Please wait and do not close the window.',
             /** Export / import results, and the report of a refused file. */
             exportDone: (fileName: string): string => `Data exported to ${fileName}`,
             exportFailed: 'Export Failed',

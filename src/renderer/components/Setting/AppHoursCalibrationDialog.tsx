@@ -170,7 +170,10 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
     const { t } = useI18n();
     const { open } = props;
     const [report, setReport] = React.useState<SessionHoursReport>();
-    const [loading, setLoading] = React.useState(false);
+    // Starts true so the first open paints the status instead of the empty
+    // report; closing resets everything, so the next open starts the same way.
+    const [loading, setLoading] = React.useState(true);
+    const [failed, setFailed] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [selection, setSelection] = React.useState({ over: false, under: false });
 
@@ -179,11 +182,16 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
     // that reusing a snapshot would buy nothing.
     React.useEffect(() => {
         if (!open) {
+            setLoading(true);
+            setFailed(false);
+            setReport(undefined);
+            setSelection({ over: false, under: false });
             return undefined;
         }
 
         let cancelled = false;
         setLoading(true);
+        setFailed(false);
         setReport(undefined);
         window.api
             .scanSessionHours()
@@ -200,6 +208,7 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
                 if (cancelled) {
                     return;
                 }
+                setFailed(true);
                 feedback.alert({
                     kind: 'error',
                     title: t('appHours.scanFailed'),
@@ -326,18 +335,28 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
             open={open}
             title={t('appHours.title')}
             width={680}
-            onCancel={props.onClose}
+            // The scan cannot be cancelled: closing while it runs would discard
+            // the result and force the user to scan again. Once it answers the
+            // dialog closes normally.
+            closable={!loading}
+            keyboard={!loading}
+            mask={{ closable: !loading }}
+            onCancel={() => {
+                if (!loading) {
+                    props.onClose();
+                }
+            }}
             footer={
                 <Footer>
                     <SelectedCount>{t('appHours.selected', selectedCount)}</SelectedCount>
                     <FooterButtons>
-                        <Button onClick={props.onClose} disabled={busy}>
+                        <Button onClick={props.onClose} disabled={busy || loading}>
                             {t('common.cancel')}
                         </Button>
                         <Button
                             type="primary"
                             loading={busy}
-                            disabled={selectedCount === 0 || loading}
+                            disabled={selectedCount === 0 || loading || failed}
                             onClick={apply}
                         >
                             {t('appHours.apply', selectedCount)}
@@ -347,9 +366,11 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
             }
         >
             {loading ? (
-                <Empty>{t('appHours.loading')}</Empty>
+                <Empty role="status">{t('appHours.loading')}</Empty>
+            ) : failed ? (
+                <Empty role="alert">{t('appHours.scanFailed')}</Empty>
             ) : isEmpty ? (
-                <Empty>{t('appHours.empty')}</Empty>
+                <Empty role="status">{t('appHours.empty')}</Empty>
             ) : (
                 <Scroller>
                     <Note>{t('appHours.intro')}</Note>

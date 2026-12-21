@@ -681,15 +681,6 @@ const EMPTY_DATA_REPORT: DataIssuesReport = {
     appHours: { over: 0, under: 0 },
 };
 
-const isEmptyDataReport = (report: DataIssuesReport): boolean =>
-    report.detachedCards.length === 0 &&
-    report.orphanCards.length === 0 &&
-    report.lists.length === 0 &&
-    report.moves.total === 0 &&
-    report.dangling.length === 0 &&
-    (report.appHours?.over ?? 0) === 0 &&
-    (report.appHours?.under ?? 0) === 0;
-
 /**
  * What the about pane says about updates. `skipped` is an unpackaged build:
  * the updater refuses to run there, and calling that a failure would suggest a
@@ -745,8 +736,6 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
         // `React.memo` comparator below would otherwise bail out (`language`
         // is in `settingUiStates`, the hook is the belt to that suspender).
         const { t } = useI18n();
-        const [importing, setImporting] = useState(false);
-        const [exporting, setExporting] = useState(false);
         const [checking, setChecking] = useState(false);
         const [report, setReport] = useState<DataIssuesReport | undefined>();
         const [repairOpen, setRepairOpen] = useState(false);
@@ -758,6 +747,12 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
         const [hoursOpen, setHoursOpen] = useState(false);
         const [importSummary, setImportSummary] = useState<ImportSummary | undefined>();
         const [importReportOpen, setImportReportOpen] = useState(false);
+        /**
+         * True only for the close that hands over to the check dialog: two
+         * antd masks overlapping for a frame reads as a flicker (see `instant`
+         * on `DataRepairDialog`).
+         */
+        const [importReportInstantClose, setImportReportInstantClose] = useState(false);
         const onChangeFocus = React.useCallback(
             (v: number | [number, number]) => {
                 if (v instanceof Array) {
@@ -1119,22 +1114,31 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
          * command recomputes the affected rows. Keeping the two apart means a
          * pomodoro that finishes while the dialog is open cannot be swept away
          * by a snapshot taken before it existed.
+         *
+         * The dialog opens at once and shows the scan status itself: no button
+         * spinner (a continuous animation repaints the whole transparent window
+         * every frame), and the empty result stays in the same dialog instead
+         * of becoming a separate toast. A failure closes it and reports through
+         * the alert. A scan superseded by a newer click is ignored.
          */
+        const scanSeq = useRef(0);
         const onCheckData = useCallback(async () => {
+            const seq = ++scanSeq.current;
+            setReport(undefined);
             setChecking(true);
+            setRepairInstantClose(false);
+            setRepairOpen(true);
             try {
                 const next = await window.api.scanDataIssues();
-                setReport(next);
-                if (isEmptyDataReport(next)) {
-                    feedback.toast({
-                        kind: 'info',
-                        content: FEEDBACK_MESSAGES.setting.dataCheckNone,
-                    });
+                if (seq !== scanSeq.current) {
                     return;
                 }
-                setRepairInstantClose(false);
-                setRepairOpen(true);
+                setReport(next);
             } catch (e) {
+                if (seq !== scanSeq.current) {
+                    return;
+                }
+                setRepairOpen(false);
                 feedback.alert({
                     kind: 'error',
                     title: FEEDBACK_MESSAGES.setting.dataCheckFailed,
@@ -1142,20 +1146,33 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                     actions: <OpenLogFolderButton onClick={onOpenLogDir} />,
                 });
             } finally {
-                setChecking(false);
+                if (seq === scanSeq.current) {
+                    setChecking(false);
+                }
             }
         }, [onOpenLogDir]);
 
         /**
          * A restore or a partial repair changes the set, so the dialog asks for
-         * a fresh scan instead of trying to patch its own copy. A failure here
-         * is not worth a second dialog: the repair already reported its own.
+         * a fresh scan instead of trying to patch its own copy. It runs through
+         * the same `checking` state as a first scan: the dialog stays open
+         * until it answers. A failure here is not worth a second dialog: the
+         * repair already reported its own, so the previous report stays.
          */
         const rescanData = useCallback(async () => {
+            const seq = ++scanSeq.current;
+            setChecking(true);
             try {
-                setReport(await window.api.scanDataIssues());
+                const next = await window.api.scanDataIssues();
+                if (seq === scanSeq.current) {
+                    setReport(next);
+                }
             } catch {
                 // Keep the previous report; the dialog still shows what it had.
+            } finally {
+                if (seq === scanSeq.current) {
+                    setChecking(false);
+                }
             }
         }, []);
 
@@ -1249,7 +1266,10 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
          * anything behind, opens a report that leads into the data check.
          */
         const onImportClick = useCallback(async () => {
-            setImporting(true);
+            const closeBusy = feedback.busy({
+                title: FEEDBACK_MESSAGES.setting.importing,
+                description: FEEDBACK_MESSAGES.setting.busyHint,
+            });
             let result: ImportResult;
             try {
                 result = await onImportData();
@@ -1257,7 +1277,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                 // A rejection here is an unexpected failure (the main process
                 // could not read the file, the merge worker died, the write
                 // failed); the validator's own refusals come back as a result.
-                setImporting(false);
+                closeBusy();
                 feedback.alert({
                     kind: 'error',
                     title: FEEDBACK_MESSAGES.setting.importFailed,
@@ -1273,7 +1293,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                 return;
             }
 
-            setImporting(false);
+            closeBusy();
 
             if (result.status === 'cancelled') {
                 return;
@@ -1298,6 +1318,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
 
             if (needsAttention) {
                 setImportSummary(result.summary);
+                setImportReportInstantClose(false);
                 setImportReportOpen(true);
                 return;
             }
@@ -1309,26 +1330,32 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
         }, [onOpenLogDir, reloadDataStore, showImportIssues]);
 
         const onExportClick = useCallback(async () => {
-            setExporting(true);
+            const closeBusy = feedback.busy({
+                title: FEEDBACK_MESSAGES.setting.exporting,
+                description: FEEDBACK_MESSAGES.setting.busyHint,
+            });
+            let result: ExportResult;
             try {
-                const result = await onExportData();
-                if (result.status === 'written') {
-                    feedback.toast({
-                        kind: 'success',
-                        // The file name carries the export time, so naming it is
-                        // also the receipt of *when* the data was taken.
-                        content: FEEDBACK_MESSAGES.setting.exportDone(fileNameOf(result.filePath)),
-                    });
-                }
+                result = await onExportData();
             } catch (e) {
+                closeBusy();
                 feedback.alert({
                     kind: 'error',
                     title: FEEDBACK_MESSAGES.setting.exportFailed,
                     content: FEEDBACK_MESSAGES.setting.exportFailedDetail(errorText(e)),
                 });
+                return;
             }
 
-            setExporting(false);
+            closeBusy();
+            if (result.status === 'written') {
+                feedback.toast({
+                    kind: 'success',
+                    // The file name carries the export time, so naming it is
+                    // also the receipt of *when* the data was taken.
+                    content: FEEDBACK_MESSAGES.setting.exportDone(fileNameOf(result.filePath)),
+                });
+            }
         }, []);
 
         // Both operations are destructive/irreversible enough to deserve the
@@ -2127,25 +2154,13 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                                     <Button size="small" onClick={onOpenDataDir}>
                                                         {t('settings.system.openDataFolder')}
                                                     </Button>
-                                                    <Button
-                                                        size="small"
-                                                        onClick={onExportClick}
-                                                        loading={exporting}
-                                                    >
+                                                    <Button size="small" onClick={onExportClick}>
                                                         {t('settings.system.exportData')}
                                                     </Button>
-                                                    <Button
-                                                        size="small"
-                                                        loading={importing}
-                                                        onClick={onImportConfirm}
-                                                    >
+                                                    <Button size="small" onClick={onImportConfirm}>
                                                         {t('settings.system.importData')}
                                                     </Button>
-                                                    <Button
-                                                        size="small"
-                                                        loading={checking}
-                                                        onClick={onCheckData}
-                                                    >
+                                                    <Button size="small" onClick={onCheckData}>
                                                         {t('settings.system.checkData')}
                                                     </Button>
                                                     <Button
@@ -2252,6 +2267,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                 </Pane>
                 <DataRepairDialog
                     open={repairOpen}
+                    loading={checking}
                     report={report ?? EMPTY_DATA_REPORT}
                     onClose={() => setRepairOpen(false)}
                     onRescan={rescanData}
@@ -2272,10 +2288,12 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                 />
                 <ImportReportDialog
                     open={importReportOpen}
+                    instant={importReportInstantClose}
                     summary={importSummary}
                     onClose={() => setImportReportOpen(false)}
                     onOpenLogDir={onOpenLogDir}
                     onCheckData={() => {
+                        setImportReportInstantClose(true);
                         setImportReportOpen(false);
                         onCheckData();
                     }}

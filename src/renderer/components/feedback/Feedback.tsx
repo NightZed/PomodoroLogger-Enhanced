@@ -16,6 +16,7 @@ import {
 } from './tokens';
 import {
     AlertOptions,
+    BusyOptions,
     ConfirmCheckboxOptions,
     ConfirmOptions,
     ConfirmPopoverProps,
@@ -209,6 +210,64 @@ export const confirm = ({
         onCancel,
         getContainer: getPopupContainer,
     });
+};
+
+/**
+ * Blocking in-progress overlay: a centered dialog with the warning icon and a
+ * static status line on the same translucent mask as confirm / alert.
+ *
+ * It has no buttons, no close control and ignores Esc and mask clicks: the
+ * caller is mid-write and the window must stay still until the promise settles.
+ * Open and close paint once (the shared dialog motion is animation-free) --
+ * never put a continuous spinner here, a transparent window repaints whole
+ * frames for it.
+ *
+ * Returns the closer; calling `busy` while one is open replaces it, so only
+ * one overlay can ever exist.
+ */
+let activeBusy: { destroy: () => void } | undefined;
+
+export const busy = ({ title, description }: BusyOptions): (() => void) => {
+    // The strongest attention tier: a blocking mask cannot be shown in mini or
+    // tray, so those recover the window first (see `attention.ts`).
+    requestWindowAttention('confirm');
+
+    activeBusy?.destroy();
+    const instance = getFeedbackAppApi().modal.info({
+        ...dialogMotionProps,
+        className: dialogClassName('warning'),
+        title,
+        content:
+            description === undefined ? undefined : (
+                <div className={FEEDBACK_TEXT_CLASS} role="status">
+                    {description}
+                </div>
+            ),
+        icon: kindIcon('warning'),
+        footer: null,
+        closable: false,
+        keyboard: false,
+        mask: { closable: false },
+        width: FEEDBACK_WIDTH,
+        centered: true,
+        getContainer: getPopupContainer,
+    });
+    let closed = false;
+    const handle = {
+        destroy: () => {
+            if (!closed) {
+                closed = true;
+                instance.destroy();
+            }
+        },
+    };
+    activeBusy = handle;
+    return () => {
+        if (activeBusy === handle) {
+            activeBusy = undefined;
+        }
+        handle.destroy();
+    };
 };
 
 /** Blocking information with a single acknowledgement button. */

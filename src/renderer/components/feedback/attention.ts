@@ -11,7 +11,8 @@ import type { WindowAttentionAction, WindowMode } from '../../../shared/windowMo
  *   modes unusable;
  * - `confirm` / `alert` and error notices recover a window that cannot show
  *   them: the mini strip hides `.ant-modal-root` entirely, and a notice does
- *   not fit its 260px minimum width;
+ *   not fit its 260px minimum width; the blocking `busy` overlay uses the same
+ *   dimension because its mask has to cover the whole window;
  * - a full-screen error page (`ErrorScreen`) recovers every mode but `normal`,
  *   where it only takes focus (a maximized window must not be resized).
  */

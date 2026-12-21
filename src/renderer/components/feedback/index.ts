@@ -1,9 +1,10 @@
-import { alert, closeNotice, confirm, notice, toast } from './Feedback';
+import { alert, busy, closeNotice, confirm, notice, toast } from './Feedback';
 
 export { FEEDBACK_MESSAGES } from './messages';
 export { ConfirmPopover } from './Feedback';
 export type {
     AlertOptions,
+    BusyOptions,
     ConfirmCheckboxOptions,
     ConfirmOptions,
     ConfirmPopoverProps,
@@ -26,10 +27,11 @@ export type {
  * - `toast`   transient receipt of an action, auto dismisses (top center)
  * - `notice`  persistent background status with optional actions (top right)
  * - `confirm` / `alert`  blocking decision / acknowledgement (centered, masked)
+ * - `busy`    blocking progress overlay for an operation the user cannot stop
  * - `closeNotice(key)`  closes a notice opened with the same key
  *
  * Prefer this layer over importing `message` / `notification` from antd
  * directly (enforced by `no-restricted-imports` in `eslint.config.js`): it is
  * what keeps position, lifetime, styling and copy consistent.
  */
-export const feedback = { alert, closeNotice, confirm, notice, toast };
+export const feedback = { alert, busy, closeNotice, confirm, notice, toast };

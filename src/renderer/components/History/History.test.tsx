@@ -670,6 +670,35 @@ describe('History (stat card quick filters)', () => {
     });
 });
 
+describe('History (initial calendar width)', () => {
+    beforeEach(() => {
+        aggHistory().mockReset();
+        aggHistory().mockResolvedValue(AGG);
+        calendarProps = null;
+    });
+
+    // Regression: the first render used the raw window width minus padding,
+    // skipping `widthFor`; the calendar then transitioned its cells down from
+    // that larger width when the measured column landed, a visible shrink on
+    // open. jsdom reports a zero-width container, so the layout-effect
+    // measurement cannot hide a wrong initial value here. The uncapped case is
+    // what a fix that only clamps the wide-window value would miss.
+    it.each([
+        ['the capped wide window', 1200, 1000],
+        ['an uncapped window', 1000, 900],
+        ['the minimum column width', 700, 676],
+    ])('starts at the measured chart width for %s', async (_label, windowWidth, expected) => {
+        Object.defineProperty(document.body, 'clientWidth', {
+            value: windowWidth,
+            configurable: true,
+        });
+        const view = await renderHistory();
+
+        expect(calendarProps.width).toBe(expected);
+        view.unmount();
+    });
+});
+
 describe('History (localized labels)', () => {
     beforeEach(() => {
         aggHistory().mockReset();

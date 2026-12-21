@@ -37,6 +37,10 @@ type YearChoice = number | 'all';
 type MonthChoice = number | 'all';
 const ALL_TIME = 'all' as const;
 const ALL_MONTHS = 'all' as const;
+const SUB_CONTAINER_MIN_WIDTH = 736;
+const SUB_CONTAINER_MAX_WIDTH = 1200;
+/** Horizontal padding (12px each side) plus the scrollbar border and gutter (4 + 4 each side). */
+const PAGE_INLINE_CHROME = 12 * 2 + 4 * 2 + 4 * 2;
 /** One entry per (project, year, month); 4 was too few once months came along. */
 const MAX_AGG_CACHE_ENTRIES = 16;
 /**
@@ -56,6 +60,20 @@ const NO_RECORDS: PomodoroRecord[] = [];
 const EMPTY_CALENDAR_DATA = Object.freeze({});
 /** Fixed chart column measure: a wide container caps the charts at 1000px. */
 const widthFor = (measuredWidth: number) => (measuredWidth > 1060 ? 1000 : measuredWidth - 60);
+/**
+ * Width before the container has been measured: the same bounds as
+ * `SubContainer`, with the page's inline chrome taken off the window. It has
+ * to agree with the measured value, not just be close: `GridCalendar`
+ * transitions its cells over 0.4s, so a wider first width visibly shrinks into
+ * place when the page opens.
+ */
+const initialCalendarWidth = () =>
+    widthFor(
+        Math.max(
+            SUB_CONTAINER_MIN_WIDTH,
+            Math.min(SUB_CONTAINER_MAX_WIDTH, document.body.clientWidth - PAGE_INLINE_CHROME)
+        )
+    );
 
 const EMPTY_AGG_INFO: AggPomodoroInfo = {
     agg: {
@@ -110,8 +128,8 @@ const Container = styled.div`
 `;
 
 const SubContainer = styled.div`
-    max-width: 1200px;
-    min-width: 736px;
+    max-width: ${SUB_CONTAINER_MAX_WIDTH}px;
+    min-width: ${SUB_CONTAINER_MIN_WIDTH}px;
     margin: 0 auto;
 `;
 
@@ -217,7 +235,7 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
      */
     const pendingProjectPick = useRef<{ boardId?: string } | null>(null);
     const container = useRef<HTMLDivElement | null>(null);
-    const [calendarWidth, setCalendarWidth] = useState(document.body.clientWidth - 40);
+    const [calendarWidth, setCalendarWidth] = useState(initialCalendarWidth);
 
     const resizeEffect = () => {
         // Measure before the first paint: starting from the window width would

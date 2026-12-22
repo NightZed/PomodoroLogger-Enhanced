@@ -19,338 +19,992 @@ export interface SourceData {
     move: MoveInfo[];
 }
 
-/**
- * What the merge actually changed about card placement.
- *
- * Import no longer reports "this will be dropped" for rows it leaves alone;
- * the only placement change it makes is putting a card back into the list a
- * move record points at. Those cards are counted here so the import report can
- * say how many were rehomed instead of implying they were removed.
- */
-export interface MergeStats {
+export type MergeChoice = 'local' | 'import';
+export type MergeChoices = { [conflictId: string]: MergeChoice };
+
+export type MergeConflictKind =
+    | 'card-position'
+    | 'card-field'
+    | 'session-binding'
+    | 'session-field'
+    | 'session-board'
+    | 'list-title'
+    | 'list-order'
+    | 'board-field';
+
+export interface MergeConflict {
+    id: string;
+    kind: MergeConflictKind;
+    entityId: string;
+    label: string;
+    /** Board context shown next to the entity so same-named cards/lists are distinguishable. */
+    board?: string;
+    field?: string;
+    local: string;
+    import: string;
+}
+
+export type OptionalImportKind = 'boards' | 'lists' | 'cards' | 'records';
+
+export interface OptionalImportGroup {
+    id: string;
+    kind: OptionalImportKind;
+    count: number;
+    defaultChoice: 'import';
+}
+
+export interface MergePreview {
+    conflicts: MergeConflict[];
+    optional: OptionalImportGroup[];
+}
+
+export interface MergeResult {
+    merged: SourceData;
     rehomed: { cardId: string; listId: string }[];
 }
 
-export class DataMerger {
-    private recordMap: { [id: string]: PomodoroRecord | undefined } = {};
-    private seenCards: Set<string> = new Set();
-    private cardLastMove: { [cardId: string]: MoveInfo } = {};
-    private maybeBelongTo: { [cardId: string]: string[] } = {};
-    private stats: MergeStats = { rehomed: [] };
-    merge(a: SourceData, b: SourceData): SourceData {
-        this.stats = { rehomed: [] };
-        const ans = cloneDeep(a);
-        this.mergeRecords(ans, b.records);
-        this.setRecordMap(ans);
-        this.mergeCards(ans, b.cards);
-        this.mergeMove(ans, b.move);
-        this.mergeLists(ans, b.lists);
-        this.mergeBoards(ans, b.boards);
-        // TODO: should I reset dangling lists? (we can use a stash area for them)
-        this.resetDanglingCard(ans);
-        this.setBoardInfo(ans);
-        this.clear();
-        return ans;
-    }
+const CARD_FIELDS = [
+    'title',
+    'content',
+    'estimated',
+    'labels',
+    'createdTime',
+    'completedTime',
+] as const;
 
-    private resetDanglingCard(ans: SourceData) {
-        const danglingCards = new Set(Object.keys(ans.cards));
-        for (const list of Object.values(ans.lists)) {
-            for (const cardId of list.cards) {
-                danglingCards.delete(cardId);
+const BOARD_FIELDS = [
+    'name',
+    'description',
+    'doneList',
+    'focusedList',
+    'cardView',
+    'pin',
+    'distractionList',
+] as const;
+
+const stableStringify = (value: unknown): string => {
+    if (value === undefined) {
+        return 'undefined';
+    }
+    if (value === null || typeof value !== 'object') {
+        return JSON.stringify(value) ?? 'undefined';
+    }
+    if (Array.isArray(value)) {
+        return `[${value.map(stableStringify).join(',')}]`;
+    }
+    const record = value as { [key: string]: unknown };
+    return `{${Object.keys(record)
+        .sort()
+        .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
+        .join(',')}}`;
+};
+
+const same = (a: unknown, b: unknown): boolean => {
+    if (Object.is(a, b)) {
+        return true;
+    }
+    if (typeof a !== typeof b || a === null || b === null) {
+        return false;
+    }
+    if (typeof a !== 'object') {
+        return false;
+    }
+    return stableStringify(a) === stableStringify(b);
+};
+
+const displayValue = (value: unknown): string => {
+    if (value === undefined) {
+        return '';
+    }
+    if (typeof value === 'string') {
+        return value;
+    }
+    if (typeof value === 'number' || typeof value === 'boolean') {
+        return String(value);
+    }
+    return JSON.stringify(value);
+};
+
+const shortValue = (value: unknown, max = 140): string => {
+    const text = displayValue(value);
+    return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
+
+const cardFieldValue = (card: Card, field: (typeof CARD_FIELDS)[number]): unknown => {
+    if (field === 'estimated') {
+        return card.spentTimeInHour?.estimated;
+    }
+    return (card as any)[field];
+};
+
+const boardFieldValue = (board: KanbanBoard, field: (typeof BOARD_FIELDS)[number]): unknown => {
+    return (board as any)[field];
+};
+
+const cardTitle = (cards: CardsState, id: string | null): string => {
+    if (id === null) {
+        return '';
+    }
+    const card = cards[id];
+    return card ? card.title || card._id : id;
+};
+
+const listTitle = (data: SourceData, id: string | null): string => {
+    if (id === null) {
+        return '';
+    }
+    const list = data.lists[id];
+    return list ? list.title || list._id : id;
+};
+
+const boardLabel = (data: SourceData, id: string | undefined): string => {
+    if (!id) {
+        return '';
+    }
+    const board = data.boards[id];
+    return board ? board.name || board._id : id;
+};
+
+const joinBoardNames = (...names: Array<string | undefined>): string =>
+    unique(
+        names.filter((name): name is string => typeof name === 'string' && name.length > 0)
+    ).join(' / ');
+
+const boardIdsOf = (data: SourceData): string[] => Object.keys(data.boards ?? {}).sort();
+
+const listBoardName = (data: SourceData, listId: string | null): string => {
+    if (listId === null) {
+        return '';
+    }
+    for (const boardId of boardIdsOf(data)) {
+        const board = data.boards[boardId];
+        if ((board.lists ?? []).includes(listId)) {
+            return board.name || board._id;
+        }
+    }
+    return '';
+};
+
+const cardBoardName = (
+    data: SourceData,
+    placement: Map<string, string | null>,
+    cardId: string | null
+): string => {
+    if (cardId === null) {
+        return '';
+    }
+    return listBoardName(data, placement.get(cardId) ?? null);
+};
+
+const sessionBoardName = (data: SourceData, record: PomodoroRecord): string =>
+    boardLabel(data, record.boardId) || record.boardId || '';
+
+/**
+ * Stable list order for one side: boards ordered by id, then each board's own
+ * list order, then orphan lists sorted by id. Never depends on object key
+ * insertion order.
+ */
+const orderedListIds = (data: SourceData): string[] => {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    const push = (id: string) => {
+        if (seen.has(id)) {
+            return;
+        }
+        seen.add(id);
+        result.push(id);
+    };
+    for (const boardId of boardIdsOf(data)) {
+        for (const listId of data.boards[boardId].lists ?? []) {
+            if (data.lists?.[listId]) {
+                push(listId);
             }
         }
+    }
+    for (const listId of Object.keys(data.lists ?? {}).sort()) {
+        push(listId);
+    }
+    return result;
+};
 
-        for (const card of danglingCards) {
-            if (this.maybeBelongTo[card]?.length) {
-                const listId = this.maybeBelongTo[card][0];
-                ans.lists[listId].cards.push(card);
-                // Only a card whose placement was actually driven by a move row
-                // counts. Every imported card goes through the same path when
-                // its list has no move row at all, and reporting those as
-                // "rehomed" would describe a normal merge as a repair.
-                if (this.cardLastMove[card] !== undefined) {
-                    this.stats.rehomed.push({ cardId: card, listId });
+const orderedCardIds = (data: SourceData): string[] => Object.keys(data.cards ?? {}).sort();
+
+const placementOf = (data: SourceData): Map<string, string | null> => {
+    const placement = new Map<string, string>();
+    for (const listId of orderedListIds(data)) {
+        const list = data.lists[listId];
+        for (const cardId of list.cards ?? []) {
+            if (!placement.has(cardId)) {
+                placement.set(cardId, listId);
+            }
+        }
+    }
+    const result = new Map<string, string | null>();
+    for (const cardId of orderedCardIds(data)) {
+        result.set(cardId, placement.get(cardId) ?? null);
+    }
+    return result;
+};
+
+const bindingOf = (data: SourceData): Map<string, string | null> => {
+    const owners = new Map<string, string>();
+    for (const cardId of orderedCardIds(data)) {
+        const card = data.cards[cardId];
+        for (const sessionId of card.sessionIds ?? []) {
+            if (!owners.has(sessionId)) {
+                owners.set(sessionId, cardId);
+            }
+        }
+    }
+    const result = new Map<string, string | null>();
+    for (const record of data.records ?? []) {
+        result.set(record._id, owners.get(record._id) ?? null);
+    }
+    return result;
+};
+
+const recordKeys = (record: PomodoroRecord): string[] => Object.keys(record);
+
+const sessionFieldNames = (local: PomodoroRecord, imported: PomodoroRecord): string[] => {
+    const keys = new Set([...recordKeys(local), ...recordKeys(imported)]);
+    keys.delete('_id');
+    keys.delete('boardId');
+    return [...keys].sort();
+};
+
+const differingSessionFields = (local: PomodoroRecord, imported: PomodoroRecord): string[] =>
+    sessionFieldNames(local, imported).filter(
+        (key) => !same((local as any)[key], (imported as any)[key])
+    );
+
+const describeSessionSide = (record: PomodoroRecord, differing: string[]): string =>
+    differing
+        .filter((key) => (record as any)[key] !== undefined)
+        .map((key) => `${key}=${shortValue((record as any)[key])}`)
+        .join(', ');
+
+const describeListPlacement = (data: SourceData, listId: string | null): string => {
+    if (listId === null) {
+        return '';
+    }
+    const list = data.lists[listId];
+    if (!list) {
+        return listId;
+    }
+    for (const boardId of boardIdsOf(data)) {
+        const board = data.boards[boardId];
+        if ((board.lists ?? []).includes(listId)) {
+            return `${board.name || board._id} / ${list.title || list._id}`;
+        }
+    }
+    return list.title || list._id;
+};
+
+const unique = <T>(items: T[]): T[] => [...new Set(items)];
+
+const listOrderDifference = (local: List, imported: List): boolean => {
+    const common = new Set(
+        unique(local.cards ?? []).filter((id) => (imported.cards ?? []).includes(id))
+    );
+    const localSeq = unique((local.cards ?? []).filter((id) => common.has(id)));
+    const importSeq = unique((imported.cards ?? []).filter((id) => common.has(id)));
+    if (localSeq.length !== importSeq.length) {
+        return true;
+    }
+    return localSeq.some((id, index) => importSeq[index] !== id);
+};
+
+/**
+ * Lists every user-facing difference between two datasets. The merger never
+ * picks a winner for these; the renderer asks the user and sends the choices
+ * back to `mergeWithChoices`.
+ */
+export function previewMerge(local: SourceData, imported: SourceData): MergePreview {
+    const conflicts: MergeConflict[] = [];
+    const localPlacement = placementOf(local);
+    const importedPlacement = placementOf(imported);
+    const localBinding = bindingOf(local);
+    const importedBinding = bindingOf(imported);
+    const importedRecordMap = new Map<string, PomodoroRecord>();
+    for (const record of imported.records ?? []) {
+        importedRecordMap.set(record._id, record);
+    }
+    const localRecordSet = new Set((local.records ?? []).map((record) => record._id));
+
+    for (const cardId of orderedCardIds(local)) {
+        if (!imported.cards?.[cardId]) {
+            continue;
+        }
+        const left = local.cards[cardId];
+        const right = imported.cards[cardId];
+        const localList = localPlacement.get(cardId) ?? null;
+        const importList = importedPlacement.get(cardId) ?? null;
+        const boardName = joinBoardNames(
+            cardBoardName(local, localPlacement, cardId),
+            cardBoardName(imported, importedPlacement, cardId)
+        );
+        if (localList !== importList) {
+            conflicts.push({
+                id: `card-position:${cardId}`,
+                kind: 'card-position',
+                entityId: cardId,
+                label: left.title || left._id,
+                ...(boardName ? { board: boardName } : {}),
+                local: describeListPlacement(local, localList),
+                import: describeListPlacement(imported, importList),
+            });
+        }
+        for (const field of CARD_FIELDS) {
+            const leftValue = cardFieldValue(left, field);
+            const rightValue = cardFieldValue(right, field);
+            if (same(leftValue, rightValue)) {
+                continue;
+            }
+            conflicts.push({
+                id: `card-field:${cardId}:${field}`,
+                kind: 'card-field',
+                entityId: cardId,
+                label: left.title || left._id,
+                ...(boardName ? { board: boardName } : {}),
+                field,
+                local: displayValue(leftValue),
+                import: displayValue(rightValue),
+            });
+        }
+    }
+
+    for (const record of local.records ?? []) {
+        const other = importedRecordMap.get(record._id);
+        if (!other) {
+            continue;
+        }
+        const leftOwner = localBinding.get(record._id) ?? null;
+        const rightOwner = importedBinding.get(record._id) ?? null;
+        const bindingBoard = joinBoardNames(
+            leftOwner !== null
+                ? cardBoardName(local, localPlacement, leftOwner)
+                : sessionBoardName(local, record),
+            rightOwner !== null
+                ? cardBoardName(imported, importedPlacement, rightOwner)
+                : sessionBoardName(imported, other)
+        );
+        if (leftOwner !== rightOwner) {
+            conflicts.push({
+                id: `session-binding:${record._id}`,
+                kind: 'session-binding',
+                entityId: record._id,
+                label: record._id,
+                ...(bindingBoard ? { board: bindingBoard } : {}),
+                local: cardTitle(local.cards, leftOwner),
+                import: cardTitle(imported.cards, rightOwner),
+            });
+        }
+        const differing = differingSessionFields(record, other);
+        if (differing.length > 0) {
+            const fieldBoard = joinBoardNames(
+                sessionBoardName(local, record),
+                sessionBoardName(imported, other)
+            );
+            conflicts.push({
+                id: `session-field:${record._id}`,
+                kind: 'session-field',
+                entityId: record._id,
+                label: record._id,
+                ...(fieldBoard ? { board: fieldBoard } : {}),
+                local: describeSessionSide(record, differing),
+                import: describeSessionSide(other, differing),
+            });
+        }
+        if (leftOwner === null && rightOwner === null && !same(record.boardId, other.boardId)) {
+            const boardConflictName = joinBoardNames(
+                sessionBoardName(local, record),
+                sessionBoardName(imported, other)
+            );
+            conflicts.push({
+                id: `session-board:${record._id}`,
+                kind: 'session-board',
+                entityId: record._id,
+                label: record._id,
+                ...(boardConflictName ? { board: boardConflictName } : {}),
+                local: boardLabel(local, record.boardId) || record.boardId || '',
+                import: boardLabel(imported, other.boardId) || other.boardId || '',
+            });
+        }
+    }
+
+    for (const listId of orderedListIds(local)) {
+        const left = local.lists?.[listId];
+        const right = imported.lists?.[listId];
+        if (!left || !right) {
+            continue;
+        }
+        const boardName = joinBoardNames(
+            listBoardName(local, listId),
+            listBoardName(imported, listId)
+        );
+        if (!same(left.title, right.title)) {
+            conflicts.push({
+                id: `list-title:${listId}`,
+                kind: 'list-title',
+                entityId: listId,
+                label: left.title || listId,
+                ...(boardName ? { board: boardName } : {}),
+                local: left.title ?? '',
+                import: right.title ?? '',
+            });
+        }
+        if (listOrderDifference(left, right)) {
+            const common = new Set(
+                unique(left.cards ?? []).filter((id) => (right.cards ?? []).includes(id))
+            );
+            const orderText = (data: SourceData, list: List) =>
+                unique((list.cards ?? []).filter((id) => common.has(id)))
+                    .map((id) => cardTitle(data.cards, id))
+                    .join(' → ');
+            conflicts.push({
+                id: `list-order:${listId}`,
+                kind: 'list-order',
+                entityId: listId,
+                label: left.title || listId,
+                ...(boardName ? { board: boardName } : {}),
+                local: orderText(local, left),
+                import: orderText(imported, right),
+            });
+        }
+    }
+
+    for (const boardId of boardIdsOf(local)) {
+        const left = local.boards[boardId];
+        const right = imported.boards?.[boardId];
+        if (!right) {
+            continue;
+        }
+        for (const field of BOARD_FIELDS) {
+            const leftValue = boardFieldValue(left, field);
+            const rightValue = boardFieldValue(right, field);
+            if (same(leftValue, rightValue)) {
+                continue;
+            }
+            const format = (value: unknown) => {
+                if (
+                    (field === 'doneList' || field === 'focusedList') &&
+                    typeof value === 'string'
+                ) {
+                    return listTitle(local, value) || listTitle(imported, value) || value;
                 }
-            }
-            // No list claims the card and no move row points at one: it stays
-            // in `cards` on purpose. Import does not delete, and the data check
-            // offers to restore or delete it afterwards.
+                return displayValue(value);
+            };
+            conflicts.push({
+                id: `board-field:${boardId}:${field}`,
+                kind: 'board-field',
+                entityId: boardId,
+                label: left.name || boardId,
+                board: left.name || boardId,
+                field,
+                local: format(leftValue),
+                import: format(rightValue),
+            });
         }
-
-        // TODO: store removed card somewhere
     }
 
-    /** Placement changes the merge made; read after `merge()` returns. */
-    getStats(): MergeStats {
-        return { rehomed: [...this.stats.rehomed] };
+    const optional: OptionalImportGroup[] = [];
+    const optionalGroup = (kind: OptionalImportKind, count: number) => {
+        if (count > 0) {
+            optional.push({
+                id: `optional:${kind}`,
+                kind,
+                count,
+                defaultChoice: 'import',
+            });
+        }
+    };
+    optionalGroup(
+        'boards',
+        Object.keys(imported.boards ?? {}).filter((id) => !local.boards?.[id]).length
+    );
+    optionalGroup(
+        'lists',
+        Object.keys(imported.lists ?? {}).filter((id) => !local.lists?.[id]).length
+    );
+    optionalGroup(
+        'cards',
+        Object.keys(imported.cards ?? {}).filter((id) => !local.cards?.[id]).length
+    );
+    optionalGroup(
+        'records',
+        (imported.records ?? []).filter((record) => !localRecordSet.has(record._id)).length
+    );
+
+    return { conflicts, optional };
+}
+
+const orderedBoardIds = (local: SourceData, imported: SourceData): string[] =>
+    unique([...boardIdsOf(local), ...boardIdsOf(imported)]).sort();
+
+const orderedListIdsBoth = (local: SourceData, imported: SourceData): string[] =>
+    unique([...orderedListIds(local), ...orderedListIds(imported)]);
+
+const orderedCardIdsBoth = (local: SourceData, imported: SourceData): string[] =>
+    unique([...orderedCardIds(local), ...orderedCardIds(imported)]);
+
+const mergeMoves = (local: MoveInfo[], imported: MoveInfo[]): MoveInfo[] => {
+    const seen = new Set<string>();
+    const result: MoveInfo[] = [];
+    for (const row of [...(local ?? []), ...(imported ?? [])]) {
+        const key = `${row.cardId}|${row.fromListId}|${row.toListId}|${row.time}`;
+        if (seen.has(key)) {
+            continue;
+        }
+        seen.add(key);
+        result.push(cloneDeep(row));
+    }
+    result.sort((a, b) => {
+        if (a.time !== b.time) {
+            return a.time - b.time;
+        }
+        const left = `${a.cardId}|${a.fromListId}|${a.toListId}`;
+        const right = `${b.cardId}|${b.fromListId}|${b.toListId}`;
+        return left < right ? -1 : left > right ? 1 : 0;
+    });
+    return result;
+};
+
+const applyOptionalChoice = (choices: MergeChoices, kind: OptionalImportKind): boolean =>
+    choices[`optional:${kind}`] !== 'local';
+
+/**
+ * Builds the merged dataset from the user's choices.
+ *
+ * Missing decisions default to keeping the local value; the UI requires an
+ * explicit answer for every conflict before it calls this.
+ */
+export function mergeWithChoices(
+    local: SourceData,
+    imported: SourceData,
+    choices: MergeChoices = {}
+): MergeResult {
+    const pick = (id: string): MergeChoice => (choices[id] === 'import' ? 'import' : 'local');
+    const localPlacement = placementOf(local);
+    const importedPlacement = placementOf(imported);
+    const localBinding = bindingOf(local);
+    const importedBinding = bindingOf(imported);
+    const localRecordMap: { [id: string]: PomodoroRecord } = {};
+    for (const record of local.records ?? []) {
+        localRecordMap[record._id] = record;
+    }
+    const importedRecordMap: { [id: string]: PomodoroRecord } = {};
+    for (const record of imported.records ?? []) {
+        importedRecordMap[record._id] = record;
     }
 
-    private mergeMove(ans: SourceData, move: MoveInfo[]) {
-        const timeSet = new Set();
-        for (const row of ans.move) {
-            timeSet.add(row.time);
-        }
+    const includeBoard = (id: string) =>
+        local.boards?.[id] !== undefined ||
+        (imported.boards?.[id] !== undefined && applyOptionalChoice(choices, 'boards'));
+    const includeList = (id: string) =>
+        local.lists?.[id] !== undefined ||
+        (imported.lists?.[id] !== undefined && applyOptionalChoice(choices, 'lists'));
+    const includeCard = (id: string) =>
+        local.cards?.[id] !== undefined ||
+        (imported.cards?.[id] !== undefined && applyOptionalChoice(choices, 'cards'));
+    const includeRecord = (id: string) =>
+        localRecordMap[id] !== undefined ||
+        (importedRecordMap[id] !== undefined && applyOptionalChoice(choices, 'records'));
 
-        for (const row of move) {
-            if (!timeSet.has(row.time)) {
-                ans.move.push(row);
-            }
-        }
+    const includedBoardIds = orderedBoardIds(local, imported).filter(includeBoard);
+    const includedListIds = orderedListIdsBoth(local, imported).filter(includeList);
+    const includedCardIds = orderedCardIdsBoth(local, imported).filter(includeCard);
+    const includedCardSet = new Set(includedCardIds);
+    const includedListSet = new Set(includedListIds);
 
-        ans.move.sort((a, b) => a.time - b.time);
-        this.validateMove(ans);
+    const recordIds = unique([
+        ...(local.records ?? []).map((record) => record._id),
+        ...(imported.records ?? []).map((record) => record._id),
+    ]).filter(includeRecord);
+    const includedRecordSet = new Set(recordIds);
+
+    // 1. Final card placements.
+    const finalPlacement = new Map<string, string | null>();
+    for (const cardId of includedCardIds) {
+        const inLocal = local.cards?.[cardId] !== undefined;
+        const inImport = imported.cards?.[cardId] !== undefined;
+        let placement: string | null;
+        if (inLocal && inImport) {
+            const conflictId = `card-position:${cardId}`;
+            const side =
+                (localPlacement.get(cardId) ?? null) === (importedPlacement.get(cardId) ?? null)
+                    ? 'local'
+                    : pick(conflictId);
+            placement =
+                side === 'import'
+                    ? (importedPlacement.get(cardId) ?? null)
+                    : (localPlacement.get(cardId) ?? null);
+        } else if (inLocal) {
+            placement = localPlacement.get(cardId) ?? null;
+        } else {
+            placement = importedPlacement.get(cardId) ?? null;
+        }
+        if (placement !== null && !includedListSet.has(placement)) {
+            placement = null;
+        }
+        finalPlacement.set(cardId, placement);
     }
 
-    private validateMove(ans: SourceData) {
-        const rm = new Set();
-        for (const row of ans.move) {
-            const last = this.cardLastMove[row.cardId];
-            if (!last) {
-                this.cardLastMove[row.cardId] = row;
+    // 2. Lists: chosen membership and order.
+    const assignedByList = new Map<string, Set<string>>();
+    for (const [cardId, listId] of finalPlacement) {
+        if (listId === null) {
+            continue;
+        }
+        if (!assignedByList.has(listId)) {
+            assignedByList.set(listId, new Set());
+        }
+        assignedByList.get(listId)!.add(cardId);
+    }
+
+    const mergedLists: ListsState = {};
+    const knownCardIds = new Set([
+        ...Object.keys(local.cards ?? {}),
+        ...Object.keys(imported.cards ?? {}),
+    ]);
+    for (const listId of includedListIds) {
+        const left = local.lists?.[listId];
+        const right = imported.lists?.[listId];
+        const base = cloneDeep((left ?? right) as List);
+        if (left && right) {
+            const titleConflict = `list-title:${listId}`;
+            base.title = same(left.title, right.title)
+                ? left.title
+                : pick(titleConflict) === 'import'
+                  ? right.title
+                  : left.title;
+        } else if (!left && right) {
+            base.title = right.title;
+        } else if (left) {
+            base.title = left.title;
+        }
+
+        const assigned = assignedByList.get(listId) ?? new Set<string>();
+        let preferred: string[] | undefined;
+        let secondary: string[] | undefined;
+        if (left && right) {
+            if (listOrderDifference(left, right)) {
+                const side = pick(`list-order:${listId}`);
+                preferred = side === 'import' ? right.cards : left.cards;
+                secondary = side === 'import' ? left.cards : right.cards;
             } else {
-                if (last.toListId === row.fromListId) {
-                    this.cardLastMove[row.cardId] = row;
-                } else {
-                    rm.add(row);
-                }
+                preferred = left.cards;
+                secondary = right.cards;
             }
+        } else if (left) {
+            preferred = left.cards;
+            secondary = [];
+        } else {
+            preferred = right?.cards ?? [];
+            secondary = [];
         }
 
-        let rmNum = 0;
-        for (let i = 0; i < ans.move.length; i += 1) {
-            if (rm.has(ans.move[i])) {
-                rmNum += 1;
-            } else {
-                ans.move[i - rmNum] = ans.move[i];
-            }
-        }
-
-        ans.move.splice(ans.move.length - rmNum, rmNum);
-    }
-
-    private mergeBoards(ans: SourceData, boards: KanbanBoardState) {
-        for (const boardId in boards) {
-            const aBoard = ans.boards[boardId];
-            const bBoard = boards[boardId];
-            if (!aBoard) {
-                ans.boards[boardId] = bBoard;
-            } else {
-                ans.boards[boardId] = this.mergeBoard(aBoard, bBoard);
-            }
-        }
-    }
-
-    private mergeBoard(aBoard: KanbanBoard, bBoard: KanbanBoard): KanbanBoard {
-        if ((bBoard.lastVisitTime ?? 0) > (aBoard.lastVisitTime ?? 0)) {
-            aBoard.name = bBoard.name;
-            aBoard.lastVisitTime = bBoard.lastVisitTime;
-            aBoard.description = bBoard.description;
-            if (bBoard.cardView !== undefined) {
-                aBoard.cardView = bBoard.cardView;
-            }
-            if (aBoard.pin || bBoard.pin) {
-                aBoard.pin = bBoard.pin;
-            }
-            aBoard.doneList = bBoard.doneList;
-            aBoard.focusedList = bBoard.focusedList;
-        }
-
-        const mergedLists = bBoard.lists.reduce((set, cur) => set.add(cur), new Set(aBoard.lists));
-        aBoard.lists = Array.from(mergedLists);
-
-        // keep the earliest known creation time so backfilled estimates survive imports
-        if (bBoard.createdTime !== undefined) {
-            if (aBoard.createdTime === undefined || bBoard.createdTime < aBoard.createdTime) {
-                aBoard.createdTime = bBoard.createdTime;
-            }
-        }
-
-        return aBoard;
-    }
-
-    /**
-     * Rebuild the per-board totals from the sessions themselves.
-     *
-     * `spentHours` and `relatedSessions` describe the project's focus time, not
-     * its cards: a pomodoro that was never assigned to a card still belongs to
-     * the board. Summing card `actual` here (which this used to do) silently
-     * dropped those hours on every import, and rebuilding `relatedSessions`
-     * from card `sessionIds` dropped the same sessions from the pomodoro count.
-     */
-    private setBoardInfo(ans: SourceData) {
-        const totals: { [boardId: string]: { hours: number; sessions: Set<string> } } = {};
-        for (const boardId in ans.boards) {
-            totals[boardId] = { hours: 0, sessions: new Set() };
-        }
-
-        for (const record of ans.records) {
-            const boardId = record.boardId;
-            if (boardId === undefined) {
-                continue;
-            }
-            const total = totals[boardId];
-            // A session pointing at a board the file does not contain keeps
-            // its dangling `boardId`: History renders it as `Unknown`.
-            if (total === undefined) {
-                continue;
-            }
-
-            total.hours += record.spentTimeInHour ?? 0;
-            total.sessions.add(record._id);
-        }
-
-        for (const boardId in ans.boards) {
-            const board = ans.boards[boardId];
-            board.spentHours = roundHours(totals[boardId].hours);
-            board.relatedSessions = Array.from(totals[boardId].sessions);
-        }
-    }
-
-    private setRecordMap(ans: SourceData) {
-        this.recordMap = {};
-        for (const record of ans.records) {
-            this.recordMap[record._id] = record;
-        }
-    }
-
-    private mergeRecords(ans: SourceData, records: PomodoroRecord[]) {
-        const seen = ans.records.reduce((set, cur) => {
-            set.add(cur._id);
-            return set;
-        }, new Set());
-
-        for (const record of records) {
-            if (seen.has(record._id)) {
-                continue;
-            }
-
-            ans.records.push(record);
-        }
-
-        ans.records.sort((a, b) => a.startTime - b.startTime);
-    }
-
-    private mergeCards(ans: SourceData, cards: CardsState) {
-        for (const cardId in cards) {
-            const aCard = ans.cards[cardId];
-            const bCard = cards[cardId];
-            if (!aCard) {
-                ans.cards[cardId] = bCard;
-            } else {
-                ans.cards[cardId] = this.mergeCard(aCard, bCard);
-            }
-        }
-    }
-
-    private mergeCard(ans: Card, b: Card) {
-        if (ans._id !== b._id) {
-            throw new Error('Merge Card: a and b must have the same id');
-        }
-
-        if (b.spentTimeInHour.actual > ans.spentTimeInHour.actual) {
-            ans.content = b.content;
-            ans.title = b.title;
-        }
-
-        if (b.labels !== undefined) {
-            ans.labels = b.labels;
-        }
-
-        // keep the latest completion so the "Last completed" stamp survives
-        // imports from machines where the card was finished more recently
-        if (b.completedTime !== undefined) {
-            if (ans.completedTime === undefined || b.completedTime > ans.completedTime) {
-                ans.completedTime = b.completedTime;
-            }
-        }
-
-        const sessions = new Set(ans.sessionIds);
-        for (const sess of b.sessionIds) {
-            if (!sessions.has(sess)) {
-                sessions.add(sess);
-                ans.spentTimeInHour.actual += this.recordMap[sess]?.spentTimeInHour ?? 0;
-            }
-        }
-
-        ans.sessionIds = Array.from(sessions);
-        return ans;
-    }
-
-    private mergeLists(ans: SourceData, lists: ListsState) {
-        for (const listId in lists) {
-            const bList = lists[listId];
-            const aList = ans.lists[listId];
-            if (!aList) {
-                ans.lists[listId] = this.cloneList(bList);
-            } else {
-                ans.lists[listId] = this.mergeList(aList, bList);
-            }
-        }
-    }
-
-    private cloneList(list: List) {
-        list = cloneDeep(list);
         const cards: string[] = [];
-        for (const id of list.cards) {
-            if (this.cardLastMove[id]?.toListId === list._id) {
+        const add = (id: string) => {
+            if (cards.includes(id)) {
+                return;
+            }
+            if (!knownCardIds.has(id)) {
+                // Preserve dangling local/import list references untouched.
                 cards.push(id);
-            } else {
-                this.setCardPossibleList(id, list);
+                return;
+            }
+            if (assigned.has(id)) {
+                cards.push(id);
+            }
+        };
+        for (const id of unique([...(preferred ?? []), ...(secondary ?? [])])) {
+            add(id);
+        }
+        for (const cardId of includedCardIds) {
+            if (assigned.has(cardId)) {
+                add(cardId);
             }
         }
-
-        list.cards = cards;
-        return list;
+        base.cards = cards;
+        mergedLists[listId] = base;
     }
 
-    private mergeList(ans: List, b: List): List {
-        const aSet = new Set(ans.cards);
-        const bSet = new Set(b.cards);
-        const cards: string[] = [];
-        ans.title = b.title;
-        for (const id of aSet) {
-            if (bSet.has(id)) {
-                cards.push(id);
-            } else {
-                if (this.cardLastMove[id]?.toListId === ans._id) {
-                    cards.push(id);
+    // 3. Boards: fields, list unions, deterministic non-conflicting metadata.
+    const mergedBoards: KanbanBoardState = {};
+    for (const boardId of includedBoardIds) {
+        const left = local.boards?.[boardId];
+        const right = imported.boards?.[boardId];
+        const base = cloneDeep((left ?? right) as KanbanBoard);
+        if (left && right) {
+            for (const field of BOARD_FIELDS) {
+                const leftValue = boardFieldValue(left, field);
+                const rightValue = boardFieldValue(right, field);
+                if (same(leftValue, rightValue)) {
+                    continue;
+                }
+                const value =
+                    pick(`board-field:${boardId}:${field}`) === 'import' ? rightValue : leftValue;
+                if (value === undefined) {
+                    delete (base as any)[field];
                 } else {
-                    this.setCardPossibleList(id, ans);
+                    (base as any)[field] = cloneDeep(value);
+                }
+            }
+            if (
+                right.createdTime !== undefined &&
+                (left.createdTime === undefined || right.createdTime < left.createdTime)
+            ) {
+                base.createdTime = right.createdTime;
+            }
+            const leftVisit = left.lastVisitTime;
+            const rightVisit = right.lastVisitTime;
+            if (leftVisit === undefined) {
+                if (rightVisit !== undefined) {
+                    base.lastVisitTime = rightVisit;
+                }
+            } else if (rightVisit !== undefined && rightVisit > leftVisit) {
+                base.lastVisitTime = rightVisit;
+            }
+            // `hidden` is a local view preference; existing boards keep local.
+            if (left.hidden === undefined) {
+                delete (base as any).hidden;
+            } else {
+                base.hidden = left.hidden;
+            }
+            const keepListRef = (id: string) =>
+                includedListSet.has(id) ||
+                (local.lists?.[id] === undefined && imported.lists?.[id] === undefined);
+            base.lists = unique([...(left.lists ?? []), ...(right.lists ?? [])]).filter(
+                keepListRef
+            );
+        } else if (left) {
+            base.lists = unique(left.lists ?? []).filter(
+                (id) =>
+                    includedListSet.has(id) ||
+                    (local.lists?.[id] === undefined && imported.lists?.[id] === undefined)
+            );
+        } else if (right) {
+            base.lists = unique(right.lists ?? []).filter(
+                (id) =>
+                    includedListSet.has(id) ||
+                    (local.lists?.[id] === undefined && imported.lists?.[id] === undefined)
+            );
+        }
+        mergedBoards[boardId] = base;
+    }
+
+    const boardOfList = new Map<string, string>();
+    for (const boardId of includedBoardIds) {
+        for (const listId of mergedBoards[boardId].lists ?? []) {
+            if (includedListSet.has(listId) && !boardOfList.has(listId)) {
+                boardOfList.set(listId, boardId);
+            }
+        }
+    }
+
+    // 4. Session records: field/board decisions and ownership.
+    const mergedRecordMap: { [id: string]: PomodoroRecord } = {};
+    const finalOwner = new Map<string, string | null>();
+    for (const recordId of recordIds) {
+        const left = localRecordMap[recordId];
+        const right = importedRecordMap[recordId];
+        let base: PomodoroRecord;
+        if (left && right) {
+            const differing = differingSessionFields(left, right);
+            const side =
+                differing.length > 0 && pick(`session-field:${recordId}`) === 'import'
+                    ? 'import'
+                    : 'local';
+            base = cloneDeep(side === 'import' ? right : left);
+        } else {
+            base = cloneDeep((left ?? right) as PomodoroRecord);
+        }
+
+        const leftOwner = localBinding.get(recordId) ?? null;
+        const rightOwner = importedBinding.get(recordId) ?? null;
+        let bindingConflictSide: MergeChoice | undefined;
+        let owner: string | null;
+        if (left && right) {
+            if (leftOwner !== rightOwner) {
+                bindingConflictSide = pick(`session-binding:${recordId}`);
+                owner = bindingConflictSide === 'import' ? rightOwner : leftOwner;
+            } else {
+                owner = leftOwner;
+            }
+        } else if (left) {
+            owner = leftOwner;
+        } else {
+            owner = rightOwner;
+        }
+        if (owner !== null && !includedCardSet.has(owner)) {
+            owner = null;
+        }
+        finalOwner.set(recordId, owner);
+
+        const ownerPlacement = owner === null ? null : (finalPlacement.get(owner) ?? null);
+        const ownerBoard = ownerPlacement === null ? undefined : boardOfList.get(ownerPlacement);
+        if (ownerBoard !== undefined) {
+            base.boardId = ownerBoard;
+        } else if (left && right) {
+            if (bindingConflictSide !== undefined) {
+                if (owner === null) {
+                    // The chosen side is "unbound": keep that side's project.
+                    const chosen = bindingConflictSide === 'import' ? right : left;
+                    if (chosen.boardId === undefined || chosen.boardId === '') {
+                        delete base.boardId;
+                    } else {
+                        base.boardId = chosen.boardId;
+                    }
+                }
+            } else if (leftOwner === null && rightOwner === null) {
+                if (same(left.boardId, right.boardId)) {
+                    if (left.boardId === undefined || left.boardId === '') {
+                        delete base.boardId;
+                    } else {
+                        base.boardId = left.boardId;
+                    }
+                } else {
+                    const side = pick(`session-board:${recordId}`);
+                    const value = side === 'import' ? right.boardId : left.boardId;
+                    if (value === undefined || value === '') {
+                        delete base.boardId;
+                    } else {
+                        base.boardId = value;
+                    }
+                }
+            } else if (left.boardId === undefined || left.boardId === '') {
+                delete base.boardId;
+            } else {
+                base.boardId = left.boardId;
+            }
+        } else if (base.boardId === undefined || base.boardId === '') {
+            delete base.boardId;
+        }
+        mergedRecordMap[recordId] = base;
+    }
+
+    // 5. Cards: field decisions, final session ownership and actual hours.
+    const ownedByCard = new Map<string, string[]>();
+    for (const recordId of recordIds) {
+        const owner = finalOwner.get(recordId) ?? null;
+        if (owner === null) {
+            continue;
+        }
+        if (!ownedByCard.has(owner)) {
+            ownedByCard.set(owner, []);
+        }
+        ownedByCard.get(owner)!.push(recordId);
+    }
+
+    const mergedCards: CardsState = {};
+    for (const cardId of includedCardIds) {
+        const left = local.cards?.[cardId];
+        const right = imported.cards?.[cardId];
+        const base = cloneDeep((left ?? right) as Card);
+        if (left && right) {
+            for (const field of CARD_FIELDS) {
+                const leftValue = cardFieldValue(left, field);
+                const rightValue = cardFieldValue(right, field);
+                if (same(leftValue, rightValue)) {
+                    continue;
+                }
+                const value =
+                    pick(`card-field:${cardId}:${field}`) === 'import' ? rightValue : leftValue;
+                if (field === 'estimated') {
+                    base.spentTimeInHour = {
+                        ...base.spentTimeInHour,
+                        estimated: value as number,
+                    };
+                } else if (value === undefined) {
+                    delete (base as any)[field];
+                } else {
+                    (base as any)[field] = cloneDeep(value);
                 }
             }
         }
-
-        for (const id of bSet) {
-            if (!aSet.has(id)) {
-                if (this.cardLastMove[id]?.toListId === ans._id) {
-                    cards.push(id);
-                } else {
-                    this.setCardPossibleList(id, ans);
-                }
+        const baseSessionOrder = unique([
+            ...(left?.sessionIds ?? []),
+            ...(right?.sessionIds ?? []),
+        ]);
+        const owned = ownedByCard.get(cardId) ?? [];
+        const ownedSet = new Set(owned);
+        const resultSessionIds: string[] = [];
+        const pushSession = (id: string) => {
+            if (!resultSessionIds.includes(id)) {
+                resultSessionIds.push(id);
+            }
+        };
+        for (const id of baseSessionOrder) {
+            if (ownedSet.has(id)) {
+                pushSession(id);
+                continue;
+            }
+            const known = localRecordMap[id] !== undefined || importedRecordMap[id] !== undefined;
+            if (!known) {
+                // Keep dangling session references: import never cleans them.
+                pushSession(id);
+            } else if (!includedRecordSet.has(id) && localRecordMap[id] === undefined) {
+                // An explicitly skipped imported-only session must not stay
+                // referenced by a freshly added card.
+                continue;
             }
         }
-
-        ans.cards = cards;
-        cards.forEach((x) => {
-            this.seenCards.add(x);
-        });
-        return ans;
-    }
-
-    private setCardPossibleList(id: string, ans: List) {
-        if (!this.maybeBelongTo[id]) {
-            this.maybeBelongTo[id] = [];
+        for (const id of owned) {
+            pushSession(id);
         }
-
-        this.maybeBelongTo[id].push(ans._id);
+        base.sessionIds = resultSessionIds;
+        let actual = 0;
+        for (const id of resultSessionIds) {
+            const record = mergedRecordMap[id];
+            if (record) {
+                actual += record.spentTimeInHour ?? 0;
+            }
+        }
+        base.spentTimeInHour = {
+            estimated: base.spentTimeInHour?.estimated ?? 0,
+            actual,
+        };
+        mergedCards[cardId] = base;
     }
 
-    private clear() {
-        this.recordMap = {};
-        this.seenCards.clear();
-        this.cardLastMove = {};
+    // 6. Derived board totals from the final sessions.
+    const totals: { [boardId: string]: { hours: number; sessions: Set<string> } } = {};
+    for (const boardId of includedBoardIds) {
+        totals[boardId] = { hours: 0, sessions: new Set() };
     }
+    for (const recordId of recordIds) {
+        const record = mergedRecordMap[recordId];
+        const boardId = record.boardId;
+        if (boardId === undefined) {
+            continue;
+        }
+        const total = totals[boardId];
+        if (total === undefined) {
+            continue;
+        }
+        total.hours += record.spentTimeInHour ?? 0;
+        total.sessions.add(record._id);
+    }
+    for (const boardId of includedBoardIds) {
+        const board = mergedBoards[boardId];
+        board.spentHours = roundHours(totals[boardId].hours);
+        board.relatedSessions = Array.from(totals[boardId].sessions);
+    }
+
+    const records = recordIds
+        .map((id) => mergedRecordMap[id])
+        .sort((a, b) => a.startTime - b.startTime);
+
+    return {
+        merged: {
+            boards: mergedBoards,
+            cards: mergedCards,
+            lists: mergedLists,
+            records,
+            move: mergeMoves(local.move ?? [], imported.move ?? []),
+        },
+        rehomed: [],
+    };
 }
 
 export function travelCards(boardId: string, data: SourceData, callback: (card: Card) => void) {

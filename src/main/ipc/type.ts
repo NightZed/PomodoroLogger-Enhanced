@@ -1,5 +1,5 @@
 import type { BaseResult } from 'get-windows';
-import { SourceData } from '../../shared/dataMerger/dataMerger';
+import type { MergeChoices, MergePreview, SourceData } from '../../shared/dataMerger/dataMerger';
 import type { ExportMeta } from '../../shared/dataTransfer/payload';
 import type { ValidationIssue } from '../../shared/dataTransfer/validate';
 import type { ImportSummary } from '../../shared/dataTransfer/importSummary';
@@ -49,7 +49,14 @@ export enum IpcEventName {
     CheckUpdate = 'check-update',
     InstallUpdate = 'install-update',
     ExportData = 'exportData',
+    /** Replaces all data with the selected export file. */
     ImportData = 'importData',
+    /** Reads and validates a file and returns the merge conflicts to choose. */
+    PreviewMergeData = 'previewMergeData',
+    /** Applies the merge with the user's choices for one preview token. */
+    ApplyMergeData = 'applyMergeData',
+    /** Drops a pending merge preview when the conflict dialog is cancelled. */
+    CancelMergeData = 'cancelMergeData',
     /** Cascade-deletes cards/lists/boards and their derived rows in one transaction. */
     DeleteKanbanItems = 'deleteKanbanItems',
     /** Applies a batch of session edits (project / card / delete) in one transaction. */
@@ -398,6 +405,20 @@ export type ImportResult =
     | { status: 'invalid'; issues: ValidationIssue[] }
     | { status: 'imported'; summary: ImportSummary; meta: ExportMeta };
 
+export type PreviewMergeResult =
+    | { status: 'cancelled' }
+    | { status: 'invalid'; issues: ValidationIssue[] }
+    | { status: 'ready'; token: string; preview: MergePreview; meta: ExportMeta };
+
+export interface ApplyMergePayload {
+    token: string;
+    choices: MergeChoices;
+}
+
+export interface CancelMergePayload {
+    token: string;
+}
+
 /**
  * The complete surface exposed to the renderer by `src/main/preload.ts`.
  *
@@ -428,6 +449,9 @@ export type ExposedAPI = {
     readonly initialLanguage?: InitialLanguageSetting;
 
     [IpcEventName.ImportData](): Promise<ImportResult>;
+    [IpcEventName.PreviewMergeData](): Promise<PreviewMergeResult>;
+    [IpcEventName.ApplyMergeData](payload: ApplyMergePayload): Promise<ImportResult>;
+    [IpcEventName.CancelMergeData](payload: CancelMergePayload): Promise<void>;
     [IpcEventName.DeleteKanbanItems](
         payload: DeleteKanbanItemsPayload
     ): Promise<KanbanDeletionResult>;
@@ -576,22 +600,30 @@ export type DesktopSourceInfo = {
 };
 
 export enum WorkerMessageType {
-    MergeData = 'MergeData',
+    PreviewMerge = 'PreviewMerge',
+    ApplyMerge = 'ApplyMerge',
     AggregateHistory = 'AggregateHistory',
 }
 
 export type WorkerMessagePayload = {
-    [WorkerMessageType.MergeData]: {
-        source: 'local' | SourceData;
+    [WorkerMessageType.PreviewMerge]: {
+        local: SourceData;
         external: SourceData;
+    };
+    [WorkerMessageType.ApplyMerge]: {
+        local: SourceData;
+        external: SourceData;
+        choices: MergeChoices;
     };
     [WorkerMessageType.AggregateHistory]: HistoryData;
 };
 
 export type WorkerResponsePayload = {
-    [WorkerMessageType.MergeData]: {
+    [WorkerMessageType.PreviewMerge]: {
+        preview: MergePreview;
+    };
+    [WorkerMessageType.ApplyMerge]: {
         merged: SourceData;
-        /** Cards the merge put back into a list a move record pointed at. */
         rehomed: { cardId: string; listId: string }[];
     };
     [WorkerMessageType.AggregateHistory]: AggPomodoroInfo;

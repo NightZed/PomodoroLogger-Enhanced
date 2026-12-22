@@ -10,10 +10,13 @@ import {
 } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import {
+    ApplyMergePayload,
+    CancelMergePayload,
     DesktopSourceInfo,
     ExportResult,
     ImportResult,
     IpcEventName,
+    PreviewMergeResult,
     RendererDataFailurePayload,
     RendererErrorPayload,
     WindowDragPhase,
@@ -25,6 +28,7 @@ import { sendWorkerMessage } from '../worker/fork';
 import { promisify } from 'util';
 import { readFile, writeFile } from 'fs';
 import * as path from 'path';
+import { randomUUID } from 'crypto';
 import notifyIcon from '../../res/icon.png';
 import { writeAllFile } from '../io/write';
 import {
@@ -50,6 +54,8 @@ import {
 } from '../../shared/dataTransfer/payload';
 import { validateSourceData } from '../../shared/dataTransfer/validate';
 import { analyzeImport, buildImportLogGroups } from '../../shared/dataTransfer/importSummary';
+import type { ExportMeta } from '../../shared/dataTransfer/payload';
+import type { SourceData } from '../../shared/dataMerger/dataMerger';
 import { initializeDbIpc } from '../db/ipc';
 import { openExternalUrl } from '../openExternal';
 import { openDataDir } from '../openDataDir';
@@ -79,6 +85,8 @@ import {
     assertUnassignedSessionsQuery,
     assertCardSessionsQuery,
     assertProjectlessSessionsQuery,
+    assertApplyMergePayload,
+    assertCancelMergePayload,
     assertOneOf,
 } from './validate';
 import type { Validator } from './validate';
@@ -252,7 +260,127 @@ export function handleCommand(
     });
 }
 
+interface PickedImport {
+    status: 'ok';
+    data: SourceData;
+    meta: ExportMeta;
+    fileName: string;
+    bytes: number;
+}
+
+interface PendingMerge {
+    token: string;
+    local: SourceData;
+    external: SourceData;
+    meta: ExportMeta;
+    fileName: string;
+    bytes: number;
+}
+
+let pendingMerge: PendingMerge | undefined;
+
+async function pickImportFile(
+    operation: 'import' | 'merge'
+): Promise<
+    | { status: 'cancelled' }
+    | { status: 'invalid'; issues: { path: string; message: string }[] }
+    | PickedImport
+> {
+    const selection = await showOpenFileDialog(
+        {
+            filters: [
+                {
+                    name: m('native.fileFilter.json'),
+                    extensions: ['json'],
+                },
+                {
+                    name: m('native.fileFilter.allFiles'),
+                    extensions: ['*'],
+                },
+            ],
+            properties: ['openFile'],
+        },
+        'import'
+    );
+    if (selection.canceled || selection.filePaths.length === 0) {
+        return { status: 'cancelled' };
+    }
+
+    const dataPath = selection.filePaths[0];
+    const fileName = path.basename(dataPath);
+    const content = await promisify(readFile)(dataPath, { encoding: 'utf-8' });
+    const bytes = Buffer.byteLength(content, 'utf-8');
+
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(content);
+    } catch (e) {
+        log(
+            'data',
+            'warn',
+            `${operation} refused (not JSON) file="${fileName}" bytes=${bytes}`,
+            (e as Error).message
+        );
+        return {
+            status: 'invalid',
+            issues: [
+                {
+                    path: '',
+                    message: m('native.importNotJson', (e as Error).message),
+                },
+            ],
+        };
+    }
+
+    const { data: raw, meta } = unwrapImportPayload(parsed);
+    const validation = validateSourceData(raw, getMainLanguage());
+    if (!validation.ok) {
+        logIssueChunks(
+            'warn',
+            `${operation} refused (validation) file="${fileName}" bytes=${bytes} issues=${validation.total}`,
+            validation.recordedIssues
+        );
+        return { status: 'invalid', issues: validation.issues };
+    }
+
+    return { status: 'ok', data: validation.data, meta, fileName, bytes };
+}
+
+function logImportCompletion(
+    operation: 'import' | 'merge',
+    data: SourceData,
+    rehomed: { cardId: string; listId: string }[],
+    fileName: string,
+    bytes: number
+) {
+    const summary = analyzeImport(data, rehomed);
+    const { counts } = summary;
+    const stats = [
+        `records=${data.records.length}`,
+        `move=${data.move.length}`,
+        `cards=${Object.keys(data.cards).length}`,
+        `lists=${Object.keys(data.lists).length}`,
+        `boards=${Object.keys(data.boards).length}`,
+        `orphanCards=${counts.cardsOutsideLists}`,
+        `deadMoves=${counts.deadMoves}`,
+        `danglingSessions=${counts.danglingSessions}`,
+        `unknownBoard=${counts.unknownBoard}`,
+        `noBoard=${counts.noBoard}`,
+        `rehomed=${counts.rehomed}`,
+    ].join(' ');
+    log('data', 'info', `${operation} completed file="${fileName}" bytes=${bytes} ${stats}`);
+    for (const group of buildImportLogGroups(data, rehomed, (time) =>
+        formatTimestamp(new Date(time))
+    )) {
+        const lines =
+            group.more > 0 ? [...group.lines, `${group.more} more not shown`] : group.lines;
+        logLineChunks('info', group.title, lines);
+    }
+    return summary;
+}
+
 export function initialize() {
+    pendingMerge = undefined;
     initializeDbIpc(isTrustedSender);
     handle(IpcEventName.ActiveWin, activeWin);
     handle(
@@ -638,123 +766,90 @@ export function initialize() {
     });
 
     handle(IpcEventName.ImportData, async (): Promise<ImportResult> => {
-        const selection = await showOpenFileDialog(
-            {
-                filters: [
-                    {
-                        name: m('native.fileFilter.json'),
-                        extensions: ['json'],
-                    },
-                    {
-                        name: m('native.fileFilter.allFiles'),
-                        extensions: ['*'],
-                    },
-                ],
-                properties: ['openFile'],
-            },
-            'import'
-        );
-        if (selection.canceled || selection.filePaths.length === 0) {
-            return { status: 'cancelled' };
+        const picked = await pickImportFile('import');
+        if (picked.status !== 'ok') {
+            return picked;
         }
 
-        const dataPath = selection.filePaths[0];
-        // Only the file name reaches the log: a full path carries the user
-        // name, and these files are meant to be attached to a public report.
-        const fileName = path.basename(dataPath);
-        const content = await promisify(readFile)(dataPath, { encoding: 'utf-8' });
-        const bytes = Buffer.byteLength(content, 'utf-8');
-
-        let parsed: unknown;
-        try {
-            parsed = JSON.parse(content);
-        } catch (e) {
-            // Not being JSON at all is the most common way to pick the wrong
-            // file, and it deserves the same "here is what is wrong" dialog as
-            // a file that is JSON but not a data file.
-            log(
-                'data',
-                'warn',
-                `import refused (not JSON) file="${fileName}" bytes=${bytes}`,
-                (e as Error).message
-            );
-            return {
-                status: 'invalid',
-                issues: [
-                    {
-                        path: '',
-                        message: m('native.importNotJson', (e as Error).message),
-                    },
-                ],
-            };
-        }
-
-        const { data: raw, meta } = unwrapImportPayload(parsed);
-        const validation = validateSourceData(raw, getMainLanguage());
-        if (!validation.ok) {
-            // Nothing has been touched at this point -- not the databases, not
-            // the backup -- so refusing the file costs the user nothing but a
-            // chance to fix it. The dialog stops at 20 findings; every recorded
-            // one goes to data.log so the file can be attached to a report.
-            logIssueChunks(
-                'warn',
-                `import refused (validation) file="${fileName}" bytes=${bytes} issues=${validation.total}`,
-                validation.recordedIssues
-            );
-            return { status: 'invalid', issues: validation.issues };
-        }
-
-        // Read once: this snapshot feeds both the merge (as the current state)
-        // and the pre-import backup writeAllFile produces, so the sessions
-        // table is not parsed a second time just for the backup.
+        // Read once: this snapshot is the pre-replace backup writeAllFile writes.
         const source = await readAllData();
+        await writeAllFile(picked.data, source);
 
-        const merged = await sendWorkerMessage({
-            type: WorkerMessageType.MergeData,
-            payload: {
-                external: validation.data,
-                source,
-            },
-        });
-
-        await writeAllFile(merged.payload.merged, source);
-
-        // Import never repairs anything: a card no list names, a move whose
-        // endpoint is gone and a card naming a dead session all land in the
-        // database unchanged, and the data check cleans them up. Counting on
-        // the merged result is what makes these numbers match what that check
-        // will report a minute later -- and what makes the old "will be
-        // dropped" warnings unnecessary, since nothing is dropped here.
-        const summary = analyzeImport(merged.payload.merged, merged.payload.rehomed);
-        const { counts } = summary;
-        const stats = [
-            `records=${merged.payload.merged.records.length}`,
-            `move=${merged.payload.merged.move.length}`,
-            `cards=${Object.keys(merged.payload.merged.cards).length}`,
-            `lists=${Object.keys(merged.payload.merged.lists).length}`,
-            `boards=${Object.keys(merged.payload.merged.boards).length}`,
-            `orphanCards=${counts.cardsOutsideLists}`,
-            `deadMoves=${counts.deadMoves}`,
-            `danglingSessions=${counts.danglingSessions}`,
-            `unknownBoard=${counts.unknownBoard}`,
-            `noBoard=${counts.noBoard}`,
-            `rehomed=${counts.rehomed}`,
-        ].join(' ');
-        log('data', 'info', `import completed file="${fileName}" bytes=${bytes} ${stats}`);
-
-        // One block per group, 4-space detail lines, at most 500 lines each.
-        for (const group of buildImportLogGroups(
-            merged.payload.merged,
-            merged.payload.rehomed,
-            (time) => formatTimestamp(new Date(time))
-        )) {
-            const lines =
-                group.more > 0 ? [...group.lines, `${group.more} more not shown`] : group.lines;
-            logLineChunks('info', group.title, lines);
-        }
-
-        return { status: 'imported', summary, meta };
+        const summary = logImportCompletion(
+            'import',
+            picked.data,
+            [],
+            picked.fileName,
+            picked.bytes
+        );
+        return { status: 'imported', summary, meta: picked.meta };
     });
+
+    handle(IpcEventName.PreviewMergeData, async (): Promise<PreviewMergeResult> => {
+        const picked = await pickImportFile('merge');
+        if (picked.status !== 'ok') {
+            return picked;
+        }
+        const source = await readAllData();
+        const preview = await sendWorkerMessage({
+            type: WorkerMessageType.PreviewMerge,
+            payload: { local: source, external: picked.data },
+        });
+        const token = randomUUID();
+        pendingMerge = {
+            token,
+            local: source,
+            external: picked.data,
+            meta: picked.meta,
+            fileName: picked.fileName,
+            bytes: picked.bytes,
+        };
+        return {
+            status: 'ready',
+            token,
+            preview: preview.payload.preview,
+            meta: picked.meta,
+        };
+    });
+
+    handle(
+        IpcEventName.ApplyMergeData,
+        async (payload: ApplyMergePayload): Promise<ImportResult> => {
+            if (!pendingMerge || pendingMerge.token !== payload.token) {
+                throw new Error('Merge preview expired; choose the file again');
+            }
+            const pending = pendingMerge;
+            const merged = await sendWorkerMessage({
+                type: WorkerMessageType.ApplyMerge,
+                payload: {
+                    local: pending.local,
+                    external: pending.external,
+                    choices: payload.choices,
+                },
+            });
+            await writeAllFile(merged.payload.merged, pending.local);
+            const summary = logImportCompletion(
+                'merge',
+                merged.payload.merged,
+                merged.payload.rehomed ?? [],
+                pending.fileName,
+                pending.bytes
+            );
+            pendingMerge = undefined;
+            return { status: 'imported', summary, meta: pending.meta };
+        },
+        [assertApplyMergePayload]
+    );
+
+    handle(
+        IpcEventName.CancelMergeData,
+        async (payload: CancelMergePayload) => {
+            if (pendingMerge?.token === payload.token) {
+                pendingMerge = undefined;
+            }
+        },
+        [assertCancelMergePayload]
+    );
     handle(
         IpcEventName.DeleteKanbanItems,
         (payload: DeleteKanbanItemsPayload) => deleteKanbanItems(payload),

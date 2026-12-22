@@ -5,7 +5,8 @@
 ## 引用方向
 
 - `board.lists[] → list.cards[] → card.sessionIds[] → sessions._id`
-- `moves` 记录卡片在列表之间的位置（`fromListId` / `toListId`），导入靠它把卡片放回原列表。
+- `moves` 记录卡片在列表之间的历史位置（`fromListId` / `toListId`），用于旧卡片完成时间回填与日志计数；导入合并的位置由用户在冲突弹窗选择，不再靠 `move` 链自动放回。
+- 设置页有两个入口：「导入数据」用所选文件**替换**当前全部数据；「合并数据」先预览冲突并由用户选择后再写入。合并模式只增整体实体（本地独有保留），仅导入侧存在的看板/列表/卡片/番茄按组默认并入且可整组跳过。
 - 卡片**没有** `boardId`，项目归属来自 `list.cards → board.lists`；会话自己有 `boardId`（项目），卡片归属则由 `sessionIds` 反向引用。
 - 删除、合并、导入、修复都以这张图为约束：删一行不收回引用就会留下孤儿，而孤儿正是每次导入都要重播的警告来源。
 
@@ -61,7 +62,7 @@
 `moveCardToBoard(cardId, targetListId)`：
 
 1. 校验源/目标列表与看板；目标列表不能等于源列表。
-2. 从源列表移除、追加到目标列表末尾；写一条 `move`，否则导出再导入会被 `cloneList` 放回旧列表。
+2. 从源列表移除、追加到目标列表末尾；写一条 `move`，保留卡片移动历史（合并位置不依赖它自动裁决）。
 3. 目标列表是该板的 `doneList` 时盖 `completedTime`，移出保留原值。
 4. 对卡片里的每条会话：先从其他卡片解绑并扣减 `actual`，再改写 `boardId`。
 5. 跨板时按**会话**把时长和 id 从源板汇总移到目标板，不按卡片重算。
@@ -80,6 +81,30 @@ UI 是两步（选项目 → 选列表）共用一个 `AppModal`（`BoardListPic
 - 两个列表必须同板；只有一方能解析到看板时（旧数据）放行，避免拖不动。
 - 渲染层先乐观更新，成功后用事务返回的行整体覆盖；失败重新拉取并 toast，不做反向拼接。
 - `resolveDragIndexes` 由 reducer 与 thunk 共用：搜索过滤下的可见索引只换算一次。`toIndex` 是「移除后插入位置」，越界收敛到 `[0, length]`。
+
+## 导入合并（冲突选择）
+
+### 两个入口
+
+- **导入数据**（`IpcEventName.ImportData`）：校验文件后直接替换五张表，写之前仍生成备份；不走合并器，也不产生合并冲突。
+- **合并数据**（`PreviewMergeData` → 冲突弹窗 → `ApplyMergeData` / `CancelMergeData`）：预览阶段只读不写库；用户确认所有冲突后主进程才按选择生成最终数据并整库写入。
+
+### 合并规则
+
+- 整体实体：本地独有的保留、不删除；仅导入侧独有的按看板/列表/卡片/番茄四组默认并入，用户可整组跳过（卡片跳过会从列表移除，列表跳过会从看板移除，番茄跳过不让新卡片引用）。
+- 两边都有的实体，所有可见差异都是冲突，由用户逐项选本地或导入侧：
+  - 卡片位置（含未放入列表）；
+  - 卡片字段 `title` / `content` / `estimated` / `labels` / `createdTime` / `completedTime`；
+  - 番茄挂卡归属（含一边未挂卡）；
+  - 已有番茄除 `_id` / `boardId` 外的字段；
+  - 未挂卡番茄的 `boardId`；
+  - 列表标题、两边共有卡片的列表内顺序；
+  - 看板 `name` / `description` / `doneList` / `focusedList` / `cardView` / `pin` / `distractionList`。
+- 看板 `createdTime` 取较早值、`lastVisitTime` 取较大值、`hidden` 保留本地；看板 `lists` 取并集并按用户选择过滤被跳过的列表。
+- 合并结果中一个番茄最多归属一张卡（新合并产生的引用按用户选择唯一归属）；卡片 `spentTimeInHour.actual` 按最终 `sessionIds` 与合并后会话记录重新求和。
+- 跨看板移动卡片（或用户在位置冲突中选择了另一看板的列表）后，卡片上仍存在的会话 `boardId` 跟随卡片最终所在看板；最后 `setBoardInfo` 按最终会话记录重算每个看板的 `spentHours` / `relatedSessions`。
+- `move` 行按 `cardId + fromListId + toListId + time` 整行去重取并集，按时间升序（同时刻用固定字典序），不再做链式丢弃；不再自动产生 `rehomed`（保留字段为兼容报告显示）。
+- 渲染层冲突弹窗按类别显示，每条冲突提供本地/导入文件单选与类别批量按钮；未决定完所有必选冲突前确认按钮禁用，取消调用 `CancelMergeData` 且不改数据。
 
 ## 按天管理、未挂卡面板与选择器
 

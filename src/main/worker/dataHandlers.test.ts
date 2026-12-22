@@ -1,5 +1,5 @@
 import { WorkerMessageType } from '../ipc/type';
-import { handleAggregateHistory } from './dataHandlers';
+import { handleAggregateHistory, handleApplyMerge, handlePreviewMerge } from './dataHandlers';
 
 describe('history aggregation worker', () => {
     it('parses raw apps JSON and returns the same aggregate shape', async () => {
@@ -95,5 +95,57 @@ describe('history aggregation worker', () => {
 
         expect(result.total).toEqual({ count: 1, usedTime: 1 });
         expect(result.timeSpent?.appData).toEqual([]);
+    });
+
+    it('previews merge conflicts and applies the chosen side inside the worker', async () => {
+        const base = {
+            boards: {},
+            lists: {},
+            cards: {},
+            records: [],
+            move: [],
+        };
+        const local = {
+            ...base,
+            cards: {
+                c: {
+                    _id: 'c',
+                    title: 'Local',
+                    content: '',
+                    sessionIds: [],
+                    spentTimeInHour: { estimated: 0, actual: 0 },
+                },
+            },
+        };
+        const external = {
+            ...base,
+            cards: {
+                c: {
+                    _id: 'c',
+                    title: 'Imported',
+                    content: '',
+                    sessionIds: [],
+                    spentTimeInHour: { estimated: 0, actual: 0 },
+                },
+            },
+        };
+
+        const preview = await handlePreviewMerge({
+            type: WorkerMessageType.PreviewMerge,
+            payload: { local, external },
+        });
+        expect(preview.preview.conflicts.map((conflict) => conflict.id)).toEqual([
+            'card-field:c:title',
+        ]);
+
+        const applied = await handleApplyMerge({
+            type: WorkerMessageType.ApplyMerge,
+            payload: {
+                local,
+                external,
+                choices: { 'card-field:c:title': 'import' },
+            },
+        });
+        expect(applied.merged.cards.c.title).toBe('Imported');
     });
 });

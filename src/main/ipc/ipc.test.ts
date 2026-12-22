@@ -609,16 +609,25 @@ describe('main/ipc', () => {
             expect(call?.[3]).toContain('records');
         });
 
-        it('merges a valid import and returns the summary counts', async () => {
-            const file = tempFile('valid', JSON.stringify(emptyData));
+        it('replaces all data with a valid import and returns the summary counts', async () => {
+            const importedData = {
+                ...emptyData,
+                records: [
+                    {
+                        _id: 'r1',
+                        apps: {},
+                        spentTimeInHour: 1,
+                        switchTimes: 0,
+                        startTime: 1000,
+                    },
+                ],
+            };
+            const file = tempFile('valid', JSON.stringify(importedData));
             (dialog.showOpenDialog as jest.Mock).mockResolvedValue({
                 canceled: false,
                 filePaths: [file],
             });
             (readAllData as jest.Mock).mockResolvedValue(emptyData);
-            (sendWorkerMessage as jest.Mock).mockResolvedValue({
-                payload: { merged: emptyData, rehomed: [] },
-            });
 
             const result = await handlers['importData'](trustedEvent);
 
@@ -630,58 +639,162 @@ describe('main/ipc', () => {
                         deadMoves: 0,
                         danglingSessions: 0,
                         unknownBoard: 0,
-                        noBoard: 0,
+                        noBoard: 1,
                         rehomed: 0,
                     },
                 },
                 meta: {},
             });
-            expect(sendWorkerMessage).toHaveBeenCalledWith({
-                type: expect.any(String),
-                payload: { external: emptyData, source: emptyData },
-            });
-            // The same snapshot feeds the merge and the pre-import backup.
-            expect(writeAllFile).toHaveBeenCalledWith(emptyData, emptyData);
+            expect(sendWorkerMessage).not.toHaveBeenCalled();
+            expect(writeAllFile).toHaveBeenCalledWith(importedData, emptyData);
 
             const call = (log as jest.Mock).mock.calls.find(([scope]) => scope === 'data');
             expect(call?.[1]).toBe('info');
             expect(call?.[2]).toContain('import completed');
-            expect(call?.[2]).toContain('orphanCards=0');
+            expect(call?.[2]).toContain('noBoard=1');
             expect(call?.[2]).toContain('rehomed=0');
         });
 
-        it('writes the unknown-project groups to data.log', async () => {
-            const file = tempFile('unknown', JSON.stringify(emptyData));
+        it('previews a merge without writing, then applies the choices and logs the result', async () => {
+            const file = tempFile('merge-valid', JSON.stringify(emptyData));
             (dialog.showOpenDialog as jest.Mock).mockResolvedValue({
                 canceled: false,
                 filePaths: [file],
             });
             (readAllData as jest.Mock).mockResolvedValue(emptyData);
-            (sendWorkerMessage as jest.Mock).mockResolvedValue({
-                payload: {
-                    merged: {
-                        ...emptyData,
-                        records: [
-                            {
-                                _id: 'r1',
-                                apps: {},
-                                spentTimeInHour: 0.5,
-                                switchTimes: 0,
-                                startTime: 1000,
-                            },
-                            {
-                                _id: 'r2',
-                                apps: {},
-                                spentTimeInHour: 0.25,
-                                switchTimes: 0,
-                                startTime: 2000,
-                                boardId: 'gone',
-                            },
-                        ],
+            const previewPayload = {
+                conflicts: [
+                    {
+                        id: 'card-field:c:title',
+                        kind: 'card-field',
+                        entityId: 'c',
+                        label: 'Card',
+                        field: 'title',
+                        local: 'Local',
+                        import: 'Imported',
                     },
-                    rehomed: [],
+                ],
+                optional: [],
+            };
+            (sendWorkerMessage as jest.Mock)
+                .mockResolvedValueOnce({ payload: { preview: previewPayload } })
+                .mockResolvedValueOnce({ payload: { merged: emptyData, rehomed: [] } });
+
+            const preview = await handlers['previewMergeData'](trustedEvent);
+
+            expect(preview).toMatchObject({
+                status: 'ready',
+                preview: previewPayload,
+                meta: {},
+            });
+            expect(typeof (preview as any).token).toBe('string');
+            expect(writeAllFile).not.toHaveBeenCalled();
+            expect(sendWorkerMessage).toHaveBeenCalledWith({
+                type: 'PreviewMerge',
+                payload: { local: emptyData, external: emptyData },
+            });
+
+            const token = (preview as any).token;
+            const applied = await handlers['applyMergeData'](trustedEvent, {
+                token,
+                choices: { 'card-field:c:title': 'import' },
+            });
+
+            expect(applied.status).toBe('imported');
+            expect(sendWorkerMessage).toHaveBeenLastCalledWith({
+                type: 'ApplyMerge',
+                payload: {
+                    local: emptyData,
+                    external: emptyData,
+                    choices: { 'card-field:c:title': 'import' },
                 },
             });
+            expect(writeAllFile).toHaveBeenCalledWith(emptyData, emptyData);
+            const call = (log as jest.Mock).mock.calls.find(
+                ([scope, , message]) =>
+                    scope === 'data' && String(message).includes('merge completed')
+            );
+            expect(call).toBeDefined();
+
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+            await expect(
+                handlers['applyMergeData'](trustedEvent, { token, choices: {} })
+            ).rejects.toThrow(/expired/i);
+            consoleError.mockRestore();
+        });
+
+        it('cancels a pending merge preview so its token cannot be applied', async () => {
+            const file = tempFile('merge-cancel', JSON.stringify(emptyData));
+            (dialog.showOpenDialog as jest.Mock).mockResolvedValue({
+                canceled: false,
+                filePaths: [file],
+            });
+            (readAllData as jest.Mock).mockResolvedValue(emptyData);
+            (sendWorkerMessage as jest.Mock).mockResolvedValueOnce({
+                payload: { preview: { conflicts: [], optional: [] } },
+            });
+
+            const preview = await handlers['previewMergeData'](trustedEvent);
+            const token = (preview as any).token;
+            await handlers['cancelMergeData'](trustedEvent, { token });
+
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+            await expect(
+                handlers['applyMergeData'](trustedEvent, { token, choices: {} })
+            ).rejects.toThrow(/expired/i);
+            consoleError.mockRestore();
+            expect(writeAllFile).not.toHaveBeenCalled();
+        });
+
+        it('refuses merge choices that are not local/import decisions', async () => {
+            const file = tempFile('merge-bad-choices', JSON.stringify(emptyData));
+            (dialog.showOpenDialog as jest.Mock).mockResolvedValue({
+                canceled: false,
+                filePaths: [file],
+            });
+            (readAllData as jest.Mock).mockResolvedValue(emptyData);
+            (sendWorkerMessage as jest.Mock).mockResolvedValueOnce({
+                payload: { preview: { conflicts: [], optional: [] } },
+            });
+            const preview = await handlers['previewMergeData'](trustedEvent);
+
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+            await expect(
+                handlers['applyMergeData'](trustedEvent, {
+                    token: (preview as any).token,
+                    choices: { 'x:y': 'mine' },
+                })
+            ).rejects.toThrow(/one of/);
+            consoleError.mockRestore();
+        });
+
+        it('writes the unknown-project groups to data.log', async () => {
+            const importedData = {
+                ...emptyData,
+                records: [
+                    {
+                        _id: 'r1',
+                        apps: {},
+                        spentTimeInHour: 0.5,
+                        switchTimes: 0,
+                        startTime: 1000,
+                    },
+                    {
+                        _id: 'r2',
+                        apps: {},
+                        spentTimeInHour: 0.25,
+                        switchTimes: 0,
+                        startTime: 2000,
+                        boardId: 'gone',
+                    },
+                ],
+            };
+            const file = tempFile('unknown', JSON.stringify(importedData));
+            (dialog.showOpenDialog as jest.Mock).mockResolvedValue({
+                canceled: false,
+                filePaths: [file],
+            });
+            (readAllData as jest.Mock).mockResolvedValue(emptyData);
 
             const result = await handlers['importData'](trustedEvent);
 

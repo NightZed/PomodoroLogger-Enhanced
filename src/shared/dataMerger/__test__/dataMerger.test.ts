@@ -1,9 +1,10 @@
-import { DataMerger, SourceData } from '../dataMerger';
+import type { SourceData } from '../dataMerger';
+import { mergeWithChoices, previewMerge } from '../dataMerger';
 import { case0 } from './case0';
 import { case1 } from './case1';
 import { case2 } from './case2';
 import { case3 } from './case3';
-import { Card, KanbanBoard } from '../../../renderer/components/Kanban/type';
+import type { Card, KanbanBoard } from '../../../renderer/components/Kanban/type';
 
 const emptyData = (board?: KanbanBoard): SourceData => ({
     boards: board ? { [board._id]: board } : {},
@@ -46,148 +47,164 @@ const cardWith = (completedTime?: number): Card => {
     return card;
 };
 
+const decision = (conflicts: { id: string }[], choice: 'local' | 'import') =>
+    Object.fromEntries(conflicts.map((conflict) => [conflict.id, choice]));
+
 describe('Data Merger', () => {
-    let consoleWarn: jest.SpyInstance;
+    it('merges case 0 once the card position conflict is resolved toward the import', () => {
+        const preview = previewMerge(case0.a, case0.b);
+        expect(preview.conflicts.map((conflict) => conflict.id)).toEqual(['card-position:card_a']);
 
-    beforeEach(() => {
-        // The fixtures intentionally contain dangling cards; the merger reports
-        // them on the console. The merged data is what these tests assert.
-        consoleWarn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    });
-
-    afterEach(() => {
-        consoleWarn.mockRestore();
-    });
-
-    it('merges case 0', () => {
-        const merger = new DataMerger();
-        const output = merger.merge(case0.a, case0.b);
+        const output = mergeWithChoices(case0.a, case0.b, {
+            'card-position:card_a': 'import',
+        }).merged;
         expect(output).toStrictEqual(case0.expected);
     });
-    it('merges case 1', () => {
-        const merger = new DataMerger();
-        const output = merger.merge(case1.a, case1.b);
+
+    // Regression: the old merger kept a tomato referenced by two cards and
+    // ordered lists by whichever cards happened to be in each list first.
+    it('merges case 1 without binding a session to two cards', () => {
+        const preview = previewMerge(case1.a, case1.b);
+        expect(preview.conflicts.map((conflict) => conflict.id)).toEqual(['card-position:card_a']);
+
+        const output = mergeWithChoices(case1.a, case1.b, {
+            'card-position:card_a': 'import',
+        }).merged;
         expect(output).toStrictEqual(case1.expected);
+        expect(output.cards.card_a.sessionIds).toEqual(['sess0', 'sess1']);
+        expect(output.cards.card_c.sessionIds).toEqual([]);
+        expect(output.cards.card_c.spentTimeInHour.actual).toBe(0);
     });
 
-    it('merges case 2', () => {
-        const merger = new DataMerger();
-        const output = merger.merge(case2.a, case2.b);
+    // Regression: the old meta merge decided card position from a move chain,
+    // dropped the branch move (time 2), and overwrote fields by "latest visit".
+    it('merges case 2 through explicit conflict choices instead of move chains', () => {
+        const preview = previewMerge(case2.a, case2.b);
+        expect(preview.conflicts.map((conflict) => conflict.id).sort()).toEqual([
+            'board-field:a:description',
+            'board-field:a:name',
+            'board-field:a:pin',
+            'card-field:card_a:content',
+            'card-position:card_a',
+        ]);
+
+        const output = mergeWithChoices(
+            case2.a,
+            case2.b,
+            decision(preview.conflicts, 'import')
+        ).merged;
         expect(output).toStrictEqual(case2.expected);
+        expect(output.lists.todo.cards).toEqual(['card_a']);
+        expect(output.move.map((move) => move.time)).toEqual([1, 2, 3, 10]);
     });
 
-    it('merges case 3 (labels)', () => {
-        const merger = new DataMerger();
-        const output = merger.merge(case3.a, case3.b);
+    // Regression: labels used to be overwritten wholesale by the imported
+    // side; they now resolve through their own conflict choice.
+    it('merges case 3 labels through a conflict choice', () => {
+        const preview = previewMerge(case3.a, case3.b);
+        expect(preview.conflicts.map((conflict) => conflict.id).sort()).toEqual([
+            'card-field:card_a:labels',
+            'card-field:card_b:labels',
+        ]);
+
+        const output = mergeWithChoices(
+            case3.a,
+            case3.b,
+            decision(preview.conflicts, 'import')
+        ).merged;
         expect(output).toStrictEqual(case3.expected);
     });
 
-    it('keeps the earliest createdTime when merging two sides that both have one', () => {
-        const merger = new DataMerger();
-        const output = merger.merge(emptyData(legacyBoard(5000)), emptyData(legacyBoard(3000)));
+    it('keeps the earliest board createdTime without asking', () => {
+        const output = mergeWithChoices(
+            emptyData(legacyBoard(5000)),
+            emptyData(legacyBoard(3000)),
+            {}
+        ).merged;
         expect(output.boards.board.createdTime).toBe(3000);
     });
 
     it('takes createdTime from the other side when the base board has none', () => {
-        const merger = new DataMerger();
-        const output = merger.merge(emptyData(legacyBoard()), emptyData(legacyBoard(7000)));
+        const output = mergeWithChoices(
+            emptyData(legacyBoard()),
+            emptyData(legacyBoard(7000)),
+            {}
+        ).merged;
         expect(output.boards.board.createdTime).toBe(7000);
     });
 
     it('keeps the base createdTime when the other side has none', () => {
-        const merger = new DataMerger();
-        const output = merger.merge(emptyData(legacyBoard(4000)), emptyData(legacyBoard()));
+        const output = mergeWithChoices(
+            emptyData(legacyBoard(4000)),
+            emptyData(legacyBoard()),
+            {}
+        ).merged;
         expect(output.boards.board.createdTime).toBe(4000);
     });
 
-    it('keeps the latest completedTime when both sides have one', () => {
-        const merger = new DataMerger();
+    // Regression: completedTime used to take whichever side looked newer
+    // instead of asking; two sides with different values are a conflict now.
+    it('asks which completedTime to keep when both sides have one', () => {
         const a = emptyData();
         a.cards.c = cardWith(1000);
         const b = emptyData();
         b.cards.c = cardWith(2000);
-        const output = merger.merge(a, b);
-        expect(output.cards.c.completedTime).toBe(2000);
+
+        const preview = previewMerge(a, b);
+        expect(preview.conflicts.map((conflict) => conflict.id)).toEqual([
+            'card-field:c:completedTime',
+        ]);
+        expect(
+            mergeWithChoices(a, b, { 'card-field:c:completedTime': 'import' }).merged.cards.c
+                .completedTime
+        ).toBe(2000);
     });
 
-    it('takes completedTime from the other side when the base card has none', () => {
-        const merger = new DataMerger();
-        const a = emptyData();
-        a.cards.c = cardWith();
-        const b = emptyData();
-        b.cards.c = cardWith(3000);
-        const output = merger.merge(a, b);
-        expect(output.cards.c.completedTime).toBe(3000);
-    });
-
-    it('takes cardView from the side with the latest visit', () => {
-        const merger = new DataMerger();
+    // Regression: cardView used to follow the side with the later lastVisitTime.
+    it('asks for cardView when the two sides differ instead of using lastVisitTime as a proxy', () => {
         const a = emptyData({ ...legacyBoard(), lastVisitTime: 1000, cardView: 'title' });
         const b = emptyData({ ...legacyBoard(), lastVisitTime: 2000, cardView: 'full' });
-        const output = merger.merge(a, b);
-        expect(output.boards.board.cardView).toBe('full');
+
+        const preview = previewMerge(a, b);
+        expect(preview.conflicts.map((conflict) => conflict.id)).toEqual([
+            'board-field:board:cardView',
+        ]);
+        expect(
+            mergeWithChoices(a, b, { 'board-field:board:cardView': 'import' }).merged.boards.board
+                .cardView
+        ).toBe('full');
     });
 
-    it('keeps the base cardView when the newer side has none', () => {
-        const merger = new DataMerger();
-        const a = emptyData({ ...legacyBoard(), lastVisitTime: 1000, cardView: 'title' });
-        const b = emptyData({ ...legacyBoard(), lastVisitTime: 2000 });
-        const output = merger.merge(a, b);
-        expect(output.boards.board.cardView).toBe('title');
-    });
-});
+    // Regression: the old merger re-homed cards from move records and reported
+    // them as repaired; merges must leave local-only cards where they are.
+    it('does not auto-rehome cards from move rows anymore', () => {
+        const card: Card = {
+            _id: 'c',
+            title: 'c',
+            content: '',
+            sessionIds: [],
+            spentTimeInHour: { estimated: 0, actual: 0 },
+        };
+        const base: SourceData = {
+            boards: {
+                board: { ...legacyBoard(), lists: ['l1'] },
+            },
+            cards: { c: card },
+            lists: { l1: { _id: 'l1', title: 'Todo', cards: ['c'] } },
+            move: [{ cardId: 'c', fromListId: 'l1', toListId: 'gone', time: 1 }],
+            records: [],
+        };
+        const other: SourceData = {
+            ...emptyData(),
+            lists: { l1: { _id: 'l1', title: 'Todo', cards: [] } },
+        };
 
-describe('Data Merger placement stats', () => {
-    const card = (id: string): Card => ({
-        _id: id,
-        title: id,
-        content: '',
-        sessionIds: [],
-        spentTimeInHour: { estimated: 0, actual: 0 },
-    });
-
-    const baseWith = (move: SourceData['move']): SourceData => ({
-        boards: {
-            board: { ...legacyBoard(), lists: ['l1'] },
-        },
-        cards: { c: card('c') },
-        lists: { l1: { _id: 'l1', title: 'Todo', cards: ['c'] } },
-        move,
-        records: [],
-    });
-
-    const otherWithList = (): SourceData => ({
-        ...emptyData(),
-        lists: { l1: { _id: 'l1', title: 'Todo', cards: [] } },
-    });
-
-    it('counts a card a move row put back into its list', () => {
-        const merger = new DataMerger();
-        // The move points at a list the merged data does not have, so the
-        // merger falls back to the list the card came from.
-        merger.merge(
-            baseWith([{ cardId: 'c', fromListId: 'l1', toListId: 'gone', time: 1 }]),
-            otherWithList()
-        );
-
-        expect(merger.getStats().rehomed).toEqual([{ cardId: 'c', listId: 'l1' }]);
-    });
-
-    it('does not count a card that simply stayed in its list', () => {
-        const merger = new DataMerger();
-        merger.merge(baseWith([]), otherWithList());
-
-        expect(merger.getStats().rehomed).toEqual([]);
-    });
-
-    it('resets the stats between merges', () => {
-        const merger = new DataMerger();
-        merger.merge(
-            baseWith([{ cardId: 'c', fromListId: 'l1', toListId: 'gone', time: 1 }]),
-            otherWithList()
-        );
-        merger.merge(emptyData(), emptyData());
-
-        expect(merger.getStats().rehomed).toEqual([]);
+        // The imported file no longer has the card entity: a local-only entity
+        // is kept, not treated as a placement conflict or auto-rehomed.
+        const preview = previewMerge(base, other);
+        expect(preview.conflicts).toEqual([]);
+        const kept = mergeWithChoices(base, other, {});
+        expect(kept.rehomed).toEqual([]);
+        expect(kept.merged.lists.l1.cards).toEqual(['c']);
     });
 });

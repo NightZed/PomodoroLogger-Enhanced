@@ -1,9 +1,12 @@
 import type {
+    ApplyMergePayload,
+    CancelMergePayload,
     RendererDataFailurePayload,
     RendererErrorPayload,
     TrayIconPayload,
     TrayMenuItem,
 } from './type';
+import type { MergeChoices } from '../../shared/dataMerger/dataMerger';
 import type { DeleteKanbanItemsPayload } from '../../shared/kanbanDeletion';
 import type { MoveCardPayload } from '../../shared/cardMove';
 import type { MoveCardInBoardPayload } from '../../shared/cardDrag';
@@ -460,6 +463,43 @@ export function assertRendererDataFailurePayload(value: unknown): RendererDataFa
     }
 
     return result;
+}
+
+export function assertMergeChoices(value: unknown): MergeChoices {
+    const raw = assertPlainObject(value, 'merge choices');
+    const entries = Object.entries(raw);
+    if (entries.length > 50_000) {
+        throw new TypeError('merge choices has too many entries');
+    }
+    const choices: MergeChoices = Object.create(null);
+    for (const [key, choice] of entries) {
+        if (!key || key.length > 2048) {
+            throw new TypeError('merge choice keys must be short non-empty strings');
+        }
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+            throw new TypeError('merge choice key is reserved');
+        }
+        choices[key] = assertOneOf(choice, `merge choices[${JSON.stringify(key)}]`, [
+            'local',
+            'import',
+        ] as const);
+    }
+    return choices;
+}
+
+export function assertApplyMergePayload(value: unknown): ApplyMergePayload {
+    const payload = assertPlainObject(value, 'applyMergeData payload');
+    return {
+        token: assertString(payload.token, 'applyMergeData.token', 200),
+        choices: assertMergeChoices(payload.choices),
+    };
+}
+
+export function assertCancelMergePayload(value: unknown): CancelMergePayload {
+    const payload = assertPlainObject(value, 'cancelMergeData payload');
+    return {
+        token: assertString(payload.token, 'cancelMergeData.token', 200),
+    };
 }
 
 export function assertOpenExternalUrl(value: unknown): string {

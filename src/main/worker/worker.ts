@@ -1,9 +1,17 @@
 import { WorkerMessage, WorkerMessageType, WorkerResponse } from '../ipc/type';
-import { handleAggregateHistory, handleMergeData } from './dataHandlers';
+import { handleAggregateHistory, handleApplyMerge, handlePreviewMerge } from './dataHandlers';
 
 const handlers: { [T in WorkerMessageType]: (msg: WorkerMessage<T>) => void } = {
-    [WorkerMessageType.MergeData]: async (msg) => {
-        const payload = await handleMergeData(msg);
+    [WorkerMessageType.PreviewMerge]: async (msg) => {
+        const payload = await handlePreviewMerge(msg);
+        send({
+            payload,
+            id: msg.id || Math.random(),
+            type: msg.type,
+        });
+    },
+    [WorkerMessageType.ApplyMerge]: async (msg) => {
+        const payload = await handleApplyMerge(msg);
         send({
             payload,
             id: msg.id || Math.random(),

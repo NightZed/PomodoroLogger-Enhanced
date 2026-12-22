@@ -40,9 +40,9 @@ export const data: SourceData = {
         card_c: {
             _id: 'card_c',
             content: 'card',
-            sessionIds: ['sess0'],
+            sessionIds: [],
             spentTimeInHour: {
-                actual: 10,
+                actual: 0,
                 estimated: 100,
             },
             title: 'card',
@@ -56,7 +56,7 @@ export const data: SourceData = {
         },
         focused: {
             _id: 'focused',
-            cards: ['card_a', 'card_b'],
+            cards: ['card_b', 'card_a'],
             title: 'focused',
         },
     },

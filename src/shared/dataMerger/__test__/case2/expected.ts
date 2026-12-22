@@ -9,7 +9,7 @@ export const data: SourceData = {
             focusedList: 'focused',
             lists: ['done', 'focused', 'todo'],
             name: 'new a',
-            relatedSessions: ['sess0', 'sess2', 'sess1'],
+            relatedSessions: ['sess0', 'sess1', 'sess2'],
             spentHours: 30,
             pin: true,
             lastVisitTime: 9999,
@@ -60,7 +60,7 @@ export const data: SourceData = {
     lists: {
         done: {
             _id: 'done',
-            cards: ['card_a'],
+            cards: [],
             title: 'done',
         },
         focused: {
@@ -70,7 +70,7 @@ export const data: SourceData = {
         },
         todo: {
             _id: 'todo',
-            cards: [],
+            cards: ['card_a'],
             title: 'focused',
         },
         doneB: {
@@ -90,6 +90,12 @@ export const data: SourceData = {
             fromListId: 'done',
             toListId: 'focused',
             time: 1,
+        },
+        {
+            cardId: 'card_a',
+            fromListId: 'done',
+            toListId: 'todo',
+            time: 2,
         },
         {
             cardId: 'card_b',

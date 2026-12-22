@@ -1,26 +1,20 @@
-import { DataMerger } from '../../shared/dataMerger/dataMerger';
+import { mergeWithChoices, previewMerge } from '../../shared/dataMerger/dataMerger';
 import { aggHistory } from '../../utils/aggPomodoro';
 import { WorkerMessage, WorkerMessageType, WorkerResponsePayload } from '../ipc/type';
 
-type Response = WorkerResponsePayload[WorkerMessageType.MergeData];
-export async function handleMergeData({
-    payload: { external, source },
-}: WorkerMessage<WorkerMessageType.MergeData>): Promise<Response> {
-    let localSource = source;
-    if (typeof source === 'string') {
-        // Loaded lazily: the History aggregation uses this worker too, and it
-        // must not pull the SQLite native module into a child process that only
-        // needs pure aggregation.
-        const { readAllData } = require('../io/read');
-        localSource = await readAllData();
-    }
+type PreviewResponse = WorkerResponsePayload[WorkerMessageType.PreviewMerge];
+export async function handlePreviewMerge({
+    payload: { local, external },
+}: WorkerMessage<WorkerMessageType.PreviewMerge>): Promise<PreviewResponse> {
+    return { preview: previewMerge(local, external) };
+}
 
-    const merge = new DataMerger();
-    const merged = merge.merge(localSource as any, external);
-    return {
-        merged,
-        rehomed: merge.getStats().rehomed,
-    };
+type ApplyResponse = WorkerResponsePayload[WorkerMessageType.ApplyMerge];
+export async function handleApplyMerge({
+    payload: { local, external, choices },
+}: WorkerMessage<WorkerMessageType.ApplyMerge>): Promise<ApplyResponse> {
+    const outcome = mergeWithChoices(local, external, choices);
+    return { merged: outcome.merged, rehomed: outcome.rehomed };
 }
 
 /**

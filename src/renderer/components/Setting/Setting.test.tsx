@@ -77,7 +77,7 @@ jest.mock('antd', () => {
 import { App as AntdApp } from 'antd';
 import { Setting } from './Setting';
 import { FeedbackContextBridge } from '../feedback/Feedback';
-import type { ExportResult, ImportResult } from '../../../main/ipc/type';
+import type { ExportResult, ImportResult, PreviewMergeResult } from '../../../main/ipc/type';
 
 const exportData = jest.fn<Promise<ExportResult>, []>();
 const openDataDir = jest.fn<Promise<void>, []>();
@@ -240,6 +240,9 @@ beforeEach(() => {
     clearUserFiles.mockResolvedValue(undefined);
     exportData.mockReset();
     importData.mockReset();
+    previewMergeData.mockReset();
+    applyMergeData.mockReset();
+    cancelMergeData.mockReset();
     openDataDir.mockReset();
     openLogDir.mockReset();
     selectSound.mockReset();
@@ -254,6 +257,9 @@ beforeEach(() => {
         ...(window as any).api,
         exportData,
         importData,
+        previewMergeData,
+        applyMergeData,
+        cancelMergeData,
         openDataDir,
         openLogDir,
         clearUserFiles,
@@ -689,6 +695,197 @@ describe('import of a usable file', () => {
     });
 });
 
+describe('replace import and guided merge', () => {
+    const summary = () => ({
+        counts: {
+            cardsOutsideLists: 0,
+            deadMoves: 0,
+            danglingSessions: 0,
+            unknownBoard: 0,
+            noBoard: 0,
+            rehomed: 0,
+        },
+    });
+
+    it('offers separate Import Data and Merge Data buttons and spells out that import replaces data', async () => {
+        await mount();
+
+        expect(button('Import Data')).toBeTruthy();
+        expect(button('Merge Data')).toBeTruthy();
+        fireEvent.click(button('Import Data'));
+
+        const options = mockConfirm.mock.calls[0][0];
+        expect(options.title).toBe('Replace current data?');
+        expect(options.content).toContain('replace all current data');
+        expect(options.content).toContain('will not be kept');
+    });
+
+    // Regression: the old import button merged silently without asking; the
+    // new entry must preview conflicts, default to the imported side and apply
+    // only the chosen result.
+    it('previews a merge, selects imported file by default, then applies and reloads', async () => {
+        previewMergeData.mockResolvedValue({
+            status: 'ready',
+            token: 'merge-token',
+            meta: {},
+            preview: {
+                conflicts: [
+                    {
+                        id: 'card-field:c:title',
+                        kind: 'card-field',
+                        entityId: 'c',
+                        label: 'Write spec',
+                        field: 'title',
+                        local: 'Local title',
+                        import: 'Imported title',
+                    },
+                ],
+                optional: [],
+            },
+        });
+        applyMergeData.mockResolvedValue({
+            status: 'imported',
+            summary: summary(),
+            meta: {},
+        });
+        await mount();
+
+        await click('Merge Data');
+
+        const dialog = await screen.findByRole('dialog', { name: 'Resolve merge conflicts' });
+        const mergeButton = within(dialog).getByRole('button', { name: 'Merge' });
+        expect((mergeButton as HTMLButtonElement).disabled).toBe(false);
+        expect(
+            (
+                within(dialog).getByRole('radio', {
+                    name: 'Write spec · Title: Imported file',
+                }) as HTMLInputElement
+            ).checked
+        ).toBe(true);
+        expect(within(dialog).getByText('1 conflict decided')).toBeTruthy();
+        fireEvent.click(mergeButton);
+
+        await waitFor(() =>
+            expect(applyMergeData).toHaveBeenCalledWith({
+                token: 'merge-token',
+                choices: { 'card-field:c:title': 'import' },
+            })
+        );
+        await waitFor(() => expect(mockReloadData).toHaveBeenCalledTimes(1));
+        expect(mockToast.mock.calls[0][0].content).toBe('Data merged');
+    });
+
+    it('lets the user skip imported-only groups and sends those choices', async () => {
+        previewMergeData.mockResolvedValue({
+            status: 'ready',
+            token: 'merge-optional',
+            meta: {},
+            preview: {
+                conflicts: [],
+                optional: [
+                    { id: 'optional:cards', kind: 'cards', count: 2, defaultChoice: 'import' },
+                ],
+            },
+        });
+        applyMergeData.mockResolvedValue({
+            status: 'imported',
+            summary: summary(),
+            meta: {},
+        });
+        await mount();
+
+        await click('Merge Data');
+        const dialog = await screen.findByRole('dialog', { name: 'Resolve merge conflicts' });
+        const checkbox = within(dialog).getByRole('checkbox', {
+            name: '2 cards',
+        }) as HTMLInputElement;
+        expect(checkbox.checked).toBe(true);
+        fireEvent.click(checkbox);
+        expect(checkbox.checked).toBe(false);
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Merge' }));
+
+        await waitFor(() =>
+            expect(applyMergeData).toHaveBeenCalledWith({
+                token: 'merge-optional',
+                choices: { 'optional:cards': 'local' },
+            })
+        );
+        await waitFor(() => expect(mockReloadData).toHaveBeenCalledTimes(1));
+    });
+
+    // Regression: cancelling a preview must clear the pending merge and leave
+    // the local database untouched.
+    it('cancels the pending merge and leaves the database untouched', async () => {
+        previewMergeData.mockResolvedValue({
+            status: 'ready',
+            token: 'merge-cancel',
+            meta: {},
+            preview: { conflicts: [], optional: [] },
+        });
+        cancelMergeData.mockResolvedValue(undefined);
+        await mount();
+
+        await click('Merge Data');
+        const dialog = await screen.findByRole('dialog', { name: 'Resolve merge conflicts' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+        await waitFor(() =>
+            expect(cancelMergeData).toHaveBeenCalledWith({ token: 'merge-cancel' })
+        );
+        expect(applyMergeData).not.toHaveBeenCalled();
+        expect(mockReloadData).not.toHaveBeenCalled();
+    });
+
+    it('shows validation problems for a merge file and writes nothing', async () => {
+        previewMergeData.mockResolvedValue({
+            status: 'invalid',
+            issues: [{ path: 'records[0]._id', message: 'is missing' }],
+        });
+        await mount();
+
+        await click('Merge Data');
+
+        expect(mockAlert.mock.calls[0][0].title).toBe('This file cannot be imported');
+        expect(alertText()).toContain('records[0]._id');
+        expect(mockReloadData).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed merge preview and leaves the page usable', async () => {
+        previewMergeData.mockRejectedValue('worker died');
+        await mount();
+
+        await click('Merge Data');
+
+        expect(mockAlert.mock.calls[0][0].title).toBe('Merge Failed');
+        expect(alertText()).toContain('worker died');
+        expect(alertText()).toContain('Check the log folder for details.');
+        expect(mockReloadData).not.toHaveBeenCalled();
+    });
+
+    // Regression: a failed merge write must not close the conflict dialog or
+    // reload data that was never written.
+    it('reports a failed apply and keeps the conflict dialog available', async () => {
+        previewMergeData.mockResolvedValue({
+            status: 'ready',
+            token: 'merge-fail',
+            meta: {},
+            preview: { conflicts: [], optional: [] },
+        });
+        applyMergeData.mockRejectedValue('disk full');
+        await mount();
+
+        await click('Merge Data');
+        const dialog = await screen.findByRole('dialog', { name: 'Resolve merge conflicts' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Merge' }));
+
+        await waitFor(() => expect(mockAlert).toHaveBeenCalled());
+        expect(mockAlert.mock.calls[0][0].title).toBe('Merge Failed');
+        expect(alertText()).toContain('disk full');
+        expect(screen.getByRole('dialog', { name: 'Resolve merge conflicts' })).toBeTruthy();
+        expect(mockReloadData).not.toHaveBeenCalled();
+    });
+});
+
 describe('delete of all data', () => {
     const request = (db: string, operation: string, args: unknown[] = []) =>
         (window as any).api.dbRequest(db, operation, args);
@@ -737,6 +934,9 @@ describe('delete of all data', () => {
 });
 
 const importData = jest.fn<Promise<ImportResult>, []>();
+const previewMergeData = jest.fn<Promise<PreviewMergeResult>, []>();
+const applyMergeData = jest.fn<Promise<ImportResult>, [any]>();
+const cancelMergeData = jest.fn<Promise<void>, [any]>();
 
 describe('Setting logging option', () => {
     it('offers the four levels and reports the chosen one', async () => {

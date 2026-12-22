@@ -12,11 +12,14 @@ import { GPL3_URL, ISSUES_URL, RELEASES_URL, REPOSITORY_URL } from '../../../sha
 import pkg from '../../../../package.json';
 import appIcon from '../../../../build/icon.png';
 import type {
+    ApplyMergePayload,
     ExportResult,
     ImportResult,
+    PreviewMergeResult,
     UpdateErrorPayload,
     UpdateInfoPayload,
 } from '../../../main/ipc/type';
+import type { MergeChoices, MergePreview } from '../../../shared/dataMerger/dataMerger';
 import type { DataIssuesReport, DataRepairResult } from '../../../shared/dataRepair';
 import type { ImportSummary } from '../../../shared/dataTransfer/importSummary';
 import { refreshDbs } from '../../dbs';
@@ -35,6 +38,7 @@ import { DEFAULT_SECTION, SectionId, SHORTCUTS } from './sections';
 import { DataRepairDialog } from './DataRepairDialog';
 import { AppHoursCalibrationDialog } from './AppHoursCalibrationDialog';
 import { ImportReportDialog } from './ImportReportDialog';
+import { MergeConflictDialog } from './MergeConflictDialog';
 import { UpdateNotesDialog } from '../UpdateNotes';
 import { useSliderChange } from './useSliderChange';
 import Segmented from './Segmented';
@@ -753,6 +757,10 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
          * on `DataRepairDialog`).
          */
         const [importReportInstantClose, setImportReportInstantClose] = useState(false);
+        const [mergeOpen, setMergeOpen] = useState(false);
+        const [mergePreview, setMergePreview] = useState<
+            { token: string; preview: MergePreview } | undefined
+        >();
         const onChangeFocus = React.useCallback(
             (v: number | [number, number]) => {
                 if (v instanceof Array) {
@@ -1260,10 +1268,31 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
             [onOpenLogDir, t]
         );
 
+        const finishImported = useCallback(
+            async (result: Extract<ImportResult, { status: 'imported' }>, doneMessage: string) => {
+                // The operation wrote straight to the database, so the store has to be
+                // re-read; there is nothing to restart for.
+                await reloadDataStore();
+                const { counts } = result.summary;
+                const needsAttention =
+                    counts.cardsOutsideLists +
+                        counts.deadMoves +
+                        counts.danglingSessions +
+                        counts.unknownBoard >
+                    0;
+                if (needsAttention) {
+                    setImportSummary(result.summary);
+                    setImportReportInstantClose(false);
+                    setImportReportOpen(true);
+                    return;
+                }
+                feedback.toast({ kind: 'success', content: doneMessage });
+            },
+            [reloadDataStore]
+        );
+
         /**
-         * The import either succeeded or was refused; both end in a message.
-         * A successful import re-reads the store and, when the merge left
-         * anything behind, opens a report that leads into the data check.
+         * 导入数据 = 用文件替换当前全部数据；合法性校验和写入都在主进程完成。
          */
         const onImportClick = useCallback(async () => {
             const closeBusy = feedback.busy({
@@ -1274,9 +1303,6 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
             try {
                 result = await onImportData();
             } catch (e) {
-                // A rejection here is an unexpected failure (the main process
-                // could not read the file, the merge worker died, the write
-                // failed); the validator's own refusals come back as a result.
                 closeBusy();
                 feedback.alert({
                     kind: 'error',
@@ -1294,40 +1320,105 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
             }
 
             closeBusy();
-
             if (result.status === 'cancelled') {
                 return;
             }
-
             if (result.status === 'invalid') {
                 showImportIssues(result.issues);
                 return;
             }
+            await finishImported(result, FEEDBACK_MESSAGES.setting.importDone);
+        }, [finishImported, onOpenLogDir, showImportIssues]);
 
-            // The import wrote straight to the database, so the store has to be
-            // re-read; there is nothing to restart for.
-            await reloadDataStore();
-
-            const { counts } = result.summary;
-            const needsAttention =
-                counts.cardsOutsideLists +
-                    counts.deadMoves +
-                    counts.danglingSessions +
-                    counts.unknownBoard >
-                0;
-
-            if (needsAttention) {
-                setImportSummary(result.summary);
-                setImportReportInstantClose(false);
-                setImportReportOpen(true);
+        /**
+         * 合并数据先读文件并计算冲突预览，不写库；写库发生在用户在冲突弹窗确认后。
+         */
+        const onMergeClick = useCallback(async () => {
+            const closeBusy = feedback.busy({
+                title: FEEDBACK_MESSAGES.setting.merging,
+                description: FEEDBACK_MESSAGES.setting.busyHint,
+            });
+            let result: PreviewMergeResult;
+            try {
+                result = await onPreviewMergeData();
+            } catch (e) {
+                closeBusy();
+                feedback.alert({
+                    kind: 'error',
+                    title: FEEDBACK_MESSAGES.setting.mergeFailed,
+                    content: (
+                        <>
+                            {FEEDBACK_MESSAGES.setting.mergeFailedDetail(errorText(e))}
+                            <br />
+                            {FEEDBACK_MESSAGES.setting.importFailedHint}
+                        </>
+                    ),
+                    actions: <OpenLogFolderButton onClick={onOpenLogDir} />,
+                });
                 return;
             }
+            closeBusy();
+            if (result.status === 'cancelled') {
+                return;
+            }
+            if (result.status === 'invalid') {
+                showImportIssues(result.issues);
+                return;
+            }
+            setMergePreview({ token: result.token, preview: result.preview });
+            setMergeOpen(true);
+        }, [onOpenLogDir, showImportIssues]);
 
-            feedback.toast({
-                kind: 'success',
-                content: FEEDBACK_MESSAGES.setting.importDone,
-            });
-        }, [onOpenLogDir, reloadDataStore, showImportIssues]);
+        const onMergeCancel = useCallback(() => {
+            const current = mergePreview;
+            setMergeOpen(false);
+            setMergePreview(undefined);
+            if (current) {
+                void onCancelMergeData({ token: current.token }).catch(() => undefined);
+            }
+        }, [mergePreview]);
+
+        const onMergeConfirm = useCallback(
+            async (choices: MergeChoices, token: string) => {
+                const closeBusy = feedback.busy({
+                    title: FEEDBACK_MESSAGES.setting.merging,
+                    description: FEEDBACK_MESSAGES.setting.busyHint,
+                });
+                let result: ImportResult;
+                try {
+                    result = await onApplyMergeData({ token, choices });
+                } catch (e) {
+                    closeBusy();
+                    feedback.alert({
+                        kind: 'error',
+                        title: FEEDBACK_MESSAGES.setting.mergeFailed,
+                        content: (
+                            <>
+                                {FEEDBACK_MESSAGES.setting.mergeFailedDetail(errorText(e))}
+                                <br />
+                                {FEEDBACK_MESSAGES.setting.importFailedHint}
+                            </>
+                        ),
+                        actions: <OpenLogFolderButton onClick={onOpenLogDir} />,
+                    });
+                    return;
+                }
+                closeBusy();
+                if (result.status === 'invalid') {
+                    setMergeOpen(false);
+                    setMergePreview(undefined);
+                    showImportIssues(result.issues);
+                    return;
+                }
+                if (result.status === 'cancelled') {
+                    return;
+                }
+                setMergeOpen(false);
+                setMergePreview(undefined);
+                await finishImported(result, FEEDBACK_MESSAGES.setting.mergeDone);
+            },
+            [finishImported, onOpenLogDir, showImportIssues]
+        );
 
         const onExportClick = useCallback(async () => {
             const closeBusy = feedback.busy({
@@ -1365,6 +1456,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
             feedback.confirm({
                 kind: 'warning',
                 title: FEEDBACK_MESSAGES.setting.importConfirm,
+                content: FEEDBACK_MESSAGES.setting.importConfirmNote,
                 okText: t('common.import'),
                 onOk: () => {
                     onImportClick();
@@ -2160,6 +2252,9 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                                     <Button size="small" onClick={onImportConfirm}>
                                                         {t('settings.system.importData')}
                                                     </Button>
+                                                    <Button size="small" onClick={onMergeClick}>
+                                                        {t('settings.system.mergeData')}
+                                                    </Button>
                                                     <Button size="small" onClick={onCheckData}>
                                                         {t('settings.system.checkData')}
                                                     </Button>
@@ -2286,6 +2381,13 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                         void reloadDataStore();
                     }}
                 />
+                <MergeConflictDialog
+                    open={mergeOpen}
+                    token={mergePreview?.token}
+                    preview={mergePreview?.preview}
+                    onCancel={onMergeCancel}
+                    onConfirm={onMergeConfirm}
+                />
                 <ImportReportDialog
                     open={importReportOpen}
                     instant={importReportInstantClose}
@@ -2316,6 +2418,20 @@ async function onExportData(): Promise<ExportResult> {
 async function onImportData(): Promise<ImportResult> {
     await refreshDbs();
     return await window.api.importData();
+}
+
+async function onPreviewMergeData(): Promise<PreviewMergeResult> {
+    await refreshDbs();
+    return await window.api.previewMergeData();
+}
+
+async function onApplyMergeData(payload: ApplyMergePayload): Promise<ImportResult> {
+    await refreshDbs();
+    return await window.api.applyMergeData(payload);
+}
+
+async function onCancelMergeData(payload: { token: string }): Promise<void> {
+    await window.api.cancelMergeData(payload);
 }
 
 /**

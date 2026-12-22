@@ -8,11 +8,14 @@ import {
     WindowEventName,
 } from './ipc/type';
 import type {
+    ApplyMergePayload,
+    CancelMergePayload,
     DesktopSourceInfo,
     ExportResult,
     ExposedAPI,
     ImportResult,
     LogInfo,
+    PreviewMergeResult,
     RendererErrorPayload,
     RendererDataFailurePayload,
     TrayIconPayload,
@@ -118,6 +121,12 @@ const api: ExposedAPI = {
             : undefined,
 
     [IpcEventName.ImportData]: () => invoke<ImportResult>(IpcEventName.ImportData),
+    [IpcEventName.PreviewMergeData]: () =>
+        invoke<PreviewMergeResult>(IpcEventName.PreviewMergeData),
+    [IpcEventName.ApplyMergeData]: (payload: ApplyMergePayload) =>
+        invoke<ImportResult>(IpcEventName.ApplyMergeData, payload),
+    [IpcEventName.CancelMergeData]: (payload: CancelMergePayload) =>
+        invoke<void>(IpcEventName.CancelMergeData, payload),
     [IpcEventName.DeleteKanbanItems]: (payload: DeleteKanbanItemsPayload) =>
         invoke<KanbanDeletionResult>(IpcEventName.DeleteKanbanItems, payload),
     [IpcEventName.ApplySessionEdits]: (edits: SessionEdit[]) =>

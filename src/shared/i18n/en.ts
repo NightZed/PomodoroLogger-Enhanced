@@ -750,7 +750,9 @@ export const en = {
             checkUpdate: 'Check Update',
             dataManagement: 'Data Management',
             dataBackup: 'Backup & Maintenance',
-            dataManagementHint: 'Export, import, check and repair your data.',
+            dataManagementHint: 'Export, import, or merge data backups.',
+            dataRepair: 'Data Repair',
+            dataRepairHint: 'Check and repair your data, or calibrate app hours.',
             deleteAllHint:
                 'Sessions, projects and boards are deleted; your settings are kept. ' +
                 'This cannot be undone.',

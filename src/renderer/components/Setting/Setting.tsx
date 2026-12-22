@@ -2255,6 +2255,14 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                                     <Button size="small" onClick={onMergeClick}>
                                                         {t('settings.system.mergeData')}
                                                     </Button>
+                                                </ControlCluster>
+                                            }
+                                        />
+                                        <SettingsRow
+                                            title={t('settings.system.dataRepair')}
+                                            description={t('settings.system.dataRepairHint')}
+                                            control={
+                                                <ControlCluster>
                                                     <Button size="small" onClick={onCheckData}>
                                                         {t('settings.system.checkData')}
                                                     </Button>

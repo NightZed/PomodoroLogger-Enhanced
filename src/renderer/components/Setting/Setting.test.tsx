@@ -826,12 +826,17 @@ describe('replace import and guided merge', () => {
         expect(mockToast.mock.calls[0][0].content).toBe('Data merged');
     });
 
-    it('shows the merge title when a completed merge produced a report', async () => {
+    it('merges directly without the conflict dialog when nothing conflicts', async () => {
         previewMergeData.mockResolvedValue({
             status: 'ready',
             token: 'merge-token',
             meta: {},
-            preview: { conflicts: [], optional: [] },
+            preview: {
+                conflicts: [],
+                optional: [
+                    { id: 'optional:cards', kind: 'cards', count: 2, defaultChoice: 'import' },
+                ],
+            },
         });
         applyMergeData.mockResolvedValue({
             status: 'imported',
@@ -842,23 +847,18 @@ describe('replace import and guided merge', () => {
 
         await click('Merge Data');
 
-        const dialog = await screen.findByRole('dialog', { name: 'Resolve merge conflicts' });
-        await act(async () => {
-            fireEvent.click(within(dialog).getByRole('button', { name: 'Merge' }));
-            await Promise.resolve();
-        });
-
-        expect(mockReloadData).toHaveBeenCalledTimes(1);
-        // The closed merge dialog stays in the DOM during its exit motion and
-        // shares the generated title id, so match the visible report by text.
-        await waitFor(() => expect(screen.getByText('Merge complete')).toBeTruthy());
-        const report = screen
-            .getAllByRole('dialog')
-            .find((dialog) => within(dialog).queryByText('Merge complete') !== null);
-        expect(report).toBeTruthy();
-        expect(within(report as HTMLElement).getByText('Unassigned pomodoros:')).toBeTruthy();
-        expect(within(report as HTMLElement).getByText('Work: 2')).toBeTruthy();
-        expect(within(report as HTMLElement).queryByText('Import complete')).toBeNull();
+        await waitFor(() =>
+            expect(applyMergeData).toHaveBeenCalledWith({
+                token: 'merge-token',
+                choices: { 'optional:cards': 'import' },
+            })
+        );
+        expect(screen.queryByRole('dialog', { name: 'Resolve merge conflicts' })).toBeNull();
+        await waitFor(() => expect(mockReloadData).toHaveBeenCalledTimes(1));
+        const report = await screen.findByRole('dialog', { name: 'Merge complete' });
+        expect(within(report).getByText('Unassigned pomodoros:')).toBeTruthy();
+        expect(within(report).getByText('Work: 2')).toBeTruthy();
+        expect(within(report).queryByText('Import complete')).toBeNull();
     });
 
     it('lets the user skip imported-only groups and sends those choices', async () => {
@@ -867,7 +867,17 @@ describe('replace import and guided merge', () => {
             token: 'merge-optional',
             meta: {},
             preview: {
-                conflicts: [],
+                conflicts: [
+                    {
+                        id: 'card-field:c:title',
+                        kind: 'card-field',
+                        entityId: 'c',
+                        label: 'Write spec',
+                        field: 'title',
+                        local: 'Local title',
+                        import: 'Imported title',
+                    },
+                ],
                 optional: [
                     { id: 'optional:cards', kind: 'cards', count: 2, defaultChoice: 'import' },
                 ],
@@ -893,7 +903,7 @@ describe('replace import and guided merge', () => {
         await waitFor(() =>
             expect(applyMergeData).toHaveBeenCalledWith({
                 token: 'merge-optional',
-                choices: { 'optional:cards': 'local' },
+                choices: { 'card-field:c:title': 'import', 'optional:cards': 'local' },
             })
         );
         await waitFor(() => expect(mockReloadData).toHaveBeenCalledTimes(1));
@@ -906,7 +916,20 @@ describe('replace import and guided merge', () => {
             status: 'ready',
             token: 'merge-cancel',
             meta: {},
-            preview: { conflicts: [], optional: [] },
+            preview: {
+                conflicts: [
+                    {
+                        id: 'card-field:c:title',
+                        kind: 'card-field',
+                        entityId: 'c',
+                        label: 'Write spec',
+                        field: 'title',
+                        local: 'Local title',
+                        import: 'Imported title',
+                    },
+                ],
+                optional: [],
+            },
         });
         cancelMergeData.mockResolvedValue(undefined);
         await mount();
@@ -955,7 +978,20 @@ describe('replace import and guided merge', () => {
             status: 'ready',
             token: 'merge-fail',
             meta: {},
-            preview: { conflicts: [], optional: [] },
+            preview: {
+                conflicts: [
+                    {
+                        id: 'card-field:c:title',
+                        kind: 'card-field',
+                        entityId: 'c',
+                        label: 'Write spec',
+                        field: 'title',
+                        local: 'Local title',
+                        import: 'Imported title',
+                    },
+                ],
+                optional: [],
+            },
         });
         applyMergeData.mockRejectedValue('disk full');
         await mount();

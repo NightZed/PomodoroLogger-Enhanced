@@ -1341,45 +1341,6 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
             await finishImported(result, FEEDBACK_MESSAGES.setting.importDone, 'import');
         }, [finishImported, onOpenLogDir, showImportIssues]);
 
-        /**
-         * 合并数据先读文件并计算冲突预览，不写库；写库发生在用户在冲突弹窗确认后。
-         */
-        const onMergeClick = useCallback(async () => {
-            const closeBusy = feedback.busy({
-                title: FEEDBACK_MESSAGES.setting.merging,
-                description: FEEDBACK_MESSAGES.setting.busyHint,
-            });
-            let result: PreviewMergeResult;
-            try {
-                result = await onPreviewMergeData();
-            } catch (e) {
-                closeBusy();
-                feedback.alert({
-                    kind: 'error',
-                    title: FEEDBACK_MESSAGES.setting.mergeFailed,
-                    content: (
-                        <>
-                            {FEEDBACK_MESSAGES.setting.mergeFailedDetail(errorText(e))}
-                            <br />
-                            {FEEDBACK_MESSAGES.setting.importFailedHint}
-                        </>
-                    ),
-                    actions: <OpenLogFolderButton onClick={onOpenLogDir} />,
-                });
-                return;
-            }
-            closeBusy();
-            if (result.status === 'cancelled') {
-                return;
-            }
-            if (result.status === 'invalid') {
-                showImportIssues(result.issues);
-                return;
-            }
-            setMergePreview({ token: result.token, preview: result.preview });
-            setMergeOpen(true);
-        }, [onOpenLogDir, showImportIssues]);
-
         const onMergeCancel = useCallback(() => {
             const current = mergePreview;
             setMergeOpen(false);
@@ -1430,6 +1391,54 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
             },
             [finishImported, onOpenLogDir, showImportIssues]
         );
+
+        /**
+         * 合并数据先读文件并计算冲突预览，不写库；有冲突时由用户在冲突弹窗确认，
+         * 无冲突时跳过弹窗，直接按默认选择（并入导入文件独有的数据组）写库。
+         */
+        const onMergeClick = useCallback(async () => {
+            const closeBusy = feedback.busy({
+                title: FEEDBACK_MESSAGES.setting.merging,
+                description: FEEDBACK_MESSAGES.setting.busyHint,
+            });
+            let result: PreviewMergeResult;
+            try {
+                result = await onPreviewMergeData();
+            } catch (e) {
+                closeBusy();
+                feedback.alert({
+                    kind: 'error',
+                    title: FEEDBACK_MESSAGES.setting.mergeFailed,
+                    content: (
+                        <>
+                            {FEEDBACK_MESSAGES.setting.mergeFailedDetail(errorText(e))}
+                            <br />
+                            {FEEDBACK_MESSAGES.setting.importFailedHint}
+                        </>
+                    ),
+                    actions: <OpenLogFolderButton onClick={onOpenLogDir} />,
+                });
+                return;
+            }
+            closeBusy();
+            if (result.status === 'cancelled') {
+                return;
+            }
+            if (result.status === 'invalid') {
+                showImportIssues(result.issues);
+                return;
+            }
+            if (result.preview.conflicts.length === 0) {
+                const choices: MergeChoices = {};
+                for (const group of result.preview.optional) {
+                    choices[group.id] = group.defaultChoice;
+                }
+                await onMergeConfirm(choices, result.token);
+                return;
+            }
+            setMergePreview({ token: result.token, preview: result.preview });
+            setMergeOpen(true);
+        }, [onMergeConfirm, onOpenLogDir, showImportIssues]);
 
         const onExportClick = useCallback(async () => {
             const closeBusy = feedback.busy({

@@ -8,6 +8,8 @@ Babel 8（`babel-loader`）负责 webpack 和 Jest 里的全部转译。这里**
 
 产物四个：`dist/main.js`（入口 `src/main/main.ts`）、`dist/preload.js`、`dist/worker.js`（子进程 worker）、`dist/app.js` + `dist/index.html`（渲染层）。只有 `.tsx` 会拿到 React 转换，所以 `preset-react` 一直限定在 `.tsx`——`.ts` 里的泛型箭头函数因此不会产生歧义。
 
+**webpack 不低于 5.114.2**：5.114 起默认 JS 压缩器从 Terser 换成了内置的 `webpack/lib/javascript/jsMinify`（5.113 里只在 `futureDefaults` 下启用）。5.114.0 / 5.114.1 的 `jsMinify` 会误编译 React 19.3.1 的 `processUpdateQueue`——`UpdateState` 的 fallthrough 分支丢掉 `payload` 解包，HostRoot 的 `render()` 更新被当成空操作，生产包启动后渲染进程不报错、不提交任何 DOM，透明窗口看起来像「没有窗口」。上游已由 webpack 5.114.2（#24220）修复（报告见 webpack#24314）；最低版本保持在 5.114.2，升级 webpack 后要实测生产包能渲染界面（`pnpm build` 后跑 `pnpm start:prod`）。
+
 ## Linux AppImage
 
 固定走新 static runtime：`build.toolsets.appimage: "1.0.3"`。

@@ -57,9 +57,8 @@ jobs:
       pull-requests: write   # comment on released pull requests
 
     outputs:
-      # NOTE: the action's output for the Git tag is `new_release_git_tag`
-      # (there is no `new_release_tag` -- getting this wrong silently
-      # yields an empty string and skips the build job).
+      # Written by the Semantic Release step into $GITHUB_OUTPUT (empty when
+      # no release was cut, which skips the build job).
       tag: ${{ steps.semantic.outputs.new_release_git_tag }}
       version: ${{ steps.semantic.outputs.new_release_version }}
 
@@ -110,21 +109,23 @@ jobs:
       - name: Test
         run: pnpm test --ci
 
+      # Run semantic-release from the lockfile rather than a bundled action;
+      # see docs/architecture/build-release.md for why.
       - name: Semantic Release
         id: semantic
-        uses: cycjimmy/semantic-release-action@v8
-        with:
-          # .releaserc.json only uses the default commit-analyzer +
-          # release-notes-generator + @semantic-release/github trio. The
-          # action pre-installs the bundled core plugins, so only github
-          # must be listed here.
-          extra_plugins: |
-            @semantic-release/github@13
         env:
           # The auto-provided GITHUB_TOKEN is enough: it cannot trigger
           # follow-up workflows anyway, and the build job below is started
           # via `needs`, inside this same run -- no PAT required.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          before="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+          pnpm release
+          after="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+          if [ -n "$after" ] && [ "$after" != "$before" ]; then
+            echo "new_release_git_tag=$after" >> "$GITHUB_OUTPUT"
+            echo "new_release_version=${after#v}" >> "$GITHUB_OUTPUT"
+          fi
 
   build:
     # Runs either as the build half of a release run (semantic-release

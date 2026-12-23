@@ -53,10 +53,11 @@ arm64 的 `get-windows` 没有上游预编译，`@electron/rebuild` 会走 node-
 - **留空 —— 发布新版本。** 第一个 job 先跑 lint、typecheck、测试，再由 semantic-release 分析上个 tag 以来的提交，按 Conventional Commits 决定版本号，打 `vX.Y.Z` tag 并建 GitHub Release（没有可发版的提交就什么都不做）。第二个 job 由 `needs` 门控，未发版时跳过：检出该 tag、把版本号写进 CI 工作区的 `package.json`，构建三平台安装包并上传到那个 Release。
 - **填已有 tag（如 `v0.15.0`）—— 只重建安装包。** 跳过第一个 job，检出该 tag 构建，上传到它已有的 release。
 
-两条约束：
+三条约束：
 
 - **版本只存在于 git tag 里。** semantic-release 不回写仓库：没有 `chore(release)` 提交，也不生成 `CHANGELOG.md`（那个文件只是指向 GitHub Releases 的说明），`package.json` 的 `version` 固定是 `0.0.0-semantically-released`。**永远不要手动改版本号或打 tag。**
 - 两个 job 在同一次 run 里靠 `needs` 衔接，不是 tag-push 事件，所以自动提供的 `GITHUB_TOKEN` 就够，不需要 PAT。
+- semantic-release 作业直接跑 `pnpm release`，用的是 lockfile 锁定的 semantic-release 26 及其插件；不要换回 `cycjimmy/semantic-release-action`，它捆绑 semantic-release 25 和旧版 `conventional-changelog-writer`，会拒绝项目里的 `conventional-changelog-conventionalcommits@10`。新 tag 和版本号由步骤在发布前后对比 `git describe --tags --abbrev=0` 写入 step outputs（发布模式下未发版时为空，build job 随之跳过）。
 
 本地预览下一个版本：设好 `GH_TOKEN`（仓库读权限即可，GitHub 插件在 dry-run 下也会验证身份）后跑 `pnpm release --dry-run`。
 

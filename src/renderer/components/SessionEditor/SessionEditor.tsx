@@ -8,7 +8,7 @@ import { CardPicker } from '../Kanban/CardPicker';
 import { PickerFooter } from '../Kanban/PickerFooter';
 import { LAYER } from '../layers';
 import { Hint } from '../../../components/common/Hint/Hint';
-import { ProjectPicker } from '../Kanban/ProjectPicker';
+import { BoardPicker } from '../Kanban/BoardPicker';
 import { useI18n } from '../../i18n';
 import { __DEV__ } from '../../../config';
 import { to2digits } from '../../utils';
@@ -20,7 +20,7 @@ import type { CardsState } from '../Kanban/Card/action';
 import type { KanbanBoardState } from '../Kanban/Board/action';
 import type { SessionEdit, SessionEditsResult, SessionSummary } from '../../../shared/sessionEdits';
 
-type Filter = 'all' | 'unassigned' | 'noProject';
+type Filter = 'all' | 'unassigned' | 'noBoard';
 
 /**
  * One row of the draft. Everything the dialog shows is local until Save, so a
@@ -59,7 +59,7 @@ const isEmptyDelta = (delta: DraftDelta): boolean =>
 
 /**
  * The list, draft and save dialog shared by the History day editor, a card's
- * sessions, a board's unassigned list and the overview's projectless list.
+ * sessions, a board's unassigned list and the overview's boardless list.
  *
  * Callers differ only in data, copy and a few presentation props
  * (`showFilters`, `wideTime`, `initialLoading`). Before adding another boolean
@@ -99,7 +99,7 @@ export interface SessionEditorProps {
     /** Empty-list text; the day editor's "no records on this day" by default. */
     emptyLabel?: string;
     /**
-     * Whether to show the all / no-card / no-project switch. A card's session
+     * Whether to show the all / no-card / no-board switch. A card's session
      * list is already scoped to one card, so those two states only ever hold
      * draft rows there.
      */
@@ -112,7 +112,7 @@ export interface SessionEditorProps {
 }
 
 type PickerState =
-    { kind: 'project'; rowIds: string[] } | { kind: 'card'; rowIds: string[] } | undefined;
+    { kind: 'board'; rowIds: string[] } | { kind: 'card'; rowIds: string[] } | undefined;
 
 /**
  * Fixed height with the list on `flex: 1`, shared with the pickers opened from
@@ -322,9 +322,9 @@ export const SessionEditor = (props: SessionEditorProps) => {
 
     const boardTitle = (boardId?: string): string => {
         if (boardId === undefined) {
-            return t('history.sessionEditor.noProjectValue');
+            return t('history.sessionEditor.noBoardValue');
         }
-        return props.boards[boardId]?.name ?? t('history.sessionEditor.unknownProject');
+        return props.boards[boardId]?.name ?? t('history.sessionEditor.unknownBoard');
     };
 
     const isDirty = React.useMemo(
@@ -342,7 +342,7 @@ export const SessionEditor = (props: SessionEditorProps) => {
         switch (filter) {
             case 'unassigned':
                 return rows.filter((row) => row.cardId === undefined);
-            case 'noProject':
+            case 'noBoard':
                 return rows.filter((row) => row.boardId === undefined);
             default:
                 return rows;
@@ -383,7 +383,7 @@ export const SessionEditor = (props: SessionEditorProps) => {
     );
 
     // A card belongs to one board, so a batch card pick only makes sense when
-    // every selected record is already in the same project.
+    // every selected record is already in the same board.
     const batchBoardId = React.useMemo(() => {
         if (targets.length === 0) {
             return undefined;
@@ -395,8 +395,8 @@ export const SessionEditor = (props: SessionEditorProps) => {
         return Array.from(boards)[0];
     }, [targets, rows]);
 
-    const applyProject = (boardId?: string): void => {
-        if (picker?.kind !== 'project') {
+    const applyBoard = (boardId?: string): void => {
+        if (picker?.kind !== 'board') {
             return;
         }
         const ids = new Set(picker.rowIds);
@@ -405,8 +405,8 @@ export const SessionEditor = (props: SessionEditorProps) => {
             for (const id of ids) {
                 const row = rows.find((candidate) => candidate._id === id);
                 const previous = next.get(id) ?? {};
-                // Going back to the original project restores its original
-                // card; a different project drops the card (it cannot follow).
+                // Going back to the original board restores its original
+                // card; a different board drops the card (it cannot follow).
                 const sameBoard = boardId === row?.originalBoardId;
                 next.set(id, {
                     ...previous,
@@ -587,8 +587,8 @@ export const SessionEditor = (props: SessionEditorProps) => {
                                         value: 'unassigned',
                                     },
                                     {
-                                        label: t('history.sessionEditor.noProject'),
-                                        value: 'noProject',
+                                        label: t('history.sessionEditor.noBoard'),
+                                        value: 'noBoard',
                                     },
                                 ]}
                             />
@@ -603,9 +603,9 @@ export const SessionEditor = (props: SessionEditorProps) => {
                         <Button
                             size="small"
                             disabled={targets.length === 0}
-                            onClick={() => setPicker({ kind: 'project', rowIds: targets })}
+                            onClick={() => setPicker({ kind: 'board', rowIds: targets })}
                         >
-                            {t('history.sessionEditor.batchProject')}
+                            {t('history.sessionEditor.batchBoard')}
                         </Button>
                         <Button
                             size="small"
@@ -673,7 +673,7 @@ export const SessionEditor = (props: SessionEditorProps) => {
                                                 type="button"
                                                 onClick={() =>
                                                     setPicker({
-                                                        kind: 'project',
+                                                        kind: 'board',
                                                         rowIds: [row._id],
                                                     })
                                                 }
@@ -688,11 +688,11 @@ export const SessionEditor = (props: SessionEditorProps) => {
                                                 type="button"
                                                 onClick={() => {
                                                     // A card belongs to a board: without a
-                                                    // project there is nothing to pick from,
-                                                    // so send the user to the project first.
+                                                    // board there is nothing to pick from,
+                                                    // so send the user to the board first.
                                                     setPicker(
                                                         row.boardId === undefined
-                                                            ? { kind: 'project', rowIds: [row._id] }
+                                                            ? { kind: 'board', rowIds: [row._id] }
                                                             : { kind: 'card', rowIds: [row._id] }
                                                     );
                                                 }}
@@ -753,18 +753,18 @@ export const SessionEditor = (props: SessionEditorProps) => {
              * top of it, and nesting one dialog inside another makes the inner
              * one's clicks bubble through the outer dialog's tree.
              */}
-            <ProjectPicker
-                open={picker?.kind === 'project'}
-                /* A session with no project is hard to find again (the day
+            <BoardPicker
+                open={picker?.kind === 'board'}
+                /* A session with no board is hard to find again (the day
                    editor is the only place that lists it), so production does
                    not offer the action; development keeps it for testing. */
                 allowNone={__DEV__}
                 value={
-                    picker?.kind === 'project' && picker.rowIds.length === 1
+                    picker?.kind === 'board' && picker.rowIds.length === 1
                         ? rows.find((row) => row._id === picker.rowIds[0])?.boardId
                         : undefined
                 }
-                onPick={applyProject}
+                onPick={applyBoard}
                 onClose={() => setPicker(undefined)}
             />
             <CardPicker

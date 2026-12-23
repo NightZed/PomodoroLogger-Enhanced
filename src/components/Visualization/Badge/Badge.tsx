@@ -121,7 +121,7 @@ export const halfAtOffset = (offset: number, width = TIME_BADGE_WIDTH): TimeBadg
 /**
  * A half is dropped only when it has no data at all. Keying this on pixel width
  * used to hide the spent half whenever the remaining estimate was long enough
- * to squeeze it below 53px -- and with it the project's actual invested time.
+ * to squeeze it below 53px -- and with it the board's actual invested time.
  * The half still has its 50px floor, and `formatTime`'s longest output (seven
  * characters, ~47px with the 4px inset) fits in it.
  */

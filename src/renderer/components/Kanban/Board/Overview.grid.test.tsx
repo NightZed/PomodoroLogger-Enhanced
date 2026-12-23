@@ -2,7 +2,7 @@ import * as React from 'react';
 import { render } from '@testing-library/react';
 import { ResponsiveBoardGrid } from './Overview';
 
-jest.mock('../../Visualization/ProjectTrend', () => ({ IdTrend: () => null }));
+jest.mock('../../Visualization/BoardTrend', () => ({ IdTrend: () => null }));
 jest.mock('./BoardBrief', () => ({ BoardBrief: () => null }));
 
 const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');

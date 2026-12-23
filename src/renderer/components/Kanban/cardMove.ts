@@ -15,7 +15,7 @@ export const applyCardMove = createAction('[Kanban]APPLY_CARD_MOVE', (result: Ca
 /**
  * Moves a card to another list through the main process, where the list
  * rewrite, the `move` row and the session migration share one transaction.
- * Moving between boards also moves the card's sessions' project, which is why
+ * Moving between boards also moves the card's sessions' board, which is why
  * the renderer cannot do this with plain list updates.
  */
 export const moveCardToBoard =

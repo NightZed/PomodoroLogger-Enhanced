@@ -145,7 +145,7 @@ const StyledLogger = styled.div`
     }
 
     /* Fixed width: exactly two 24px buttons + one 8px gap. The cluster keeps
-       the same size whether or not a project is selected; an empty side still
+       the same size whether or not a board is selected; an empty side still
        reserves its width so the timer stays centered. */
     .btn-side {
         width: 56px;
@@ -678,7 +678,7 @@ export class MiniLogger extends React.Component<Props> {
                     {/* No hint: the strip is a window drag region (Chromium
                         sends it no mouse events) and 200x90 leaves no room for
                         a popup. A clipped name is read by expanding instead. */}
-                    <div className="task">{task || t('timer.mini.noProject')}</div>
+                    <div className="task">{task || t('timer.mini.noBoard')}</div>
                 </div>
                 {this.getControlRow()}
             </StyledLogger>

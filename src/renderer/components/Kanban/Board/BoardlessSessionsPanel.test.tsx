@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { ProjectlessSessionsPanel } from './ProjectlessSessionsPanel';
+import { BoardlessSessionsPanel } from './BoardlessSessionsPanel';
 import { dialogTitled, renderSessionDialog } from '../../SessionEditor/SessionEditor.testSupport';
 
 const boards = {
-    b1: { _id: 'b1', name: 'Project A', lists: [], createdTime: 1 },
-    b2: { _id: 'b2', name: 'Project B', lists: [], createdTime: 2 },
+    b1: { _id: 'b1', name: 'Board A', lists: [], createdTime: 1 },
+    b2: { _id: 'b2', name: 'Board B', lists: [], createdTime: 2 },
 } as any;
 
 const summary = (id: string, hour: number) => ({
@@ -32,7 +32,7 @@ const renderPanel = (
         over.loadRecord ??
         jest.fn().mockResolvedValue({ _id: 's1', startTime: Date.now(), apps: {} });
     const view = renderSessionDialog(
-        <ProjectlessSessionsPanel
+        <BoardlessSessionsPanel
             open
             onClose={over.onClose ?? jest.fn()}
             rows={rows}
@@ -79,22 +79,22 @@ afterEach(() => {
     cleanup();
 });
 
-describe('ProjectlessSessionsPanel', () => {
-    it('lists the sessions with their time and no project', () => {
+describe('BoardlessSessionsPanel', () => {
+    it('lists the sessions with their time and no board', () => {
         const view = renderPanel();
 
         expect(view.getByText('2026-11-11 09:00')).toBeTruthy();
         expect(view.getByText('2026-11-11 10:00')).toBeTruthy();
-        expect(view.getAllByRole('button', { name: 'No project' })).toHaveLength(2);
+        expect(view.getAllByRole('button', { name: 'No board' })).toHaveLength(2);
     });
 
-    it('sends the picked project with the save', async () => {
+    it('sends the picked board with the save', async () => {
         const view = renderPanel();
 
-        fireEvent.click(view.getAllByRole('button', { name: 'No project' })[0]);
-        await screen.findByText('Choose a project');
+        fireEvent.click(view.getAllByRole('button', { name: 'No board' })[0]);
+        await screen.findByText('Choose a board');
         fireEvent.click(
-            within(dialogTitled('Choose a project')).getByRole('option', { name: 'Project B' })
+            within(dialogTitled('Choose a board')).getByRole('option', { name: 'Board B' })
         );
 
         await save(view);
@@ -104,18 +104,18 @@ describe('ProjectlessSessionsPanel', () => {
 
     it('waits for the first page before showing the empty text', () => {
         const loading = renderPanel([], 0, { loading: true });
-        expect(loading.queryByText('No pomodoros are missing a project')).toBeNull();
+        expect(loading.queryByText('No pomodoros are missing a board')).toBeNull();
         expect(loading.getByText('Loading pomodoros…')).toBeTruthy();
 
         loading.unmount();
         const empty = renderPanel([], 0);
-        expect(empty.getByText('No pomodoros are missing a project')).toBeTruthy();
+        expect(empty.getByText('No pomodoros are missing a board')).toBeTruthy();
     });
 
     it('says the first page failed instead of pretending nothing is here', () => {
         const view = renderPanel([], 0, { failed: true });
 
-        expect(view.getByText('Could not load the pomodoros without a project')).toBeTruthy();
-        expect(view.queryByText('No pomodoros are missing a project')).toBeNull();
+        expect(view.getByText('Could not load the pomodoros without a board')).toBeTruthy();
+        expect(view.queryByText('No pomodoros are missing a board')).toBeNull();
     });
 });

@@ -19,11 +19,11 @@ export interface ImportSummaryCounts {
     deadMoves: number;
     danglingSessions: number;
     /** Sessions without a card whose `boardId` is missing or names a dead board. */
-    projectless: number;
+    boardless: number;
     /** Sessions without a card whose `boardId` names a live board. */
     unassigned: number;
     /** Sessions a card still counts, but whose `boardId` is missing or dead. */
-    invalidProject: number;
+    invalidBoard: number;
     /** Cards the merge put back into a list based on a move record. */
     rehomed: number;
 }
@@ -66,9 +66,9 @@ interface ImportDetails {
     cardsOutsideLists: CardOutsideList[];
     deadMoves: MoveInfo[];
     danglingSessions: DanglingSession[];
-    projectless: PomodoroRecord[];
+    boardless: PomodoroRecord[];
     unassigned: PomodoroRecord[];
-    invalidProject: PomodoroRecord[];
+    invalidBoard: PomodoroRecord[];
 }
 
 const listIdsOf = (boards: KanbanBoard[]): Set<string> => {
@@ -148,10 +148,10 @@ const collect = (merged: SourceData): ImportDetails => {
     }
 
     // Same test as `aggPomodoro`: an empty `boardId` is falsy and lands in the
-    // sentinel bucket; a board id that exists but has no name is not Unknown.
-    const projectless: PomodoroRecord[] = [];
+    // sentinel bucket; a board id that exists but has no name is not Unknown board.
+    const boardless: PomodoroRecord[] = [];
     const unassigned: PomodoroRecord[] = [];
-    const invalidProject: PomodoroRecord[] = [];
+    const invalidBoard: PomodoroRecord[] = [];
     const assignedSessions = new Set<string>();
     for (const card of cards) {
         for (const sessionId of card.sessionIds ?? []) {
@@ -162,9 +162,9 @@ const collect = (merged: SourceData): ImportDetails => {
         const assigned = assignedSessions.has(record._id);
         if (!record.boardId || merged.boards?.[record.boardId] === undefined) {
             if (assigned) {
-                invalidProject.push(record);
+                invalidBoard.push(record);
             } else {
-                projectless.push(record);
+                boardless.push(record);
             }
         } else if (!assigned) {
             unassigned.push(record);
@@ -175,9 +175,9 @@ const collect = (merged: SourceData): ImportDetails => {
         cardsOutsideLists,
         deadMoves,
         danglingSessions,
-        projectless,
+        boardless,
         unassigned,
-        invalidProject,
+        invalidBoard,
     };
 };
 
@@ -211,9 +211,9 @@ export function analyzeImport(
             cardsOutsideLists: details.cardsOutsideLists.length,
             deadMoves: details.deadMoves.length,
             danglingSessions: details.danglingSessions.length,
-            projectless: details.projectless.length,
+            boardless: details.boardless.length,
             unassigned: details.unassigned.length,
-            invalidProject: details.invalidProject.length,
+            invalidBoard: details.invalidBoard.length,
             rehomed: rehomed.length,
         },
         unassignedBoards,
@@ -334,9 +334,9 @@ export function buildImportLogGroups(
 
     pushSessionGroup(
         groups,
-        'pomodoros without a card or a valid project',
-        'projectless',
-        details.projectless,
+        'pomodoros without a card or a valid board',
+        'boardless',
+        details.boardless,
         formatTime
     );
     pushSessionGroup(
@@ -348,9 +348,9 @@ export function buildImportLogGroups(
     );
     pushSessionGroup(
         groups,
-        'pomodoros on a card whose project is missing or deleted',
-        'invalidProject',
-        details.invalidProject,
+        'pomodoros on a card whose board is missing or deleted',
+        'invalidBoard',
+        details.invalidBoard,
         formatTime
     );
 

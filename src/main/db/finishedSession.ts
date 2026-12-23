@@ -16,9 +16,9 @@ import type { FinishedSessionPayload, FinishedSessionResult } from '../../shared
  * that does not exist; the other was the pre-transaction import.
  *
  * A missing board or card is not an error. Both can be deleted while the
- * pomodoro is running, and dropping the session because its project vanished
+ * pomodoro is running, and dropping the session because its board vanished
  * would lose the user's focus time. The session keeps its `boardId`
- * (History shows `Unknown`), and the data check lets the user assign it again.
+ * (History shows `Unknown board`), and the data check lets the user assign it again.
  *
  * A duplicate `_id` is an error: the caller must not credit the same session
  * twice, and silently treating the retry as success would hide a real bug.

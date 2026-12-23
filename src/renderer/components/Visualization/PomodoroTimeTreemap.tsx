@@ -13,7 +13,7 @@ const PomodoroTimeTreemapImpl: React.FC<PomodoroTimeTreemapProps> = (
 ) => {
     const { pomodoros, ...restProps } = props;
     const [timeSpent, setTimeSpent] = React.useState<TimeSpentData>({
-        projectData: [],
+        boardData: [],
         appData: [],
     });
     const [isLoading, setIsLoading] = React.useState(true);

@@ -21,7 +21,7 @@ const card = (id: string, sessionIds: string[]): Card => ({
 
 const board: KanbanBoard = {
     _id: 'b1',
-    name: 'Project B',
+    name: 'Board B',
     description: '',
     lists: ['l1', 'l2', 'l3'],
     focusedList: 'l2',

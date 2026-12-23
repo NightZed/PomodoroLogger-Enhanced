@@ -181,7 +181,7 @@ const makeActions = () =>
     Object.fromEntries(actionNames.map((name) => [name, jest.fn()])) as Record<string, jest.Mock>;
 
 /**
- * The controls inside the page (the project selector, the help button) read
+ * The controls inside the page (the board selector, the help button) read
  * from the store, so the page needs a provider even though `Timer` itself
  * takes everything through props. The identity reducer keeps the seeded state
  * as-is: these tests are about what the page renders, not what it stores.
@@ -740,7 +740,7 @@ describe('Timer page', () => {
         expect(api.setTrayTooltip).toHaveBeenLastCalledWith('专注中 · 剩余 10 分钟');
     });
 
-    it('clears a focusing project that was deleted on the kanban page', async () => {
+    it('clears a focusing board that was deleted on the kanban page', async () => {
         const view = await renderTimer();
 
         await rerenderTimer(view, {
@@ -754,7 +754,7 @@ describe('Timer page', () => {
         expect(view.actions.setBoardId).toHaveBeenCalledWith(undefined);
     });
 
-    it('clears a focusing project that was hidden on the kanban page', async () => {
+    it('clears a focusing board that was hidden on the kanban page', async () => {
         const view = await renderTimer();
 
         await rerenderTimer(view, {
@@ -1641,7 +1641,7 @@ describe('Timer page', () => {
 
         expect(actions.setSessionEnding).not.toHaveBeenCalledWith(true);
         // The record still reaches the save path before the break starts, and
-        // without a card pick it falls back to the project's first card.
+        // without a card pick it falls back to the board's first card.
         expect(actions.timerFinished).toHaveBeenCalledWith(
             expect.objectContaining({
                 spentTimeInHour: baseTimer.focusDuration / 3600,
@@ -1715,7 +1715,7 @@ describe('Timer page', () => {
         expect(api.focusOnWindow).toHaveBeenCalledWith(true);
     });
 
-    it('skips the no-project warning for the automatic start', async () => {
+    it('skips the no-board warning for the automatic start', async () => {
         jest.useRealTimers();
         const { ref, actions } = await renderTimer({
             boardId: undefined,
@@ -1923,17 +1923,15 @@ describe('Timer page', () => {
         expect(api.notify).not.toHaveBeenCalled();
     });
 
-    it('asks before starting a focus session without a project', async () => {
+    it('asks before starting a focus session without a board', async () => {
         const { ref, actions } = await renderTimer({
             boardId: undefined,
             warnBeforeFocusStart: true,
         });
         act(() => ref.current!.onKeyDown('f5'));
 
-        const dialog = dialogTitled('No focusing project');
-        expect(
-            within(dialog).getByText(/The session cannot be linked to any project/)
-        ).toBeTruthy();
+        const dialog = dialogTitled('No board selected');
+        expect(within(dialog).getByText(/The session cannot be linked to any board/)).toBeTruthy();
         expect(actions.startTimer).not.toHaveBeenCalled();
 
         fireEvent.click(within(dialog).getByRole('checkbox', { name: "Don't remind me again" }));

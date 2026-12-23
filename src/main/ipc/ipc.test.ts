@@ -638,9 +638,9 @@ describe('main/ipc', () => {
                         cardsOutsideLists: 0,
                         deadMoves: 0,
                         danglingSessions: 0,
-                        projectless: 1,
+                        boardless: 1,
                         unassigned: 0,
-                        invalidProject: 0,
+                        invalidBoard: 0,
                         rehomed: 0,
                     },
                     unassignedBoards: [],
@@ -654,7 +654,7 @@ describe('main/ipc', () => {
             expect(call?.[1]).toBe('info');
             expect(call?.[2]).toContain('import completed');
             expect(call?.[2]).toContain(
-                'cardsOutsideLists=0 deadMoves=0 danglingSessions=0 projectless=1 unassigned=0 invalidProject=0 rehomed=0'
+                'cardsOutsideLists=0 deadMoves=0 danglingSessions=0 boardless=1 unassigned=0 invalidBoard=0 rehomed=0'
             );
         });
 
@@ -719,7 +719,7 @@ describe('main/ipc', () => {
             );
             expect(call).toBeDefined();
             expect(call?.[2]).toContain(
-                'cardsOutsideLists=0 deadMoves=0 danglingSessions=0 projectless=0 unassigned=0 invalidProject=0 rehomed=0'
+                'cardsOutsideLists=0 deadMoves=0 danglingSessions=0 boardless=0 unassigned=0 invalidBoard=0 rehomed=0'
             );
 
             const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -774,7 +774,7 @@ describe('main/ipc', () => {
             consoleError.mockRestore();
         });
 
-        it('writes the projectless session group to data.log', async () => {
+        it('writes the boardless session group to data.log', async () => {
             const importedData = {
                 ...emptyData,
                 records: [
@@ -808,28 +808,28 @@ describe('main/ipc', () => {
             if (result.status !== 'imported') {
                 return;
             }
-            expect(result.summary.counts.projectless).toBe(2);
+            expect(result.summary.counts.boardless).toBe(2);
             expect(result.summary.counts.unassigned).toBe(0);
-            expect(result.summary.counts.invalidProject).toBe(0);
+            expect(result.summary.counts.invalidBoard).toBe(0);
 
             const calls = (log as jest.Mock).mock.calls.filter(([scope]) => scope === 'data');
             const headline = calls.find(([, , message]) =>
                 String(message).includes('import completed')
             );
             expect(headline?.[2]).toContain('cardsOutsideLists=0');
-            expect(headline?.[2]).toContain('projectless=2');
+            expect(headline?.[2]).toContain('boardless=2');
             expect(headline?.[2]).toContain('unassigned=0');
-            expect(headline?.[2]).toContain('invalidProject=0');
+            expect(headline?.[2]).toContain('invalidBoard=0');
             expect(headline?.[2]).not.toContain('unknownBoard=');
             expect(headline?.[2]).not.toContain('noBoard=');
 
-            const projectless = calls.find(([, , message]) =>
-                String(message).includes('pomodoros without a card or a valid project')
+            const boardless = calls.find(([, , message]) =>
+                String(message).includes('pomodoros without a card or a valid board')
             );
-            expect(projectless?.[2]).toContain('(projectless=2)');
-            expect(projectless?.[3]).toContain('session=r1');
-            expect(projectless?.[3]).toContain('session=r2');
-            expect(projectless?.[3]).toContain('board=gone');
+            expect(boardless?.[2]).toContain('(boardless=2)');
+            expect(boardless?.[3]).toContain('session=r1');
+            expect(boardless?.[3]).toContain('session=r2');
+            expect(boardless?.[3]).toContain('board=gone');
         });
 
         it('returns the selected wallpaper path or nothing when cancelled', async () => {

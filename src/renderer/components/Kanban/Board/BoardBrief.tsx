@@ -13,7 +13,7 @@ import { feedback, FEEDBACK_MESSAGES } from '../../feedback';
 import { AccuracyReadout, TimeBadge } from '../../../../components/Visualization/Badge/Badge';
 import { accuracyGrade, cardPercentageError } from './accuracy';
 import formatMarkdown from '../Card/formatMarkdown';
-import { IdTrend } from '../../Visualization/ProjectTrend';
+import { IdTrend } from '../../Visualization/BoardTrend';
 import { CreatedAt } from '../Timestamps';
 import { BadgeHolder } from '../style/Badge';
 import { t } from '../../../i18n';
@@ -97,7 +97,7 @@ export const TREND_HOVER_DELAY_MS = 200;
  * an SVG, a gradient and 30 data points alive. Unmounting it after this idle
  * period keeps the grid's resident DOM proportional to the cards the user
  * actually looks at. Remounting is cheap because the aggregated data is
- * module-cached (see ProjectTrend) and the reveal cover has already been
+ * module-cached (see BoardTrend) and the reveal cover has already been
  * dropped, so a later hover shows the chart immediately with no query and no
  * animation.
  */
@@ -405,7 +405,7 @@ const _BoardBrief: React.FC<Props> = React.memo((props: Props) => {
 
     // Spent time is the board's, not the sum of its cards: a pomodoro that was
     // never assigned to a card (or whose card was deleted) still happened on
-    // this project. The card totals below only answer "how much is left".
+    // this board. The card totals below only answer "how much is left".
     const actualTimeSum = props.spentHours ?? 0;
 
     const descriptionHtml = React.useMemo(

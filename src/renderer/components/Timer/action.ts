@@ -131,7 +131,7 @@ export interface Setting {
      */
     desktopNotification: boolean;
     /**
-     * When on, starting a focus session without a focusing project (or with an
+     * When on, starting a focus session without a focusing board (or with an
      * empty "In Progress" list) asks for a confirmation first. Turned off from
      * the "Don't remind me again" check box or in the settings.
      */
@@ -153,7 +153,7 @@ export interface Setting {
     /**
      * When on, a focus session that ends starts the next break by itself.
      * Skipping the mask also means the record is confirmed without a card
-     * pick, so it is credited to the project's first "In Progress" card --
+     * pick, so it is credited to the board's first "In Progress" card --
      * exactly what the mask and the tray preset.
      */
     autoStartBreak: boolean;
@@ -239,7 +239,7 @@ export interface Setting {
 
 export interface TimerManager {
     /**
-     * Start a focus session. `boardId` identifies the project the caller
+     * Start a focus session. `boardId` identifies the board the caller
      * intends to use for this request. It is optional because the Timer page
      * can start a session using its current selection.
      *

@@ -25,7 +25,7 @@ export interface UnassignedPanelProps {
     /** Copies the transaction's card/board state into the store. */
     applyEdits: (result: SessionEditsResult) => void;
     cards: CardsState;
-    /** Names a row's project, and the choices in the project picker. */
+    /** Names a row's board, and the choices in the board picker. */
     boards: KanbanBoardState;
     /** Reads one session with its app detail; the list rows are summaries. */
     loadRecord: (id: string) => Promise<PomodoroRecord | undefined>;

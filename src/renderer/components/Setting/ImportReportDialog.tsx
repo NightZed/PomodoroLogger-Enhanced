@@ -96,7 +96,7 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => 
 
                     <Group>
                         <GroupTitle>{copy.scattered}</GroupTitle>
-                        <Item>{copy.projectless(counts.projectless)}</Item>
+                        <Item>{copy.boardless(counts.boardless)}</Item>
                         <Item>{copy.unassigned(counts.unassigned)}</Item>
                         {counts.unassigned > 0 ? (
                             <BoardList>
@@ -111,7 +111,7 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => 
 
                     <Group>
                         <GroupTitle>{copy.other}</GroupTitle>
-                        <Item>{copy.invalidProject(counts.invalidProject)}</Item>
+                        <Item>{copy.invalidBoard(counts.invalidBoard)}</Item>
                         <Item>{copy.rehomedCards(counts.rehomed)}</Item>
                     </Group>
                 </>

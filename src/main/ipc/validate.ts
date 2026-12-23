@@ -15,7 +15,7 @@ import type { DataRepairPayload } from '../../shared/dataRepair';
 import type { RecalibrateSessionHoursOptions } from '../../shared/sessionHours';
 import type {
     CardSessionsQuery,
-    ProjectlessSessionsQuery,
+    BoardlessSessionsQuery,
     SessionEdit,
     UnassignedSessionsQuery,
 } from '../../shared/sessionEdits';
@@ -240,17 +240,17 @@ export function assertUnassignedSessionsQuery(value: unknown): UnassignedSession
     return { boardId, limit, offset };
 }
 
-export function assertProjectlessSessionsQuery(value: unknown): ProjectlessSessionsQuery {
+export function assertBoardlessSessionsQuery(value: unknown): BoardlessSessionsQuery {
     if (value === undefined || value === null) {
         return {};
     }
 
-    const query = assertPlainObject(value, 'listProjectlessSessions query');
+    const query = assertPlainObject(value, 'listBoardlessSessions query');
 
     let limit: number | undefined;
     if (query.limit !== undefined) {
         if (typeof query.limit !== 'number' || !Number.isFinite(query.limit) || query.limit < 1) {
-            throw new TypeError('listProjectlessSessions.limit must be a positive number');
+            throw new TypeError('listBoardlessSessions.limit must be a positive number');
         }
         limit = Math.trunc(query.limit);
     }
@@ -262,7 +262,7 @@ export function assertProjectlessSessionsQuery(value: unknown): ProjectlessSessi
             !Number.isFinite(query.offset) ||
             query.offset < 0
         ) {
-            throw new TypeError('listProjectlessSessions.offset must be a non-negative number');
+            throw new TypeError('listBoardlessSessions.offset must be a non-negative number');
         }
         offset = Math.trunc(query.offset);
     }

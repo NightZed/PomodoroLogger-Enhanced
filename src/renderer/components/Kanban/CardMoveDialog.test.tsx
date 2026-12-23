@@ -87,7 +87,7 @@ const renderDialog = () => {
     return { onClose, onMoved };
 };
 
-const pickProject = (name = 'Alpha') => fireEvent.click(screen.getByRole('option', { name }));
+const pickBoard = (name = 'Alpha') => fireEvent.click(screen.getByRole('option', { name }));
 const cancelButton = () => screen.getByRole('button', { name: /^Cancel$|^取消$/ });
 
 beforeEach(() => {
@@ -101,12 +101,12 @@ beforeEach(() => {
 });
 
 describe('CardMoveDialog', () => {
-    it('asks for a project first, then a list, then moves', async () => {
+    it('asks for a board first, then a list, then moves', async () => {
         const { onClose, onMoved } = renderDialog();
 
-        // The list step does not exist until a project is picked.
+        // The list step does not exist until a board is picked.
         expect(screen.queryByRole('button', { name: /^Move$|^移动$/ })).toBeNull();
-        pickProject();
+        pickBoard();
 
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: /^Move$|^移动$/ }));
@@ -127,7 +127,7 @@ describe('CardMoveDialog', () => {
     it('qualifies the destination with the board name when moving across boards', async () => {
         renderDialog();
 
-        pickProject('Beta');
+        pickBoard('Beta');
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: /^Move$|^移动$/ }));
         });
@@ -144,7 +144,7 @@ describe('CardMoveDialog', () => {
         moveCard.mockRejectedValue(new Error('same list'));
         const { onClose, onMoved } = renderDialog();
 
-        pickProject();
+        pickBoard();
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: /^Move$|^移动$/ }));
         });
@@ -154,14 +154,14 @@ describe('CardMoveDialog', () => {
         expect(onMoved).not.toHaveBeenCalled();
     });
 
-    it('goes back to the project step instead of closing', () => {
+    it('goes back to the board step instead of closing', () => {
         const { onClose } = renderDialog();
 
-        pickProject();
+        pickBoard();
         fireEvent.click(cancelButton());
 
         expect(onClose).not.toHaveBeenCalled();
-        // The project grid is reachable again.
+        // The board grid is reachable again.
         expect(screen.getByRole('option', { name: 'Alpha' })).toBeTruthy();
     });
 
@@ -174,22 +174,22 @@ describe('CardMoveDialog', () => {
         renderDialog();
         const dialog = screen.getByRole('dialog');
 
-        pickProject();
+        pickBoard();
 
         expect(screen.getByRole('dialog')).toBe(dialog);
     });
 
-    it('resets the list choice when another project is picked', () => {
+    it('resets the list choice when another board is picked', () => {
         renderDialog();
 
-        pickProject('Alpha');
+        pickBoard('Alpha');
         // Alpha focuses "Doing", so that is preselected.
         expect(screen.getByRole('option', { name: /Doing/ }).getAttribute('aria-selected')).toBe(
             'true'
         );
 
         fireEvent.click(cancelButton());
-        pickProject('Beta');
+        pickBoard('Beta');
 
         // Beta focuses "Review"; nothing carries over from Alpha.
         expect(screen.getByRole('option', { name: /Review/ }).getAttribute('aria-selected')).toBe(

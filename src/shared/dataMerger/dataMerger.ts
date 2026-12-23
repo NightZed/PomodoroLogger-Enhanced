@@ -848,7 +848,7 @@ export function mergeWithChoices(
         } else if (left && right) {
             if (bindingConflictSide !== undefined) {
                 if (owner === null) {
-                    // The chosen side is "unbound": keep that side's project.
+                    // The chosen side is "unbound": keep that side's board.
                     const chosen = bindingConflictSide === 'import' ? right : left;
                     if (chosen.boardId === undefined || chosen.boardId === '') {
                         delete base.boardId;

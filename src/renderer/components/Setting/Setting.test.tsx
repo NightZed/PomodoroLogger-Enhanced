@@ -628,8 +628,8 @@ describe('import of a usable file', () => {
             deadMoves: 0,
             danglingSessions: 0,
             unassigned: 0,
-            projectless: 0,
-            invalidProject: 0,
+            boardless: 0,
+            invalidBoard: 0,
             rehomed: 0,
             ...over,
         },
@@ -674,14 +674,14 @@ describe('import of a usable file', () => {
             expected: ['Unassigned pomodoros:', 'Work: 2'],
         },
         {
-            over: { projectless: 2 },
+            over: { boardless: 2 },
             boards: [],
-            expected: ['Pomodoros without a project: 2'],
+            expected: ['Pomodoros without a board: 2'],
         },
         {
-            over: { invalidProject: 2 },
+            over: { invalidBoard: 2 },
             boards: [],
-            expected: ['Pomodoros on a card with an invalid project: 2'],
+            expected: ['Pomodoros on a card with an invalid board: 2'],
         },
         {
             over: { rehomed: 2 },
@@ -750,8 +750,8 @@ describe('replace import and guided merge', () => {
             deadMoves: 0,
             danglingSessions: 0,
             unassigned: 0,
-            projectless: 0,
-            invalidProject: 0,
+            boardless: 0,
+            invalidBoard: 0,
             rehomed: 0,
             ...over,
         },
@@ -1029,7 +1029,7 @@ describe('delete of all data', () => {
         await click('Delete All Data');
 
         const options = mockConfirm.mock.calls[0][0];
-        expect(options.title.trim()).toBe('Delete all sessions, projects and boards?');
+        expect(options.title.trim()).toBe('Delete all sessions and boards?');
         expect(options.content).toBe('Your settings are kept. This cannot be undone.');
         // The rows are gone from the store itself, not just from a stub's memory.
         expect(await remaining()).toEqual({ sessions: 0, cards: 0 });

@@ -13,7 +13,7 @@ import {
     assertTrayTooltip,
     assertUnassignedSessionsQuery,
     assertCardSessionsQuery,
-    assertProjectlessSessionsQuery,
+    assertBoardlessSessionsQuery,
 } from './validate';
 
 describe('IPC validators', () => {
@@ -108,14 +108,14 @@ describe('IPC validators', () => {
         expect(() => assertCardSessionsQuery({ cardId: 'c1', limit: 0 })).toThrow(TypeError);
     });
 
-    it('checks the projectless-sessions query', () => {
-        expect(assertProjectlessSessionsQuery(undefined)).toEqual({});
-        expect(assertProjectlessSessionsQuery({ limit: 10, offset: 20 })).toEqual({
+    it('checks the boardless-sessions query', () => {
+        expect(assertBoardlessSessionsQuery(undefined)).toEqual({});
+        expect(assertBoardlessSessionsQuery({ limit: 10, offset: 20 })).toEqual({
             limit: 10,
             offset: 20,
         });
-        expect(() => assertProjectlessSessionsQuery({ limit: 0 })).toThrow(TypeError);
-        expect(() => assertProjectlessSessionsQuery({ offset: -1 })).toThrow(TypeError);
+        expect(() => assertBoardlessSessionsQuery({ limit: 0 })).toThrow(TypeError);
+        expect(() => assertBoardlessSessionsQuery({ offset: -1 })).toThrow(TypeError);
     });
 
     it('checks the card-move payload', () => {

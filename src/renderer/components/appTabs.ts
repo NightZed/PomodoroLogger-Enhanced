@@ -41,7 +41,7 @@ export const APP_TABS: AppTabMeta[] = [
     {
         key: 'kanban',
         titleKey: 'tabs.kanban',
-        icon: 'project',
+        icon: 'board',
         tourKey: 'kanban-tab',
         forceRender: false,
     },

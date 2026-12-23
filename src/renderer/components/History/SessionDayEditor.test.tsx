@@ -32,8 +32,8 @@ const card = (id: string, title: string, sessionIds: string[]) => ({
 const state = {
     kanban: {
         boards: {
-            b1: board('b1', 'Project A', ['l1']),
-            b2: board('b2', 'Project B', ['l2']),
+            b1: board('b1', 'Board A', ['l1']),
+            b2: board('b2', 'Board B', ['l2']),
         },
         lists: {
             l1: { _id: 'l1', title: 'Todo', cards: ['c1', 'c2'] },
@@ -130,14 +130,14 @@ describe('SessionDayEditor', () => {
         cleanup();
     });
 
-    it('lists the day with project and card names', () => {
+    it('lists the day with board and card names', () => {
         const view = renderEditor([record('s1', 9, 'b1'), record('s2', 10, 'b1')]);
 
         expect(view.getByText('09:00')).toBeTruthy();
         expect(view.getByText('10:00')).toBeTruthy();
         expect(view.getByRole('button', { name: 'Card One' })).toBeTruthy();
-        // Both records belong to the same project, so both rows name it.
-        expect(view.getAllByRole('button', { name: 'Project A' })).toHaveLength(2);
+        // Both records belong to the same board, so both rows name it.
+        expect(view.getAllByRole('button', { name: 'Board A' })).toHaveLength(2);
         expect(view.getByRole('button', { name: 'No card' })).toBeTruthy();
     });
 
@@ -179,11 +179,11 @@ describe('SessionDayEditor', () => {
         expect(applySessionEdits).toHaveBeenCalledWith([{ _id: 's1', delete: true }]);
     });
 
-    it('clears the card when a record moves to another project', async () => {
+    it('clears the card when a record moves to another board', async () => {
         const view = renderEditor([record('s1', 9, 'b1')]);
 
-        fireEvent.click(view.getByRole('button', { name: 'Project A' }));
-        fireEvent.click(view.getByText('Project B'));
+        fireEvent.click(view.getByRole('button', { name: 'Board A' }));
+        fireEvent.click(view.getByText('Board B'));
 
         fireEvent.click(view.getByRole('button', { name: 'Save' }));
         await acceptConfirm();
@@ -202,12 +202,12 @@ describe('SessionDayEditor', () => {
         expect(view.getByText('10:00')).toBeTruthy();
     });
 
-    it('applies a project to every selected record at once', async () => {
+    it('applies a board to every selected record at once', async () => {
         const view = renderEditor([record('s1', 9, 'b1'), record('s2', 10, 'b1')]);
 
         fireEvent.click(view.getByRole('button', { name: 'Select all' }));
-        fireEvent.click(view.getByRole('button', { name: 'Set project' }));
-        fireEvent.click(view.getByText('Project B'));
+        fireEvent.click(view.getByRole('button', { name: 'Set board' }));
+        fireEvent.click(view.getByText('Board B'));
 
         fireEvent.click(view.getByRole('button', { name: 'Save' }));
         await acceptConfirm();

@@ -262,8 +262,8 @@ describe('merge conflict coverage', () => {
     });
 
     // Regression: existing session edits were discarded by the merge, and an
-    // unassigned session's project could only be changed by taking one side.
-    it('asks separately for existing session fields and an unassigned session project', () => {
+    // unassigned session's board could only be changed by taking one side.
+    it('asks separately for existing session fields and an unassigned session board', () => {
         const local = data({
             boards: { a: board('a', ['la']), b: board('b', ['lb']) },
             lists: { la: list('la'), lb: list('lb') },

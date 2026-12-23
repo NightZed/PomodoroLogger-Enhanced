@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
-import { IdTrend, invalidateTrendCache, ProjectTrend } from './ProjectTrend';
+import { IdTrend, invalidateTrendCache, BoardTrend } from './BoardTrend';
 import { workers } from '../../workers';
 import { tomorrowStart } from '../../monitor/day';
 
@@ -16,7 +16,7 @@ jest.mock('../../workers', () => ({
 
 const mockSessionFind = workers.dbWorkers.sessionDB.find as jest.Mock;
 
-describe('ProjectTrend sparkline', () => {
+describe('BoardTrend sparkline', () => {
     beforeEach(() => {
         invalidateTrendCache();
         mockSessionFind.mockReset();
@@ -24,7 +24,7 @@ describe('ProjectTrend sparkline', () => {
     });
 
     it('renders a responsive SVG path with the gradient stops', () => {
-        const view = render(<ProjectTrend data={[1, 4, 2]} width={120} height={30} />);
+        const view = render(<BoardTrend data={[1, 4, 2]} width={120} height={30} />);
         const svg = view.container.querySelector('svg');
         expect(svg).not.toBeNull();
         expect(svg?.getAttribute('viewBox')).toBe('0 0 120 30');
@@ -36,18 +36,18 @@ describe('ProjectTrend sparkline', () => {
     });
 
     it('uses the parent width when no width is supplied', () => {
-        const view = render(<ProjectTrend data={[1, 2]} />);
+        const view = render(<BoardTrend data={[1, 2]} />);
         expect(view.container.querySelector('svg')?.getAttribute('width')).toBe('100%');
         view.unmount();
     });
 
     it('renders nothing for empty data and keeps the hover label for non-empty data', () => {
-        const empty = render(<ProjectTrend data={[]} hoverEffect={true} />);
+        const empty = render(<BoardTrend data={[]} hoverEffect={true} />);
         expect(empty.container.querySelector('svg')).toBeNull();
         expect(empty.container.textContent).not.toContain('TREND');
         empty.unmount();
 
-        const hover = render(<ProjectTrend data={[1, 2, 3]} hoverEffect={true} />);
+        const hover = render(<BoardTrend data={[1, 2, 3]} hoverEffect={true} />);
         expect(hover.container.textContent).toContain('TREND');
         expect(hover.container.querySelector('svg')).not.toBeNull();
         hover.unmount();

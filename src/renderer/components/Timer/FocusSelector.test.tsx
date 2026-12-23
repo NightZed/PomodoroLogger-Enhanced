@@ -6,11 +6,11 @@ import { FocusSelector } from './FocusSelector';
 import { actions } from './action';
 
 const boards = {
-    oldest: { _id: 'oldest', name: 'Oldest Project', createdTime: 1 },
-    legacy: { _id: 'legacy', name: 'Legacy Project' },
-    newest: { _id: 'newest', name: 'Newest Project', createdTime: 30 },
-    middle: { _id: 'middle', name: 'Middle Project', createdTime: 10 },
-    hidden: { _id: 'hidden', name: 'Hidden Project', createdTime: 40, hidden: true },
+    oldest: { _id: 'oldest', name: 'Oldest Board', createdTime: 1 },
+    legacy: { _id: 'legacy', name: 'Legacy Board' },
+    newest: { _id: 'newest', name: 'Newest Board', createdTime: 30 },
+    middle: { _id: 'middle', name: 'Middle Board', createdTime: 10 },
+    hidden: { _id: 'hidden', name: 'Hidden Board', createdTime: 40, hidden: true },
 };
 
 const renderSelector = (boardId?: string, width?: number) => {
@@ -47,11 +47,11 @@ describe('Timer FocusSelector', () => {
         const { container } = renderSelector();
 
         expect(openOptions(container)).toEqual([
-            'Newest Project',
-            'Middle Project',
-            'Oldest Project',
-            'Legacy Project',
-            'No Focusing Project',
+            'Newest Board',
+            'Middle Board',
+            'Oldest Board',
+            'Legacy Board',
+            'No board',
         ]);
     });
 
@@ -59,13 +59,13 @@ describe('Timer FocusSelector', () => {
         const { container } = renderSelector();
 
         const names = openOptions(container);
-        expect(names).not.toContain('Hidden Project');
+        expect(names).not.toContain('Hidden Board');
         expect(names).toEqual([
-            'Newest Project',
-            'Middle Project',
-            'Oldest Project',
-            'Legacy Project',
-            'No Focusing Project',
+            'Newest Board',
+            'Middle Board',
+            'Oldest Board',
+            'Legacy Board',
+            'No board',
         ]);
     });
 
@@ -78,13 +78,13 @@ describe('Timer FocusSelector', () => {
         expect(container.textContent).not.toContain('hidden');
     });
 
-    it('selects a project', () => {
+    it('selects a board', () => {
         const { container, dispatch } = renderSelector();
 
         openOptions(container);
         fireEvent.click(
             Array.from(document.body.querySelectorAll('.ant-select-item-option')).find(
-                (option) => option.textContent?.trim() === 'Middle Project'
+                (option) => option.textContent?.trim() === 'Middle Board'
             )!
         );
 
@@ -97,7 +97,7 @@ describe('Timer FocusSelector', () => {
         openOptions(container);
         fireEvent.click(
             Array.from(document.body.querySelectorAll('.ant-select-item-option')).find(
-                (option) => option.textContent?.trim() === 'No Focusing Project'
+                (option) => option.textContent?.trim() === 'No board'
             )!
         );
 
@@ -107,7 +107,7 @@ describe('Timer FocusSelector', () => {
     it('shows the current selection and supports a fixed width', () => {
         const { container } = renderSelector('middle', 200);
 
-        expect(container.textContent).toContain('Middle Project');
+        expect(container.textContent).toContain('Middle Board');
         const select = container.querySelector('.ant-select') as HTMLElement;
         expect(select.style.width).toBe('200px');
     });

@@ -5,7 +5,7 @@ import { Dispatch } from 'redux';
 import { KanbanBoardState } from './action';
 import { connect } from 'react-redux';
 import { CardsState } from '../Card/action';
-import { IdTrend } from '../../Visualization/ProjectTrend';
+import { IdTrend } from '../../Visualization/BoardTrend';
 import styled, { keyframes } from 'styled-components';
 import { formatTimeWithoutZero } from '../../../utils';
 import { BoardBrief } from './BoardBrief';
@@ -35,7 +35,7 @@ export const getBoardsForScope = (boards: KanbanBoardState, showHidden: boolean)
     Object.values(boards).filter((board) => !!board.hidden === showHidden);
 
 /**
- * Filter a board scope by its name or description. Matches the project
+ * Filter a board scope by its name or description. Matches the board
  * picker's search rules (trimmed, case-insensitive substring) and adds the
  * description because it is the other text the overview shows on the card, so
  * every hit has a visible reason. Runs on the already-scoped list: a search

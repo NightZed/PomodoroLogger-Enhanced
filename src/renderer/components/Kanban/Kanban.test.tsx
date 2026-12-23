@@ -51,7 +51,7 @@ describe('Kanban page', () => {
         // What the page dispatches is its contract; the number of times it
         // re-reads is not.
         expect(actions.fetchBoards).toHaveBeenCalled();
-        expect(screen.getByText('Kanban Boards Overview')).toBeTruthy();
+        expect(screen.getByText('Boards Overview')).toBeTruthy();
         expect(screen.getByText('Board One')).toBeTruthy();
         // The overview card's creation time now hangs off an icon instead of
         // the word "Created:", so the word itself must not be expected there.

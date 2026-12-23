@@ -81,10 +81,10 @@ describe('import summary', () => {
             // they are restored or deleted.
             danglingSessions: 1,
             // s5 has a live board and no card; s2/s3 are card-less and
-            // projectless; s4 is on a card but its board is gone.
-            projectless: 2,
+            // boardless; s4 is on a card but its board is gone.
+            boardless: 2,
             unassigned: 1,
-            invalidProject: 1,
+            invalidBoard: 1,
             rehomed: 1,
         });
         expect(summary.unassignedBoards).toEqual([{ boardId: 'b1', boardName: 'b1', count: 1 }]);
@@ -96,9 +96,9 @@ describe('import summary', () => {
             'cards outside every live list (cardsOutsideLists=3)',
             'move records naming missing cards or lists (deadMoves=2)',
             'cards naming pomodoros that do not exist (danglingSessions=1)',
-            'pomodoros without a card or a valid project (projectless=2)',
+            'pomodoros without a card or a valid board (boardless=2)',
             'pomodoros on a valid board but not on any card (unassigned=1)',
-            'pomodoros on a card whose project is missing or deleted (invalidProject=1)',
+            'pomodoros on a card whose board is missing or deleted (invalidBoard=1)',
             'cards put back into a list by move records (rehomed=1)',
         ]);
         const byTitle = new Map(groups.map((group) => [group.title, group]));
@@ -123,7 +123,7 @@ describe('import summary', () => {
         ).toEqual(['card=c1 title="c1" session=goneSession']);
 
         expect(
-            byTitle.get('pomodoros without a card or a valid project (projectless=2)')?.lines
+            byTitle.get('pomodoros without a card or a valid board (boardless=2)')?.lines
         ).toEqual([
             'session=s2 board=goneBoard start=T1700000000000 spent=0.25h apps=1',
             'session=s3 start=T1700000000000 spent=0.25h apps=1',
@@ -132,9 +132,8 @@ describe('import summary', () => {
             byTitle.get('pomodoros on a valid board but not on any card (unassigned=1)')?.lines
         ).toEqual(['session=s5 board=b1 start=T1700000000000 spent=0.25h apps=1']);
         expect(
-            byTitle.get(
-                'pomodoros on a card whose project is missing or deleted (invalidProject=1)'
-            )?.lines
+            byTitle.get('pomodoros on a card whose board is missing or deleted (invalidBoard=1)')
+                ?.lines
         ).toEqual(['session=s4 board=goneBoard start=T1700000000000 spent=0.25h apps=1']);
         expect(
             byTitle.get('cards put back into a list by move records (rehomed=1)')?.lines
@@ -178,8 +177,8 @@ describe('import summary', () => {
 
         const summary = analyzeImport(data, []);
 
-        expect(summary.counts.invalidProject).toBe(1);
-        expect(summary.counts.projectless).toBe(0);
+        expect(summary.counts.invalidBoard).toBe(1);
+        expect(summary.counts.boardless).toBe(0);
         expect(summary.counts.unassigned).toBe(0);
         expect(summary.unassignedBoards).toEqual([]);
     });

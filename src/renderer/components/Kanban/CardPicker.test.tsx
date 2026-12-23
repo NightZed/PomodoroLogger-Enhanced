@@ -17,7 +17,7 @@ const card = (id: string, title?: string): Card => ({
 
 const board: KanbanBoard = {
     _id: 'b1',
-    name: 'Project',
+    name: 'Board',
     description: '',
     lists: ['l1', 'l2', 'l3'],
     focusedList: 'l1',

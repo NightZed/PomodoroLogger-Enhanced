@@ -12,8 +12,8 @@ const summary = (
         deadMoves: 0,
         danglingSessions: 0,
         unassigned: 0,
-        projectless: 0,
-        invalidProject: 0,
+        boardless: 0,
+        invalidBoard: 0,
         rehomed: 0,
         ...over,
     },
@@ -46,8 +46,8 @@ describe('ImportReportDialog', () => {
                     deadMoves: 2,
                     danglingSessions: 3,
                     unassigned: 5,
-                    projectless: 6,
-                    invalidProject: 1,
+                    boardless: 6,
+                    invalidBoard: 1,
                     rehomed: 7,
                 },
                 [
@@ -60,7 +60,7 @@ describe('ImportReportDialog', () => {
         expect(screen.getByText('Cards not in any list: 12')).toBeTruthy();
         expect(screen.getByText('Move records pointing to missing cards: 2')).toBeTruthy();
         expect(screen.getByText('Cards referencing missing pomodoros: 3')).toBeTruthy();
-        expect(screen.getByText('Pomodoros without a project: 6')).toBeTruthy();
+        expect(screen.getByText('Pomodoros without a board: 6')).toBeTruthy();
         expect(screen.getByText('Unassigned pomodoros:')).toBeTruthy();
         const boardList = screen.getByRole('list');
         expect(
@@ -68,7 +68,7 @@ describe('ImportReportDialog', () => {
                 .getAllByRole('listitem')
                 .map((item) => item.textContent)
         ).toEqual(['Work: 2', 'Study: 3']);
-        expect(screen.getByText('Pomodoros on a card with an invalid project: 1')).toBeTruthy();
+        expect(screen.getByText('Pomodoros on a card with an invalid board: 1')).toBeTruthy();
         expect(screen.getByText('Cards put back automatically: 7')).toBeTruthy();
     });
 

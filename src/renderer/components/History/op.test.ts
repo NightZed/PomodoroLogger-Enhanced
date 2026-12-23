@@ -12,9 +12,9 @@ describe('History aggregating operations', () => {
             },
             wordWeights: [],
             timeSpent: {
-                projectData: [],
+                boardData: [],
                 appData: [],
-                projectTotal: 0,
+                boardTotal: 0,
                 appTotal: 0,
                 pomodoroCount: 0,
             },
@@ -48,8 +48,8 @@ describe('History aggregating operations', () => {
         expect(timeSpent.appData[0].value).toBe(11);
         expect(timeSpent.appData[1].name).toBe('B');
         expect(timeSpent.appData[1].value).toBe(10);
-        expect(timeSpent.projectData[0].value).toBe(21);
-        expect(timeSpent.projectData[1].value).toBe(10);
+        expect(timeSpent.boardData[0].value).toBe(21);
+        expect(timeSpent.boardData[1].value).toBe(10);
     });
 
     it('getTimeSpentTimeFromRecord with many app', async () => {

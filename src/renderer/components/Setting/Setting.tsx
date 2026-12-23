@@ -1285,9 +1285,9 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                     counts.cardsOutsideLists +
                         counts.deadMoves +
                         counts.danglingSessions +
-                        counts.projectless +
+                        counts.boardless +
                         counts.unassigned +
-                        counts.invalidProject +
+                        counts.invalidBoard +
                         counts.rehomed >
                     0;
                 if (hasResult) {

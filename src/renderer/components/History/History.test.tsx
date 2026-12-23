@@ -23,7 +23,7 @@ jest.mock('../../workers', () => ({
 jest.mock('../Visualization/WordCloud', () => ({ WordCloud: () => null }));
 /**
  * The per-day editor is a connected component and is stubbed here. `History`
- * itself takes everything through props, but the shared `ProjectPicker` it
+ * itself takes everything through props, but the shared `BoardPicker` it
  * opens is connected too, so the page needs a store whenever it is rendered.
  */
 jest.mock('./SessionDayEditor', () => ({ SessionDayEditor: () => null }));
@@ -82,7 +82,7 @@ const AGG: AggPomodoroInfo = {
     },
     total: { count: 3, usedTime: 3 },
     calendarCount: {},
-    timeSpent: { projectData: [{ name: 'Board One', value: 3 }], appData: [] },
+    timeSpent: { boardData: [{ name: 'Board One', value: 3 }], appData: [] },
     wordWeights: [],
 };
 
@@ -93,7 +93,7 @@ const props = (): any => ({
     chooseRecord: jest.fn(),
     getCardsByBoardId: jest.fn(() => []),
     calendarBaseColor: '#000000',
-    setChosenProjectId: jest.fn(),
+    setChosenBoardId: jest.fn(),
     setExpiringKey: jest.fn(),
 });
 
@@ -104,7 +104,7 @@ const flush = async () => {
 };
 
 /**
- * `History` itself is store-free, but the shared `ProjectPicker` it opens is
+ * `History` itself is store-free, but the shared `BoardPicker` it opens is
  * connected, so the page needs a store whenever it is rendered.
  */
 const makeStore = (boards: any) =>
@@ -136,7 +136,7 @@ const badge = (container: HTMLElement) =>
         .getByRole('img', { name: /Pomodoros/ })
         .getAttribute('aria-label');
 
-// The filter row holds two selects: year, month. The project filter opens
+// The filter row holds two selects: year, month. The board filter opens
 // the shared picker dialog instead of a `Select`.
 const pickers = (container: HTMLElement) =>
     Array.from(container.querySelectorAll('select')) as HTMLSelectElement[];
@@ -395,7 +395,7 @@ describe('History (month filter)', () => {
     });
 });
 
-describe('History (project filter)', () => {
+describe('History (board filter)', () => {
     beforeEach(() => {
         aggHistory().mockReset();
         aggHistory().mockResolvedValue(AGG);
@@ -414,39 +414,39 @@ describe('History (project filter)', () => {
         'id-Legacy': board('Legacy'),
     };
 
-    const projectOptions = () =>
-        within(screen.getByRole('listbox', { name: 'Choose a project' }))
+    const boardOptions = () =>
+        within(screen.getByRole('listbox', { name: 'Choose a board' }))
             .getAllByRole('option')
             .map((option) => option.textContent);
 
-    it('opens the shared picker with projects newest-created first, legacy last', async () => {
+    it('opens the shared picker with boards newest-created first, legacy last', async () => {
         // Boards arrive from the DB in insertion order; the picker re-orders
         // them by creation time. `createdTime` is optional, so a legacy board
-        // without one sorts as the oldest -- now the shared ProjectPicker's
+        // without one sorts as the oldest -- now the shared BoardPicker's
         // ordering, which the History filter used to reimplement for its Select.
         const p = props();
         p.boards = boards;
         const view = render(withStore(p));
         await flush();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Set Project Filter' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Set Board Filter' }));
 
-        expect(projectOptions()).toEqual(['Newest', 'Middle', 'Older', 'Legacy']);
+        expect(boardOptions()).toEqual(['Newest', 'Middle', 'Older', 'Legacy']);
         view.unmount();
     });
 
-    it('filters as soon as a project is picked and closes the picker', async () => {
+    it('filters as soon as a board is picked and closes the picker', async () => {
         const p = props();
         p.boards = boards;
         const view = render(withStore(p));
         await flush();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Set Project Filter' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Set Board Filter' }));
         fireEvent.click(screen.getByRole('option', { name: 'Newest' }));
 
-        expect(p.setChosenProjectId).toHaveBeenCalledWith('id-Newest');
+        expect(p.setChosenBoardId).toHaveBeenCalledWith('id-Newest');
         await flush();
-        expect(screen.queryByRole('listbox', { name: 'Choose a project' })).toBeNull();
+        expect(screen.queryByRole('listbox', { name: 'Choose a board' })).toBeNull();
         view.unmount();
     });
 
@@ -466,8 +466,8 @@ describe('History (project filter)', () => {
                     <History
                         {...p}
                         chosenId={chosenId}
-                        setChosenProjectId={(id?: string) => {
-                            p.setChosenProjectId(id);
+                        setChosenBoardId={(id?: string) => {
+                            p.setChosenBoardId(id);
                             setChosenId(id);
                         }}
                     />
@@ -477,17 +477,17 @@ describe('History (project filter)', () => {
         const view = render(<Harness />);
         await flush();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Set Project Filter' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Set Board Filter' }));
         fireEvent.click(screen.getByRole('option', { name: 'Newest' }));
         await flush();
 
-        expect(p.setChosenProjectId).toHaveBeenCalledWith('id-Newest');
-        expect(screen.queryByRole('listbox', { name: 'Choose a project' })).toBeNull();
+        expect(p.setChosenBoardId).toHaveBeenCalledWith('id-Newest');
+        expect(screen.queryByRole('listbox', { name: 'Choose a board' })).toBeNull();
         expect(screen.getByRole('button', { name: 'Newest' })).toBeTruthy();
         view.unmount();
     });
 
-    it('shows the chosen project on the trigger and clears the filter via All Projects', async () => {
+    it('shows the chosen board on the trigger and clears the filter via All Boards', async () => {
         const p = props();
         p.chosenId = 'id-Newest';
         p.boards = boards;
@@ -495,9 +495,9 @@ describe('History (project filter)', () => {
         await flush();
 
         fireEvent.click(screen.getByRole('button', { name: 'Newest' }));
-        fireEvent.click(screen.getByRole('button', { name: 'All Projects' }));
+        fireEvent.click(screen.getByRole('button', { name: 'All Boards' }));
 
-        expect(p.setChosenProjectId).toHaveBeenCalledWith(undefined);
+        expect(p.setChosenBoardId).toHaveBeenCalledWith(undefined);
         view.unmount();
     });
 });
@@ -646,7 +646,7 @@ describe('History (stat card quick filters)', () => {
         view.unmount();
     });
 
-    it('keeps the pickers and project filter while this week is on', async () => {
+    it('keeps the pickers and board filter while this week is on', async () => {
         const { now, weekStart } = clock();
         const p = props();
         p.chosenId = 'board-1';

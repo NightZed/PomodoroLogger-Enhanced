@@ -30,8 +30,8 @@ const pomodoro = (id: string, startTime = 0): PomodoroRecord => ({
 });
 
 const boards = {
-    b1: { _id: 'b1', name: 'Project One', lists: ['l1'], focusedList: 'l1' },
-    b2: { _id: 'b2', name: 'Project Two', lists: [], focusedList: 'l2' },
+    b1: { _id: 'b1', name: 'Board One', lists: ['l1'], focusedList: 'l1' },
+    b2: { _id: 'b2', name: 'Board Two', lists: [], focusedList: 'l2' },
 };
 
 const lists = {
@@ -60,7 +60,7 @@ const renderMask = (
     timer: Partial<typeof state.timer> = {},
     kanban: Partial<typeof state.kanban> = {}
 ) => {
-    // Mirrors the one reducer case the mask can dispatch: picking a project on
+    // Mirrors the one reducer case the mask can dispatch: picking a board on
     // the mask changes the focusing selection, like `timer.boardId` does.
     const store = createStore(
         (value: any, action: any) =>
@@ -104,40 +104,40 @@ const cardSelector = (view: ReturnType<typeof renderMask>) =>
 describe('TimerMask', () => {
     afterEach(cleanup);
 
-    it('shows the selected project and starts the next focus session', () => {
+    it('shows the selected board and starts the next focus session', () => {
         const onStart = jest.fn();
         const view = renderMask({ onStart });
 
-        expect(view.getByText('Project One')).toBeTruthy();
+        expect(view.getByText('Board One')).toBeTruthy();
         expect(view.getByText('Session Finished')).toBeTruthy();
         expect(view.getByText(new RegExp(t('timer.session.todayPomodoros')))).toBeTruthy();
         expect(view.queryByRole('button', { name: 'Confirm' })).toBeNull();
-        expect(view.queryByText('Choose Your Focus')).toBeNull();
+        expect(view.queryByText('Choose a board')).toBeNull();
 
         fireEvent.click(view.getByRole('button', { name: /Start Short Break/ }));
 
         expect(onStart).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps a session without a project open when the background is clicked', () => {
+    it('keeps a session without a board open when the background is clicked', () => {
         const onCancel = jest.fn();
         const view = renderMask({ onCancel }, { boardId: undefined });
 
         // The empty heading has no line box, so the trigger needs its own copy.
-        expect(view.getByText('Choose Your Focus')).toBeTruthy();
+        expect(view.getByText('Choose a board')).toBeTruthy();
 
         clickBackground(view);
 
         expect(onCancel).not.toHaveBeenCalled();
     });
 
-    it('renders the same project selector as the timer page', () => {
+    it('renders the same board selector as the timer page', () => {
         const view = renderMask({}, { boardId: undefined });
 
         // Same antd Select as `FocusSelector` on the timer page, including its
         // untouched state copy.
         expect(view.queryByRole('combobox')).not.toBeNull();
-        expect(view.getByText('Choose Your Focus')).toBeTruthy();
+        expect(view.getByText('Choose a board')).toBeTruthy();
         expect(view.getByRole('button', { name: 'Confirm' })).toBeTruthy();
     });
 
@@ -158,7 +158,7 @@ describe('TimerMask', () => {
         expect(onCancel).toHaveBeenCalledTimes(1);
     });
 
-    it('switches to the project name and unlocks once one is picked', () => {
+    it('switches to the board name and unlocks once one is picked', () => {
         const onCancel = jest.fn();
         const view = renderMask({ onCancel }, { boardId: undefined });
 
@@ -166,10 +166,10 @@ describe('TimerMask', () => {
             view.store.dispatch({ type: 'SET_BOARD_ID', payload: { boardId: 'b2' } });
         });
 
-        // A chosen project replaces the selector with the big name, and the
+        // A chosen board replaces the selector with the big name, and the
         // background is dismissible again without a separate acknowledgement.
         expect(view.queryByRole('combobox')).toBeNull();
-        expect(view.getByRole('heading', { name: 'Project Two' })).toBeTruthy();
+        expect(view.getByRole('heading', { name: 'Board Two' })).toBeTruthy();
         expect(view.queryByRole('button', { name: 'Confirm' })).toBeNull();
 
         clickBackground(view);
@@ -181,7 +181,7 @@ describe('TimerMask', () => {
 
         expect(view.queryByRole('combobox')).toBeNull();
 
-        fireEvent.click(view.getByText('Project One'));
+        fireEvent.click(view.getByText('Board One'));
 
         expect(view.queryByRole('combobox')).not.toBeNull();
     });
@@ -190,7 +190,7 @@ describe('TimerMask', () => {
         const onCancel = jest.fn();
         const view = renderMask({ onCancel }, { boardId: 'b1' });
 
-        fireEvent.click(view.getByText('Project One'));
+        fireEvent.click(view.getByText('Board One'));
         expect(view.queryByRole('combobox')).not.toBeNull();
 
         clickBackground(view);
@@ -198,7 +198,7 @@ describe('TimerMask', () => {
         // The first click only leaves edit mode; the mask stays open.
         expect(onCancel).not.toHaveBeenCalled();
         expect(view.queryByRole('combobox')).toBeNull();
-        expect(view.getByText('Project One')).toBeTruthy();
+        expect(view.getByText('Board One')).toBeTruthy();
     });
 
     it('dismisses a break session from the background without a Confirm button', () => {
@@ -287,15 +287,15 @@ describe('TimerMask select menus', () => {
 
     // Regression: f7077c8 moved the mask into the app-level layer and raised
     // it to 1100, while antd mounts select menus in the shared popup layer
-    // (1050). The project menu therefore painted underneath the mask.
-    it('mounts the project menu inside the mask', () => {
+    // (1050). The board menu therefore painted underneath the mask.
+    it('mounts the board menu inside the mask', () => {
         const view = renderMask({}, { boardId: 'b1' });
 
-        fireEvent.click(view.getByText('Project One'));
+        fireEvent.click(view.getByText('Board One'));
         fireEvent.mouseDown(view.getByRole('combobox'));
 
         const mask = view.getByRole('group', { name: 'Session ending' });
-        expect(mask.contains(view.getByText('Project Two'))).toBe(true);
+        expect(mask.contains(view.getByText('Board Two'))).toBe(true);
     });
 
     it('mounts the card menu inside the mask', () => {
@@ -346,7 +346,7 @@ describe('TimerMask card attribution', () => {
         const onStart = jest.fn();
         const view = renderMask({ onStart }, {}, twoCards);
 
-        // The card name opens the same edit state as the project name.
+        // The card name opens the same edit state as the board name.
         fireEvent.click(view.getByRole('button', { name: 'Card One' }));
         fireEvent.mouseDown(cardSelector(view));
         fireEvent.click(view.getByText('Card Two'));
@@ -409,8 +409,8 @@ describe('TimerMask card attribution', () => {
         fireEvent.mouseDown(cardSelector(view));
         fireEvent.click(view.getByText('Card Two'));
 
-        // The project name heading is back, exactly as after a project pick.
-        expect(view.getByRole('heading', { name: 'Project One' })).toBeTruthy();
+        // The board name heading is back, exactly as after a board pick.
+        expect(view.getByRole('heading', { name: 'Board One' })).toBeTruthy();
     });
 
     it('does not ask for a card when the focused list is empty', () => {

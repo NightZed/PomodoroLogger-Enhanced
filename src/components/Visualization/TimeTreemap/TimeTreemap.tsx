@@ -11,12 +11,12 @@ import { useI18n } from '../../../renderer/i18n';
 import { createTranslator } from '../../../shared/i18n';
 import { roundHours } from '../../../shared/hours';
 import type { Language } from '../../../shared/i18n';
-import { createProjectColorOf, ProjectColorOf, ProjectColorSource } from '../projectColors';
+import { createBoardColorOf, BoardColorOf, BoardColorSource } from '../boardColors';
 
 export interface Props {
     width?: number;
     height?: number;
-    projectData: { name: string; value: number }[];
+    boardData: { name: string; value: number }[];
     appData: { name: string; value: number }[];
     /**
      * The real totals, before the per-entry rounding that produced the data
@@ -26,7 +26,7 @@ export interface Props {
      * shares do not use these — they divide by the blocks the panel draws, so
      * they add up to 100%.
      */
-    projectTotal?: number;
+    boardTotal?: number;
     appTotal?: number;
     /**
      * How many pomodoro records the two panels describe. When supplied, each
@@ -35,14 +35,14 @@ export interface Props {
      * same number.
      */
     pomodoroCount?: number;
-    onProjectClick?: (project: string) => void;
+    onBoardClick?: (board: string) => void;
     showAllApplications?: boolean;
     /**
-     * Board map behind the project colors. Supplying it keeps a project's block
-     * the same color as its strip in `ProjectTimeline`, and keeps that color
-     * when the project's rank (and therefore its position) changes.
+     * Board map behind the board colors. Supplying it keeps a board's block
+     * the same color as its strip in `BoardTimeline`, and keeps that color
+     * when the board's rank (and therefore its position) changes.
      */
-    boards?: ProjectColorSource;
+    boards?: BoardColorSource;
 }
 
 interface TreemapItem {
@@ -51,7 +51,7 @@ interface TreemapItem {
     children?: TreemapItem[];
 }
 
-export const PROJECT_SERIES_NAME = 'Project Hours';
+export const BOARD_SERIES_NAME = 'Board Hours';
 export const APP_SERIES_NAME = 'Application Hours';
 export const APPLICATIONS_OTHER_NAME = 'Others';
 /** The two panels meet here: each one spans 49% with a 2% gutter between. */
@@ -156,10 +156,10 @@ function labelFormatter(blockSum: number) {
 }
 
 /** Same denominator as the labels, so a block reads one share in both places. */
-function tooltipFormatter(projectBlockSum: number, appBlockSum: number) {
+function tooltipFormatter(boardBlockSum: number, appBlockSum: number) {
     return (params: any) => {
         const value = nodeValue(params);
-        const blockSum = params.seriesIndex === 0 ? projectBlockSum : appBlockSum;
+        const blockSum = params.seriesIndex === 0 ? boardBlockSum : appBlockSum;
         const percent = percentOf(value, blockSum).toFixed(1);
         // `roundHours` absorbs the float drift of the merged "Others" sum
         // (0.1 + 0.2 = 0.30000000000000004). The label hides that behind
@@ -169,7 +169,7 @@ function tooltipFormatter(projectBlockSum: number, appBlockSum: number) {
 }
 
 /**
- * One rectangle per project/app, area proportional to hours spent, so the
+ * One rectangle per board/app, area proportional to hours spent, so the
  * panels scale to any number of entries without the labels colliding.
  * For the application panel `data` is already the display data (small apps
  * merged into "Others"); `blockSum` is its total either way, so the labels
@@ -183,13 +183,13 @@ function treemapSeries(
     tokens: ThemeTokens,
     width: number,
     height: number,
-    colorOf?: ProjectColorOf
+    colorOf?: BoardColorOf
 ): SeriesOption {
     const colors =
         tokens.treemapColors ??
         (tokens.base === 'dark' ? DARK_TREEMAP_COLORS : LIGHT_TREEMAP_COLORS);
     // A per-block color replaces the position-based `levels` palette: two
-    // projects that swap ranks must not swap colors.
+    // boards that swap ranks must not swap colors.
     const coloredData =
         colorOf === undefined
             ? data
@@ -257,37 +257,37 @@ export function getOption(
     const height = props.height ?? 400;
     const panelWidth = width * 0.49;
     const panelHeight = Math.max(0, height - PANEL_TOP);
-    const projectTotal = props.projectTotal ?? sumHours(props.projectData);
+    const boardTotal = props.boardTotal ?? sumHours(props.boardData);
     const appTotal = props.appTotal ?? sumHours(props.appData);
     // Small apps merge into "Others", which moves hours between blocks but
     // never out of the panel. The panels and their sums are computed once here
     // so the labels and the tooltip divide by the same number.
-    const projectBlocks = props.projectData;
+    const boardBlocks = props.boardData;
     const appBlocks = getApplicationDisplayData(
         props.appData,
         panelWidth,
         panelHeight,
         props.showAllApplications ?? false
     );
-    const projectBlockSum = sumHours(projectBlocks);
+    const boardBlockSum = sumHours(boardBlocks);
     const appBlockSum = sumHours(appBlocks);
     const panelTitle = {
         textStyle: { color: tokens.text, fontSize: 14 },
         subtextStyle: { color: tokens.textSecondary, fontSize: 12 },
     };
-    // Only the project panel takes the shared palette: application blocks are
-    // informational and were never tied to a project. Without a board map there
+    // Only the board panel takes the shared palette: application blocks are
+    // informational and were never tied to a board. Without a board map there
     // is nothing to key colors on, so the position-based levels stay in charge.
-    const projectColorOf =
-        props.boards === undefined ? undefined : createProjectColorOf(props.boards, tokens);
+    const boardColorOf =
+        props.boards === undefined ? undefined : createBoardColorOf(props.boards, tokens);
 
     return {
         title: [
             {
-                text: t('chart.treemap.projects'),
+                text: t('chart.treemap.boards'),
                 // `roundHours` first: a panel total of 11.249999999999998
                 // must print 11.3, the same way the calendar widget does.
-                subtext: panelTotalSubtext(projectTotal, props.pomodoroCount),
+                subtext: panelTotalSubtext(boardTotal, props.pomodoroCount),
                 left: 0,
                 top: 0,
                 ...panelTitle,
@@ -304,7 +304,7 @@ export function getOption(
             trigger: 'item',
             // The tooltip is rendered as HTML, so it can use the `--pl-*` CSS
             // custom properties directly because the tooltip is rendered as HTML.
-            formatter: tooltipFormatter(projectBlockSum, appBlockSum),
+            formatter: tooltipFormatter(boardBlockSum, appBlockSum),
             backgroundColor: 'var(--pl-bg-elevated)',
             borderColor: 'var(--pl-border)',
             textStyle: {
@@ -314,14 +314,14 @@ export function getOption(
         },
         series: [
             treemapSeries(
-                PROJECT_SERIES_NAME,
-                projectBlocks,
-                projectBlockSum,
+                BOARD_SERIES_NAME,
+                boardBlocks,
+                boardBlockSum,
                 { left: 0, top: PANEL_TOP, right: PANEL_DIVIDE, bottom: 0 },
                 tokens,
                 panelWidth,
                 panelHeight,
-                projectColorOf
+                boardColorOf
             ),
             treemapSeries(
                 APP_SERIES_NAME,
@@ -337,23 +337,23 @@ export function getOption(
 }
 
 /**
- * Two side-by-side treemaps on the History page: projects on the left,
+ * Two side-by-side treemaps on the History page: boards on the left,
  * applications on the right, each block's area showing its share of the time.
- * Clicking a project block filters the view to it.
+ * Clicking a board block filters the view to it.
  */
 export const TimeTreemap: React.FC<Props> = (props: Props) => {
     const { tokens } = useThemeTokens();
     const { language } = useI18n();
-    const { projectData, appData, projectTotal, appTotal, onProjectClick } = props;
+    const { boardData, appData, boardTotal, appTotal, onBoardClick } = props;
     const { width = 800, height = 400 } = props;
     const [showAllApplications, setShowAllApplications] = React.useState(false);
     const option = React.useMemo(
         () =>
             getOption(
                 {
-                    projectData,
+                    boardData,
                     appData,
-                    projectTotal,
+                    boardTotal,
                     appTotal,
                     pomodoroCount: props.pomodoroCount,
                     width,
@@ -365,9 +365,9 @@ export const TimeTreemap: React.FC<Props> = (props: Props) => {
                 language
             ),
         [
-            projectData,
+            boardData,
             appData,
-            projectTotal,
+            boardTotal,
             appTotal,
             props.pomodoroCount,
             props.boards,
@@ -379,19 +379,19 @@ export const TimeTreemap: React.FC<Props> = (props: Props) => {
         ]
     );
 
-    // Only the project panel filters the view; app blocks are informational.
+    // Only the board panel filters the view; app blocks are informational.
     const onEvents = React.useMemo(
         () => ({
             click: (params: any) => {
-                if (params.seriesIndex === 0 && onProjectClick) {
-                    onProjectClick(String(params.name));
+                if (params.seriesIndex === 0 && onBoardClick) {
+                    onBoardClick(String(params.name));
                 }
                 if (params.seriesIndex === 1) {
                     setShowAllApplications(params.name === APPLICATIONS_OTHER_NAME);
                 }
             },
         }),
-        [onProjectClick]
+        [onBoardClick]
     );
 
     return (

@@ -2,7 +2,7 @@ import { DBs, loadDBs, runInTransaction } from './index';
 import {
     applySessionEdits,
     listCardSessions,
-    listProjectlessSessions,
+    listBoardlessSessions,
     listUnassignedSessions,
 } from './sessionEdits';
 import type { Card, KanbanBoard, List } from '../../renderer/components/Kanban/type';
@@ -83,7 +83,7 @@ describe('applySessionEdits', () => {
         await seed();
     });
 
-    it('moves an unattached session to another project', async () => {
+    it('moves an unattached session to another board', async () => {
         await applySessionEdits([{ _id: 's2', boardId: 'b2' }]);
 
         const from = await findBoard('b1');
@@ -95,7 +95,7 @@ describe('applySessionEdits', () => {
         expect((await findSession('s2')).boardId).toBe('b2');
     });
 
-    it('moves the session off its old card when the project changes', async () => {
+    it('moves the session off its old card when the board changes', async () => {
         await applySessionEdits([{ _id: 's1', boardId: 'b2', cardId: 'c3' }]);
 
         const oldCard = await findCard('c1');
@@ -130,7 +130,7 @@ describe('applySessionEdits', () => {
         expect((await findSession('s1')).boardId).toBe('b1');
     });
 
-    it('detaches a session from its project with boardId: null', async () => {
+    it('detaches a session from its board with boardId: null', async () => {
         await applySessionEdits([{ _id: 's1', boardId: null }]);
 
         const session = await findSession('s1');
@@ -160,11 +160,11 @@ describe('applySessionEdits', () => {
         expect((await findBoard('b2')).spentHours).toBe(0);
     });
 
-    it('rejects a card when the session has no project', async () => {
+    it('rejects a card when the session has no board', async () => {
         await repo('sessionDB').insert({ _id: 's4', startTime: 4, spentTimeInHour: 0.5 });
 
         await expect(applySessionEdits([{ _id: 's4', cardId: 'c1' }])).rejects.toThrow(
-            /needs a project/
+            /needs a board/
         );
     });
 
@@ -234,7 +234,7 @@ describe('listUnassignedSessions', () => {
     it('carries the board of each row', async () => {
         const result = await listUnassignedSessions({ boardId: 'b1' });
 
-        // The editor diffs a project change against this value; without it
+        // The editor diffs a board change against this value; without it
         // "back to this board" would look like an edit.
         expect(result.sessions).toMatchObject([
             { _id: 's3', boardId: 'b1' },
@@ -253,7 +253,7 @@ describe('listUnassignedSessions', () => {
     });
 });
 
-describe('listProjectlessSessions', () => {
+describe('listBoardlessSessions', () => {
     beforeEach(async () => {
         await loadDBs(['cardsDB', 'listsDB', 'kanbanDB', 'moveDB', 'sessionDB']);
         clearAll();
@@ -267,7 +267,7 @@ describe('listProjectlessSessions', () => {
             { _id: 'p3', startTime: 12, spentTimeInHour: 1, boardId: 'b1' },
         ]);
 
-        const result = await listProjectlessSessions();
+        const result = await listBoardlessSessions();
 
         expect(result.total).toBe(2);
         expect(result.sessions.map((session) => session._id)).toStrictEqual(['p2', 'p1']);
@@ -283,7 +283,7 @@ describe('listProjectlessSessions', () => {
         });
         await repo('cardsDB').insert(card('c9', ['p1'], 1));
 
-        const result = await listProjectlessSessions();
+        const result = await listBoardlessSessions();
 
         expect(result.sessions.map((session) => session._id)).not.toContain('p1');
     });
@@ -294,8 +294,8 @@ describe('listProjectlessSessions', () => {
             { _id: 'p2', startTime: 11, spentTimeInHour: 1 },
         ]);
 
-        const first = await listProjectlessSessions({ limit: 1, offset: 0 });
-        const second = await listProjectlessSessions({ limit: 1, offset: 1 });
+        const first = await listBoardlessSessions({ limit: 1, offset: 0 });
+        const second = await listBoardlessSessions({ limit: 1, offset: 1 });
 
         expect(first.total).toBe(2);
         expect(first.sessions.map((session) => session._id)).toStrictEqual(['p2']);

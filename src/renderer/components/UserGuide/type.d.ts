@@ -28,7 +28,7 @@ export interface Story {
      * When false/omitted (default), the spotlight hole BLOCKS clicks on the target:
      * demo-only steps where the user should just look and press OK.
      * This prevents the tour itself from triggering real actions
-     * (e.g. starting the timer and popping the "No focusing project" warning).
+     * (e.g. starting the timer and popping the "No focusing board" warning).
      */
     advanceOnTargetClick?: boolean;
     /** How long (ms) to wait for target to mount/become visible before showing waiting hint. */

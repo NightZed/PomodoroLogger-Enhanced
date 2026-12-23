@@ -475,7 +475,7 @@ export const actions = {
         await db.update({ _id }, { $push: { lists: listId } });
     },
     deleteBoard: (_id: string) => async (dispatch: Dispatch, getState?: () => RootState) => {
-        // `timer.boardId` (the focusing project on the Timer page) may
+        // `timer.boardId` (the focusing board on the Timer page) may
         // point at the board being deleted. Leaving it dangling makes the
         // Timer's sider keep rendering the lists/cards of a nonexistent
         // board, which crashes the renderer as soon as the board state is

@@ -11,7 +11,7 @@ import type { CardMoveResult, MoveCardPayload } from '../../shared/cardMove';
  * A card has no `boardId` of its own: it belongs to whichever board's
  * `list.cards` names it, while every session it counts carries its own
  * `boardId`. Rewriting only the list reference would leave the card in the new
- * board with its focus time still attributed to the old project, and the next
+ * board with its focus time still attributed to the old board, and the next
  * import recomputes `board.spentHours` as the sum of card totals -- so the
  * hours would land on a board that does not own them. The sessions therefore
  * travel with the card.

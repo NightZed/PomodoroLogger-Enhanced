@@ -118,12 +118,12 @@ The built-in [Kanban board](https://en.wikipedia.org/wiki/Kanban_board) works to
 
 ## 📊 Statistics
 
-### 📈 Time Spent per Project
+### 📈 Time Spent per Board
 
-Total time and pomodoro count, broken down by **project + year**.
+Total time and pomodoro count, broken down by **board + year**.
 
 <p align="center">
-  <img width="480" src="./docs/images/project-cost-time.png" alt="Time spent per project"/>
+  <img width="480" src="./docs/images/project-cost-time.png" alt="Time spent per board"/>
 </p>
 
 ### 🗓️ Calendar Heat Map
@@ -166,7 +166,7 @@ These raw records are aggregated into the time proportion chart and word cloud.
 
 ### 🥧 Time Proportion Chart · Word Cloud
 
-The **chart** shows the share of time per project / app, and the **word cloud** shows the keywords that appear most often in window titles.
+The **chart** shows the share of time per board / app, and the **word cloud** shows the keywords that appear most often in window titles.
 
 <p align="center">
   <img width="800" src="./docs/images/time-proportion-chart.png" alt="Time proportion chart"/>
@@ -184,7 +184,7 @@ The **chart** shows the share of time per project / app, and the **word cloud** 
   - Auto-start focus and breaks
   - Custom sounds for the three session types
   - Desktop notifications
-  - Warning when no project is selected
+  - Warning when no board is selected
   - Warning when a session is stopped
 - **Theme**
   - Multiple sets of Light / dark palettes
@@ -211,19 +211,19 @@ The **chart** shows the share of time per project / app, and the **word cloud** 
 - **Statistics**
   - Desktop activity tracking
   - Distracting-app list
-  - Time and pomodoro count by project / year
+  - Time and pomodoro count by board / year
   - Calendar heat map
   - Daily timeline
   - Efficiency dots
   - Distraction Sankey diagram
-  - Project treemap
+  - Board treemap
   - Window title word cloud
 - **Session Management**
-  - change project, change card, delete session
+  - change board, change card, delete session
   - Organize pomodoros by day
   - Organize pomodoros by card
   - Manage unassigned pomodoros
-  - Manage pomodoros without a project
+  - Manage pomodoros without a board
 - **Data & Privacy**
   - Local SQLite storage
   - Compatible with the original PomodoroLogger data

@@ -62,8 +62,8 @@ export interface KanbanBoard {
     cardView?: CardView;
     distractionList?: DistractingRow[];
     /**
-     * Hidden from the overview and from the Timer's project picker. The board
-     * still exists, so its sessions keep their project name in History.
+     * Hidden from the overview and from the Timer's board picker. The board
+     * still exists, so its sessions keep their board name in History.
      */
     hidden?: boolean;
 }

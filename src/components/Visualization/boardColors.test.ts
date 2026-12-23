@@ -1,10 +1,10 @@
-import { createProjectColorOf } from './projectColors';
+import { createBoardColorOf } from './boardColors';
 import { lightTokens, darkTokens } from '../../renderer/theme/tokens';
 
-describe('createProjectColorOf', () => {
-    it('keeps every project on its color when a newer project joins', () => {
-        const before = createProjectColorOf({ a: { name: 'Alpha', createdTime: 1 } }, lightTokens);
-        const after = createProjectColorOf(
+describe('createBoardColorOf', () => {
+    it('keeps every board on its color when a newer board joins', () => {
+        const before = createBoardColorOf({ a: { name: 'Alpha', createdTime: 1 } }, lightTokens);
+        const after = createBoardColorOf(
             { a: { name: 'Alpha', createdTime: 1 }, b: { name: 'Beta', createdTime: 2 } },
             lightTokens
         );
@@ -14,11 +14,11 @@ describe('createProjectColorOf', () => {
     });
 
     it('does not depend on the order the board map happens to hold', () => {
-        const alphaFirst = createProjectColorOf(
+        const alphaFirst = createBoardColorOf(
             { a: { name: 'Alpha', createdTime: 5 }, b: { name: 'Beta', createdTime: 5 } },
             lightTokens
         );
-        const betaFirst = createProjectColorOf(
+        const betaFirst = createBoardColorOf(
             { b: { name: 'Beta', createdTime: 5 }, a: { name: 'Alpha', createdTime: 5 } },
             lightTokens
         );
@@ -26,14 +26,14 @@ describe('createProjectColorOf', () => {
         expect(alphaFirst('Alpha')).toBe(betaFirst('Alpha'));
     });
 
-    it('gives unassigned sessions a color outside the project palette', () => {
-        const colorOf = createProjectColorOf({ a: { name: 'Alpha', createdTime: 1 } }, lightTokens);
+    it('gives unassigned sessions a color outside the board palette', () => {
+        const colorOf = createBoardColorOf({ a: { name: 'Alpha', createdTime: 1 } }, lightTokens);
 
         expect(lightTokens.treemapColors).not.toContain(colorOf(undefined));
     });
 
-    it('does not let a duplicated name shift the next project on the palette', () => {
-        const withDuplicate = createProjectColorOf(
+    it('does not let a duplicated name shift the next board on the palette', () => {
+        const withDuplicate = createBoardColorOf(
             {
                 a: { name: 'Alpha', createdTime: 1 },
                 duplicated: { name: 'Alpha', createdTime: 2 },
@@ -41,7 +41,7 @@ describe('createProjectColorOf', () => {
             },
             lightTokens
         );
-        const withoutDuplicate = createProjectColorOf(
+        const withoutDuplicate = createBoardColorOf(
             { a: { name: 'Alpha', createdTime: 1 }, b: { name: 'Beta', createdTime: 3 } },
             lightTokens
         );
@@ -53,8 +53,8 @@ describe('createProjectColorOf', () => {
         const boards = { a: { name: 'Alpha', createdTime: 1 } };
 
         expect([lightTokens.treemapColors, darkTokens.treemapColors]).toEqual([
-            expect.arrayContaining([createProjectColorOf(boards, lightTokens)('Alpha')]),
-            expect.arrayContaining([createProjectColorOf(boards, darkTokens)('Alpha')]),
+            expect.arrayContaining([createBoardColorOf(boards, lightTokens)('Alpha')]),
+            expect.arrayContaining([createBoardColorOf(boards, darkTokens)('Alpha')]),
         ]);
     });
 });

@@ -104,7 +104,7 @@ describe('applySessionEditsAndRefresh', () => {
 
 // Regression: a cross-board move rewrites the `boardId` of every session the
 // card counts, so History and the Timer kept showing those sessions on the old
-// project until a restart.
+// board until a restart.
 describe('moveCardToBoardAndRefresh', () => {
     const originalApi = (window as any).api;
 

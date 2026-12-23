@@ -5,7 +5,7 @@ import { to2digits } from '../../../renderer/utils';
 import { useI18n } from '../../../renderer/i18n';
 import type { TranslateFn } from '../../../shared/i18n';
 import { Hint } from '../../common/Hint/Hint';
-import { ProjectColorSource, useProjectColors } from '../projectColors';
+import { BoardColorSource, useBoardColors } from '../boardColors';
 
 /** The axis always covers the whole day; it never zooms in on what happened. */
 export const HOURS_IN_DAY = 24;
@@ -63,7 +63,7 @@ export function startOfDay(time: number): number {
 }
 
 /**
- * Projects each record onto the day it started in.
+ * Maps each record onto the day it started in.
  *
  * The right edge is `startTime + spentTimeInHour`: sessions carry no end time,
  * and the nominal duration is what the treemap and the counters report too. A
@@ -155,24 +155,24 @@ function formatHourLabel(hour: number): string {
 /**
  * Name and palette key of one block. A deleted board and an unassigned session
  * both fall back to the neutral color, but they read differently: the former
- * still has a project id, it just cannot be resolved any more.
+ * still has a board id, it just cannot be resolved any more.
  */
-export function projectOf(
+export function boardOf(
     record: PomodoroRecord,
-    boards: ProjectColorSource | undefined,
+    boards: BoardColorSource | undefined,
     translate: TranslateFn
-): { projectName: string | undefined; label: string } {
+): { boardName: string | undefined; label: string } {
     const board = record.boardId === undefined ? undefined : boards?.[record.boardId];
     if (board !== undefined) {
-        return { projectName: board.name, label: board.name };
+        return { boardName: board.name, label: board.name };
     }
 
     return {
-        projectName: undefined,
+        boardName: undefined,
         label:
             record.boardId === undefined
-                ? translate('history.sessionEditor.noProject')
-                : translate('history.sessionEditor.unknownProject'),
+                ? translate('history.sessionEditor.noBoard')
+                : translate('history.sessionEditor.unknownBoard'),
     };
 }
 
@@ -350,7 +350,7 @@ export function histogramAreaPath(values: number[], peak: number): string {
     return `${path} H ${values.length}`;
 }
 
-export interface ProjectTimelineProps {
+export interface BoardTimelineProps {
     /** Day mode: the sessions of the day being described. */
     records: PomodoroRecord[];
     /**
@@ -359,8 +359,8 @@ export interface ProjectTimelineProps {
      * `records` and is drawn as a filled area instead of blocks.
      */
     timeOfDay?: number[];
-    /** Used for project names and colors; omit to render everything neutral. */
-    boards?: ProjectColorSource;
+    /** Used for board names and colors; omit to render everything neutral. */
+    boards?: BoardColorSource;
     /** Clicking a block opens the same view as clicking a pomodoro dot. */
     onChooseRecord?: (record: PomodoroRecord) => void;
 }
@@ -368,17 +368,17 @@ export interface ProjectTimelineProps {
 /**
  * A single 24-hour lane under the calendar. It describes whatever the charts
  * below describe: one day when a date is picked (blocks per session, coloured by
- * project), or the whole filtered range otherwise (an area chart of the hours
+ * board), or the whole filtered range otherwise (an area chart of the hours
  * worked at each time of day).
  *
  * Everything is positioned in percentages, so a resize needs no re-layout — only
  * the label interval depends on the width. Both modes use the same box, and an
  * empty one keeps its height and draws nothing, so the charts below never move.
  */
-const ProjectTimelineImpl: React.FC<ProjectTimelineProps> = (props: ProjectTimelineProps) => {
+const BoardTimelineImpl: React.FC<BoardTimelineProps> = (props: BoardTimelineProps) => {
     const { records, timeOfDay, boards, onChooseRecord } = props;
     const { t } = useI18n();
-    const colorOf = useProjectColors(boards);
+    const colorOf = useBoardColors(boards);
     const container = React.useRef<HTMLDivElement | null>(null);
     const [width, setWidth] = React.useState(0);
 
@@ -447,7 +447,7 @@ const ProjectTimelineImpl: React.FC<ProjectTimelineProps> = (props: ProjectTimel
     const blocks = isPeriod
         ? []
         : segments.map((segment) => {
-              const { projectName, label } = projectOf(segment.record, boards, t);
+              const { boardName, label } = boardOf(segment.record, boards, t);
               const blockLabel = t(
                   'chart.timeline.block',
                   label,
@@ -464,7 +464,7 @@ const ProjectTimelineImpl: React.FC<ProjectTimelineProps> = (props: ProjectTimel
                   left: `${(segment.startHour / HOURS_IN_DAY) * 100}%`,
                   width: `${((visibleEndHour - segment.startHour) / HOURS_IN_DAY) * 100}%`,
               };
-              const bar = <Bar style={{ backgroundColor: colorOf(projectName) }} />;
+              const bar = <Bar style={{ backgroundColor: colorOf(boardName) }} />;
 
               return (
                   <Hint key={segment.record._id} kind="live" label={blockLabel}>
@@ -600,4 +600,4 @@ const ProjectTimelineImpl: React.FC<ProjectTimelineProps> = (props: ProjectTimel
  * here (records, boards, the pick handler) keeps its identity across those
  * renders. Without memo the whole SVG lane is rebuilt each second.
  */
-export const ProjectTimeline = React.memo(ProjectTimelineImpl);
+export const BoardTimeline = React.memo(BoardTimelineImpl);

@@ -27,7 +27,7 @@
 - `ImportData`（替换）写完库后记录 `import completed ...` 与问题分组；
 - `PreviewMergeData` 只读校验并计算冲突，不写库；`ApplyMergeData` 按用户选择写库后记录 `merge completed ...` 与问题分组；`CancelMergeData` 清掉待应用预览。
 - 两条成功路径共享 `data.log` 的统计格式。JSON 解析报错、文件被拒时记录 `import refused` / `merge refused`，校验器最多 500 条发现按 8 KiB 以下分块。
-- 文件被接受后，`importSummary.ts` 在最终写入的数据上统计：卡片不在任何列表（`cardsOutsideLists`）、死 move（`deadMoves`）、悬空会话引用（`danglingSessions`），以及按四态拆分的无项目（`projectless`）、未挂卡（`unassigned`）、已挂卡但项目无效（`invalidProject`）与自动放回（`rehomed`）。先写一行汇总（数据集规模 + 全部计数），再为每个非空类别写一个分组块：标题是英文说明加括号里的 `field=count`（如 `pomodoros without a card or a valid project (projectless=13)`），4 空格缩进明细，每类上限 500 条，超出写 `showing 500` 与 `N more not shown`。
+- 文件被接受后，`importSummary.ts` 在最终写入的数据上统计：卡片不在任何列表（`cardsOutsideLists`）、死 move（`deadMoves`）、悬空会话引用（`danglingSessions`），以及按四态拆分的无看板（`boardless`）、未挂卡（`unassigned`）、已挂卡但看板无效（`invalidBoard`）与自动放回（`rehomed`）。先写一行汇总（数据集规模 + 全部计数），再为每个非空类别写一个分组块：标题是英文说明加括号里的 `field=count`（如 `pomodoros without a card or a valid board (boardless=13)`），4 空格缩进明细，每类上限 500 条，超出写 `showing 500` 与 `N more not shown`。
 
 **明细按 8 KiB 分块，不要一行一条**：logger 每秒最多 20 行，逐行会被丢弃。
 
@@ -40,7 +40,7 @@
 | 不在任何列表的卡片   | 原样保留，不再按 move 自动放回          | 检查修复：恢复或删除         |
 | 端点不存在的 move    | 原样保留                               | 检查修复：删除               |
 | 卡片引用不存在的会话 | 原样保留                               | 检查修复：移除引用           |
-| 项目不存在的会话     | 原样保留                               | 历史页按天管理：重新分配项目 |
+| 看板不存在的会话     | 原样保留                               | 历史页按天管理：重新分配看板 |
 
 弹窗（`ImportReportDialog`）固定显示三组、七行结果（需要检查并修复数据 / 零散番茄，可前往看板页面管理 / 其它状态），计数为 0 也显示；其余六项使用 `<现状>：<数量>`，未挂卡的番茄在 0 时为 `未挂卡的番茄：0`，大于 0 时显示 `未挂卡的番茄：` 并在下面用无序列表逐行列出 `<看板名>：<数量>`。只有七项计数任一 > 0 才打开，全部为 0 时只弹成功 toast，标题按导入/合并区分。明细看 `data.log`，按钮可打开日志或直接进入数据检查。新合并流程不再自动放回卡片，`rehomed` 保留字段只为兼容旧报告结构，弹窗仍固定显示「已自动放回的卡片」。
 

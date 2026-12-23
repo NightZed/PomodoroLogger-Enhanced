@@ -7,8 +7,8 @@ import type {
     CardSessionsQuery,
     CardSessionsResult,
     EditedSession,
-    ProjectlessSessionsQuery,
-    ProjectlessSessionsResult,
+    BoardlessSessionsQuery,
+    BoardlessSessionsResult,
     SessionEdit,
     SessionEditsResult,
     SessionSummary,
@@ -25,7 +25,7 @@ const MAX_CARD_SESSIONS_LIMIT = 500;
  * Applies the session editor's draft in one transaction.
  *
  * The renderer only sends differences; the expansion and every derived number
- * live here. Moving a session between projects has to move the board's
+ * live here. Moving a session between boards has to move the board's
  * `spentHours` / `relatedSessions` with it (those totals count sessions, not
  * cards), and moving it between cards has to unbind it everywhere first --
  * a session that is counted by two cards makes the card totals meaningless and
@@ -177,7 +177,7 @@ export async function applySessionEdits(edits: SessionEdit[]): Promise<SessionEd
             continue;
         }
 
-        // `undefined` = leave the project alone, `null` = detach from it.
+        // `undefined` = leave the board alone, `null` = detach from it.
         const nextBoardId =
             edit.boardId === undefined ? session.boardId : (edit.boardId ?? undefined);
 
@@ -187,9 +187,7 @@ export async function applySessionEdits(edits: SessionEdit[]): Promise<SessionEd
 
         if (edit.cardId !== undefined && edit.cardId !== null) {
             if (nextBoardId === undefined) {
-                throw new Error(
-                    `session ${edit._id} needs a project before it can be put on a card`
-                );
+                throw new Error(`session ${edit._id} needs a board before it can be put on a card`);
             }
             if (!cardById.has(edit.cardId)) {
                 throw new Error(`session ${edit._id} refers to a card that does not exist`);
@@ -210,7 +208,7 @@ export async function applySessionEdits(edits: SessionEdit[]): Promise<SessionEd
             sessionUpdates.push({ _id: edit._id, boardId: nextBoardId });
         }
 
-        // A project change invalidates the card (cards belong to a board), and
+        // A board change invalidates the card (cards belong to a board), and
         // so does any explicit `cardId` -- the session is unbound first and
         // then, when a target was named, bound once.
         if (boardChanged || edit.cardId !== undefined) {
@@ -337,16 +335,16 @@ export async function listUnassignedSessions(
 }
 
 /**
- * Sessions with no project: `boardId` missing or pointing at a board that no
+ * Sessions with no board: `boardId` missing or pointing at a board that no
  * longer exists. No board page can reach them, which is why the overview
  * offers a separate list.
  *
  * A card-counted session is excluded even when its board is gone: the card is
  * still the owner, and letting it be re-homed here would silently detach it.
  */
-export async function listProjectlessSessions(
-    query: ProjectlessSessionsQuery = {}
-): Promise<ProjectlessSessionsResult> {
+export async function listBoardlessSessions(
+    query: BoardlessSessionsQuery = {}
+): Promise<BoardlessSessionsResult> {
     await loadDBs(['sessionDB', 'cardsDB', 'kanbanDB']);
 
     const cardsRepo = DBs.cardsDB as unknown as SqliteRepository;
@@ -369,16 +367,16 @@ export async function listProjectlessSessions(
         'boardId',
     ]);
 
-    const projectless = rows.filter(
+    const boardless = rows.filter(
         (row) => !assigned.has(row._id) && (row.boardId === undefined || !boardIds.has(row.boardId))
     );
-    projectless.sort((a, b) => (b.startTime ?? 0) - (a.startTime ?? 0));
+    boardless.sort((a, b) => (b.startTime ?? 0) - (a.startTime ?? 0));
 
     const requested = query.limit ?? DEFAULT_CARD_SESSIONS_LIMIT;
     const limit = Math.min(MAX_CARD_SESSIONS_LIMIT, Math.max(1, Math.trunc(requested)));
     const offset = Math.max(0, Math.trunc(query.offset ?? 0));
 
-    const sessions: SessionSummary[] = projectless.slice(offset, offset + limit).map((row) => ({
+    const sessions: SessionSummary[] = boardless.slice(offset, offset + limit).map((row) => ({
         _id: row._id,
         startTime: row.startTime ?? 0,
         spentTimeInHour: row.spentTimeInHour ?? 0,
@@ -386,7 +384,7 @@ export async function listProjectlessSessions(
         boardId: row.boardId ?? undefined,
     }));
 
-    return { total: projectless.length, sessions };
+    return { total: boardless.length, sessions };
 }
 
 /**

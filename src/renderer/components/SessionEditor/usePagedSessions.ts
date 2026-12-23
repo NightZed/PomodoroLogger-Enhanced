@@ -60,7 +60,7 @@ export const loadSessionRecord = async (id: string): Promise<PomodoroRecord | un
 /**
  * The paging state machine behind every session list: the History day editor
  * reads its day at once, a card's dialog, a board's unassigned list and the
- * overview's projectless list all read page by page.
+ * overview's boardless list all read page by page.
  *
  * The rows on screen are gated on `loadedFor`: another card or board never
  * shows the previous one's rows for a frame, and a closed dialog shows none.

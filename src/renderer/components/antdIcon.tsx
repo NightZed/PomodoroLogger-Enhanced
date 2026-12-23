@@ -92,7 +92,7 @@ const MAP = {
     history: HistoryOutlined,
     /**
      * Managing pomodoro sessions: a card's sessions, a board's unassigned
-     * sessions and the overview's projectless list all use this icon. It reads
+     * sessions and the overview's boardless list all use this icon. It reads
      * as one action whose scope the dialog title names.
      */
     inbox: InboxOutlined,
@@ -105,7 +105,7 @@ const MAP = {
     more: MoreOutlined,
     pause: PauseOutlined,
     plus: PlusOutlined,
-    project: ProjectOutlined,
+    board: ProjectOutlined,
     pushpin: PushpinOutlined,
     question: QuestionCircleOutlined,
     search: SearchOutlined,

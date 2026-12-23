@@ -27,9 +27,9 @@ interface Props extends RestoreCardsDialogProps {
  *
  * Restoring goes through `moveCardToBoard` rather than pushing ids into
  * `list.cards`: the card's sessions carry their own `boardId`, and a card that
- * lands in a board while its focus time stays on the old (or a deleted) project
+ * lands in a board while its focus time stays on the old (or a deleted) board
  * is exactly the split the card move was written to prevent. That also means a
- * restored card's sessions stop showing as `Unknown` in History.
+ * restored card's sessions stop showing as `Unknown board` in History.
  */
 const RestoreCardsDialogInner = (props: Props) => {
     const { t } = useI18n();

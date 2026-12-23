@@ -3,7 +3,7 @@ import { connect } from 'react-redux';
 import { AppModal } from '../AppModal';
 import { useI18n } from '../../i18n';
 import { DAY_EDITOR_WIDTH } from '../dialogLayout';
-import { ProjectPickerBody } from './ProjectPicker';
+import { BoardPickerBody } from './BoardPicker';
 import { ListPickerBody } from './ListPickerBody';
 import type { RootState } from '../../reducers';
 import { LAYER } from '../layers';
@@ -38,7 +38,7 @@ interface Props extends BoardListPickerProps {
  */
 const BoardListPickerInner = (props: Props) => {
     const { t } = useI18n();
-    const [step, setStep] = React.useState<'project' | 'list'>('project');
+    const [step, setStep] = React.useState<'board' | 'list'>('board');
     const [boardId, setBoardId] = React.useState<string | undefined>();
 
     // Reset during render rather than in an effect: effects run after the
@@ -48,30 +48,30 @@ const BoardListPickerInner = (props: Props) => {
     if (props.open !== wasOpen) {
         setWasOpen(props.open);
         if (props.open) {
-            setStep('project');
+            setStep('board');
             setBoardId(undefined);
         }
     }
 
-    const onProjectStep = step === 'project';
+    const onBoardStep = step === 'board';
     const board = boardId === undefined ? undefined : props.boards[boardId];
 
     return (
         <AppModal
             open={props.open}
             title={
-                onProjectStep
-                    ? t('kanban.projectPicker.title')
+                onBoardStep
+                    ? t('kanban.boardPicker.title')
                     : t('kanban.cardMove.listTitle', board?.name ?? '')
             }
-            onCancel={onProjectStep ? props.onClose : () => setStep('project')}
+            onCancel={onBoardStep ? props.onClose : () => setStep('board')}
             zIndex={LAYER.picker}
             width={DAY_EDITOR_WIDTH}
             footer={null}
             destroyOnHidden
         >
-            {onProjectStep ? (
-                <ProjectPickerBody
+            {onBoardStep ? (
+                <BoardPickerBody
                     value={boardId}
                     allowNone={false}
                     onPick={(pickedBoardId) => {
@@ -95,9 +95,9 @@ const BoardListPickerInner = (props: Props) => {
                             props.onConfirm(boardId, listId);
                         }
                     }}
-                    // Back to the project step rather than closing: the wrong
+                    // Back to the board step rather than closing: the wrong
                     // board is the likeliest reason to be here at all.
-                    onCancel={() => setStep('project')}
+                    onCancel={() => setStep('board')}
                 />
             )}
         </AppModal>

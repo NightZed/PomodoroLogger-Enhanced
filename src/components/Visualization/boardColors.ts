@@ -6,8 +6,8 @@ import {
 } from '../../renderer/theme/tokens';
 import { useThemeTokens } from '../../renderer/theme/useThemeTokens';
 
-/** The minimum a board has to expose to take part in the project palette. */
-export interface ProjectColorBoard {
+/** The minimum a board has to expose to take part in the board palette. */
+export interface BoardColorEntry {
     name: string;
     createdTime?: number;
 }
@@ -17,17 +17,17 @@ export interface ProjectColorBoard {
  * the shared visualisation library, and the History page, the Timer page and
  * their tests all pass their own board maps.
  */
-export type ProjectColorSource = {
-    readonly [boardId: string]: ProjectColorBoard | undefined;
+export type BoardColorSource = {
+    readonly [boardId: string]: BoardColorEntry | undefined;
 };
 
-export type ProjectColorOf = (projectName: string | undefined) => string;
+export type BoardColorOf = (boardName: string | undefined) => string;
 
 /**
- * One stable color per project name for the whole app.
+ * One stable color per board name for the whole app.
  *
  * The treemap used to color blocks by their position in the value-sorted list,
- * so a project changed color as soon as it gained or lost hours; the timeline
+ * so a board changed color as soon as it gained or lost hours; the timeline
  * next to it would then disagree with the block above. Both now resolve through
  * this function: boards are ordered by creation time (name breaks the tie, so
  * boards stored without `createdTime` still land in a stable order) and take
@@ -39,10 +39,10 @@ export type ProjectColorOf = (projectName: string | undefined) => string;
  * boards sharing a name therefore share a color, which is also how they already
  * look in the treemap.
  */
-export function createProjectColorOf(
-    boards: ProjectColorSource | undefined,
+export function createBoardColorOf(
+    boards: BoardColorSource | undefined,
     tokens: ThemeTokens
-): ProjectColorOf {
+): BoardColorOf {
     const palette =
         tokens.treemapColors ??
         (tokens.base === 'dark' ? DARK_TREEMAP_COLORS : LIGHT_TREEMAP_COLORS);
@@ -50,7 +50,7 @@ export function createProjectColorOf(
 
     if (boards !== undefined) {
         const ordered = Object.values(boards)
-            .filter((board): board is ProjectColorBoard => board != null)
+            .filter((board): board is BoardColorEntry => board != null)
             .sort(
                 (a, b) =>
                     (a.createdTime ?? 0) - (b.createdTime ?? 0) || a.name.localeCompare(b.name)
@@ -60,21 +60,21 @@ export function createProjectColorOf(
                 continue;
             }
             // `size` instead of the loop index: a duplicated name must not eat a
-            // palette slot, or every project after it would shift.
+            // palette slot, or every board after it would shift.
             colors.set(board.name, palette[colors.size % palette.length]);
         }
     }
 
     // Unassigned sessions and sessions of a deleted board share one neutral
-    // fill; the treemap already calls both of them "Unknown".
-    return (projectName) =>
-        projectName === undefined
+    // fill; the treemap already calls both of them "Unknown board".
+    return (boardName) =>
+        boardName === undefined
             ? tokens.textTertiary
-            : (colors.get(projectName) ?? tokens.textTertiary);
+            : (colors.get(boardName) ?? tokens.textTertiary);
 }
 
 /** Theme-aware variant for components that render the color directly. */
-export function useProjectColors(boards: ProjectColorSource | undefined): ProjectColorOf {
+export function useBoardColors(boards: BoardColorSource | undefined): BoardColorOf {
     const { tokens } = useThemeTokens();
-    return React.useMemo(() => createProjectColorOf(boards, tokens), [boards, tokens]);
+    return React.useMemo(() => createBoardColorOf(boards, tokens), [boards, tokens]);
 }

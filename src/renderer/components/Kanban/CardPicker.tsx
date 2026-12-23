@@ -157,7 +157,7 @@ const CardPickerInner = (props: Props) => {
             title={t('kanban.cardPicker.title', board?.name ?? '')}
             onCancel={props.onClose}
             zIndex={props.zIndex ?? LAYER.picker}
-            /* Same frame as the project picker: the two are one click apart in
+            /* Same frame as the board picker: the two are one click apart in
                the History day editor. */
             width={DAY_EDITOR_WIDTH}
             footer={null}

@@ -101,11 +101,11 @@ describe('MiniLogger mini strip', () => {
         });
     });
 
-    it('shows a default placeholder when no project is selected', () => {
+    it('shows a default placeholder when no board is selected', () => {
         const { container } = renderMini({ task: '' });
         const taskNodes = all(container, 'div.task');
         expect(taskNodes).toHaveLength(1);
-        expect(taskNodes[0].textContent).toContain('No Focusing Project');
+        expect(taskNodes[0].textContent).toBe('No board');
     });
 
     it('keeps the right side filled after a rest, with Stop disabled', () => {

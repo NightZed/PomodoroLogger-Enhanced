@@ -15,7 +15,7 @@ import type { CardMoveResult } from '../shared/cardMove';
  *
  * Timer's "today" list and History's aggregation are not derived from the
  * kanban slices: they query `sessionDB` themselves and watch a token. Writing
- * a session (deleting it, changing its project or card) therefore has to bump
+ * a session (deleting it, changing its board or card) therefore has to bump
  * those tokens too, or the numbers stay stale until something unrelated
  * happens to re-read -- the calendar keeps the deleted day, the pomodoro dots
  * keep the deleted session, and only a restart clears them.

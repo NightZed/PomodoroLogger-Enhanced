@@ -26,7 +26,7 @@ import { DARK_THEME_ID, LIGHT_THEME_ID, themeBaseOf } from '../../theme/tokens';
 import { systemPrefersDark } from '../../theme/applyTheme';
 import { COMPACT_TITLE_BAR_HEIGHT, TITLE_BAR_HEIGHT } from '../AppTitleBar/tokens';
 import { PomodoroTimeTreemap } from '../Visualization/PomodoroTimeTreemap';
-import { ProjectTimeline } from '../../../components/Visualization/ProjectTimeline';
+import { BoardTimeline } from '../../../components/Visualization/BoardTimeline';
 import { AsyncWordCloud } from '../Visualization/WordCloud';
 import { deriveWindowMode } from '../pageUnload';
 import { subscribeWindowHideIntent } from '../windowHideIntent';
@@ -358,7 +358,7 @@ const MoreInfo = styled.div`
 `;
 
 const ThemeToggleRow = styled.div<{ $compact: boolean }>`
-    /* The bulb sits halfway between the circle and the project selector:
+    /* The bulb sits halfway between the circle and the board selector:
        symmetric padding around it, and the selector below no longer contributes
        a top margin (adjacent margins collapse, so the old 0.6em/2em pair put
        the bulb much closer to the circle than to the selector). The padding
@@ -477,7 +477,7 @@ class Timer extends Component<Props, State> {
      */
     private lastReloadDay = 0;
     /**
-     * The open "no project / no cards" confirmation, if any. A new start request
+     * The open "no board / no cards" confirmation, if any. A new start request
      * destroys the previous dialog instead of stacking another one on top.
      */
     private focusStartWarningModal?: ReturnType<typeof feedback.confirm>;
@@ -728,7 +728,7 @@ class Timer extends Component<Props, State> {
         }
         this.syncTrayTooltip();
 
-        // The focusing project (`timer.boardId`) can be deleted on the kanban
+        // The focusing board (`timer.boardId`) can be deleted on the kanban
         // page while it is still selected here. Deleting a board only removes
         // it from `kanban.boards`, so the selection would keep pointing at a
         // board that no longer exists (a dangling entry in `FocusSelector` and
@@ -737,7 +737,7 @@ class Timer extends Component<Props, State> {
         //
         // The same applies to a board the user just hid: FocusSelector no
         // longer offers it, so keeping it selected would leave the Timer
-        // crediting a project that is no longer visible there.
+        // crediting a board that is no longer visible there.
         const { boardId } = this.props.timer;
         const focusedBoard = boardId === undefined ? undefined : this.props.kanban.boards[boardId];
         if (boardId !== undefined && (focusedBoard === undefined || focusedBoard.hidden)) {
@@ -1026,7 +1026,7 @@ class Timer extends Component<Props, State> {
     /**
      * `acknowledged` is set by the automatic continuation (`onDone`): nobody
      * is in front of a dialog in the mini strip or the tray, so the "no
-     * project / no card" warning is skipped and the session simply starts.
+     * board / no card" warning is skipped and the session simply starts.
      */
     onStart = (boardId?: string, acknowledged = false) => {
         // `pomodorosToday` is cached: confirmation appends to the array instead
@@ -1042,8 +1042,8 @@ class Timer extends Component<Props, State> {
             return this.startResting();
         }
 
-        // Warn once before a fresh focus session when there is no project to
-        // link it to, or the selected project's "In Progress" list is empty.
+        // Warn once before a fresh focus session when there is no board to
+        // link it to, or the selected board's "In Progress" list is empty.
         return this.startFocusingSession(acknowledged, boardId);
     };
 
@@ -1125,7 +1125,7 @@ class Timer extends Component<Props, State> {
 
     /**
      * Asks whether a fresh focus session should start although it cannot be
-     * linked to a project / to any In Progress card.
+     * linked to a board / to any In Progress card.
      *
      * The dialog comes from the feedback layer, so this decision looks and
      * behaves like every other one in the app: centered, masked, Escape or the
@@ -1345,7 +1345,7 @@ class Timer extends Component<Props, State> {
             // mode. The record is still confirmed through the same path the
             // mask uses (`onMaskClick` -> `onSessionConfirmed`), so the session
             // reaches SQLite before the next one starts. Without a card pick it
-            // falls back to the project's first In Progress card, exactly like
+            // falls back to the board's first In Progress card, exactly like
             // the tray and F5.
             this.props.pauseTimer();
             // `keep`: the next session's `paintTrayRunning` is about to draw
@@ -1372,7 +1372,7 @@ class Timer extends Component<Props, State> {
                     });
                 }
             }
-            // `acknowledged`: nobody is in front of the "no project" warning in
+            // `acknowledged`: nobody is in front of the "no board" warning in
             // the mini strip or the tray, and it would hold up the session the
             // switch promised to start.
             this.nextSessionStarter = () => this.onStart(undefined, true);
@@ -1491,7 +1491,7 @@ class Timer extends Component<Props, State> {
 
     /**
      * The card a confirmation without an explicit pick credits: the first card
-     * of the focusing project's focused list. The ending mask preselects the
+     * of the focusing board's focused list. The ending mask preselects the
      * same one, so the tray, F5 and the mask's default all agree.
      */
     private defaultCardId(boardId?: string): string | undefined {
@@ -1526,7 +1526,7 @@ class Timer extends Component<Props, State> {
     }
 
     /**
-     * `confirmedBoardId` and `confirmedCardId` are the focusing project and the
+     * `confirmedBoardId` and `confirmedCardId` are the focusing board and the
      * card snapshotted when the user clicked the ending mask (see
      * `onMaskClick`), not the live selection: what the record is credited to
      * must not change while this debounced handler runs.
@@ -1693,7 +1693,7 @@ class Timer extends Component<Props, State> {
 
     private onMaskClick = (pickedCardId?: string | null) => {
         this.props.setSessionEnding(false);
-        // Snapshot the focusing project and the card: the session keeps both
+        // Snapshot the focusing board and the card: the session keeps both
         // for the confirmation, even if the selection changes right after.
         this.onSessionConfirmed(
             this.props.timer.boardId,
@@ -2299,7 +2299,7 @@ class Timer extends Component<Props, State> {
                         {more ? (
                             <MoreInfo>
                                 <h2>{t('timer.stats.timeSpent')}</h2>
-                                <ProjectTimeline
+                                <BoardTimeline
                                     records={this.state.pomodorosToday}
                                     boards={this.props.kanban.boards}
                                     onChooseRecord={this.props.setChosenRecord}

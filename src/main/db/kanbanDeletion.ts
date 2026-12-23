@@ -12,14 +12,14 @@ import type { DeleteKanbanItemsPayload, KanbanDeletionResult } from '../../share
  * an import warning on every export.
  *
  * `sessions` is never touched, and neither are the board totals: `spentHours`
- * and `relatedSessions` count sessions of the project, not cards. A session
+ * and `relatedSessions` count sessions of the board, not cards. A session
  * whose card was deleted is still on the board -- it just stops being
- * attributed to a card -- so the project's total time and pomodoro count do
+ * attributed to a card -- so the board's total time and pomodoro count do
  * not shrink. Subtracting the deleted cards' `actual` here (which this used to
  * do) made the overview disagree with History for every unassigned session.
  *
  * Deleting a board makes its sessions' `boardId` dangle, which History renders
- * as `Unknown`; that is the documented trade-off (hide the board instead when
+ * as `Unknown board`; that is the documented trade-off (hide the board instead when
  * the history matters).
  */
 export async function deleteKanbanItems(
@@ -78,7 +78,7 @@ export async function deleteKanbanItems(
         }
 
         // Only the reference list changes. The board's totals count sessions of
-        // the project, so a card going away does not take its focus time with
+        // the board, so a card going away does not take its focus time with
         // it: those sessions are still on the board, just unassigned now.
         const nextListIds = (board.lists ?? []).filter((listId) => !listIds.has(listId));
         if (nextListIds.length !== (board.lists ?? []).length) {

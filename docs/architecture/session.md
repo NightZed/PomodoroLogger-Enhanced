@@ -44,7 +44,7 @@ Timer 页的 `pomodorosToday` 是缓存：挂载与数据重载（导入 / 全�
 - 跨午夜的会话按 `startTime` 归前一天；0 点后确认它时，它会被 `concat` 进当时那份列表，直到下一次开始会话才刷新。
 - 系统时间回拨到缓存所属日期时不重查。缓存没被污染时这是正确行为——`concat` 进来的记录都属于那次加载的那天。
 
-「最近」类查询必须带明天 0 点的上界：`History` 的 `recentArg`、`getPomodoroAgg` 与 `ProjectTrend` 的 `since` 都已经补上。历史页顶部的今日 / 本周 / 本月由 `recentRecords` 算出，而 All-time 模式下 worker 会用 `yearRecords` 兜底，所以 `getPomodoroAgg` 自己也收一次上界，不只依赖调用方的查询。
+「最近」类查询必须带明天 0 点的上界：`History` 的 `recentArg`、`getPomodoroAgg` 与 `BoardTrend` 的 `since` 都已经补上。历史页顶部的今日 / 本周 / 本月由 `recentRecords` 算出，而 All-time 模式下 worker 会用 `yearRecords` 兜底，所以 `getPomodoroAgg` 自己也收一次上界，不只依赖调用方的查询。
 
 这三张统计卡也是快捷筛选入口：今日选中今天的单日视图并把年 / 月切到本月，本月把年 / 月切到本月，本周只把 `periodRange` 换成 `[weekStart, tomorrowStart)`、不改年 / 月下拉（用独立的 `weekFilter` 状态，`agg` 三张卡仍按 `recentRecords` 算）。选年 / 月、点日历日期或切换卡片会替换单日选择（今日设成今天，日历设成所点日期，本月与本周清空）并退出或切换周快捷；聚合缓存 key 带着这些状态和周起始时间，周视图与同月的普通筛选不能共用缓存。选单日的清理由这些动作显式执行，不要在聚合回调里无条件清——「今日」会同时改年月和选中日期，回调清掉它会让单日视图退回整月。
 
@@ -74,7 +74,7 @@ Timer 页的 `pomodorosToday` 是缓存：挂载与数据重载（导入 / 全�
 - 修复时主进程重新扫描，**不接受渲染层传来的 id 列表**——那边拿到的只是快照。
 - 三组默认策略：`over`（应用多于总时长）默认勾选，`under`（少于）默认不勾（可能是手工补录），`missing`（没有应用明细）只展示不可修。
 - 校准弹窗始终列出 `over` / `under` / `missing` 三组，0 计数的组只显示标题（不带说明与勾选）；`over` 与 `under` 均为 0 时在清单顶部显示结论：三组全 0 用「所有番茄的应用时长都已经对得上」，只有 `missing` 时说明应用时长均已对得上、另有若干番茄没有应用明细。
-- 写回只改 `apps` / `stay_time_in_second` / `doc` 三列，所以会话总时长、日历和项目统计不受影响。每批一个事务，中途失败只留下还没处理的会话，重跑即可（归一化是幂等的）。
+- 写回只改 `apps` / `stay_time_in_second` / `doc` 三列，所以会话总时长、日历和看板统计不受影响。每批一个事务，中途失败只留下还没处理的会话，重跑即可（归一化是幂等的）。
 
 ## 卡片归属：一番茄一卡
 
@@ -84,17 +84,17 @@ Timer 页的 `pomodorosToday` 是缓存：挂载与数据重载（导入 / 全�
 
 全窗口浮层的顺序集中在 `src/renderer/components/layers.ts`（`LAYER`，带顺序断言 `layers.test.ts`）：新增一层先在那里定位，不要在组件里就地写数字。
 
-**遮罩里的下拉菜单必须挂到遮罩自己身上。** 遮罩在 `LAYER.sessionMask`（1100），而 antd 默认把 Select 菜单放进共享 popup 层（`LAYER.popup`，1050）；遮罩搬到应用级层后两者同处 `Content` 的堆叠上下文，菜单会画在遮罩下面。遮罩里的两个 Select（项目、卡片）都把 `getPopupContainer` 指回遮罩，菜单因此落在遮罩自己的层里，随遮罩一起显示、一起隐藏，不需要再抬高任何共享层级。
+**遮罩里的下拉菜单必须挂到遮罩自己身上。** 遮罩在 `LAYER.sessionMask`（1100），而 antd 默认把 Select 菜单放进共享 popup 层（`LAYER.popup`，1050）；遮罩搬到应用级层后两者同处 `Content` 的堆叠上下文，菜单会画在遮罩下面。遮罩里的两个 Select（看板、卡片）都把 `getPopupContainer` 指回遮罩，菜单因此落在遮罩自己的层里，随遮罩一起显示、一起隐藏，不需要再抬高任何共享层级。
 
 **不要退回「挂到 `focusedList` 的每一张卡」**：那会让卡片时长按列表卡片数放大，而 `dataMerger` 的 `setBoardInfo` 按卡片重算看板时长，导出再导入后 `spentHours` 会变成实际的 N 倍。
 
-事后改归属（改项目 / 挂卡 / 删除）统一走主进程的 `applySessionEdits` 单事务，校验与看板汇总迁移见 `kanban-data.md`。它的返回值必须 `dispatch(applySessionEditsResult)` 写回 store——只写库不更新 `kanban.cards` / `kanban.boards`，界面要等重启才看到新的卡片归属。
+事后改归属（改看板 / 挂卡 / 删除）统一走主进程的 `applySessionEdits` 单事务，校验与看板汇总迁移见 `kanban-data.md`。它的返回值必须 `dispatch(applySessionEditsResult)` 写回 store——只写库不更新 `kanban.cards` / `kanban.boards`，界面要等重启才看到新的卡片归属。
 
 ## 自动衔接下一场会话
 
-`autoStartWork` / `autoStartBreak`（设置页「计时器 → 自动」）让 `onDone` 跳过结束遮罩：结束的会话仍走 `onMaskClick` → `onSessionConfirmed` 落库（专注会话没有手动选卡，按 `defaultCardId` 挂到当前项目的第一张进行中卡片），随后 `nextSessionStarter` 调用 `onStart(undefined, true)` 开始下一场。
+`autoStartWork` / `autoStartBreak`（设置页「计时器 → 自动」）让 `onDone` 跳过结束遮罩：结束的会话仍走 `onMaskClick` → `onSessionConfirmed` 落库（专注会话没有手动选卡，按 `defaultCardId` 挂到当前看板的第一张进行中卡片），随后 `nextSessionStarter` 调用 `onStart(undefined, true)` 开始下一场。
 
-- `acknowledged = true` 跳过「没有项目 / 没有进行中卡片」的确认框。迷你条和托盘里没有人能点它，弹出来就等于卡死。
+- `acknowledged = true` 跳过「没有看板 / 没有进行中卡片」的确认框。迷你条和托盘里没有人能点它，弹出来就等于卡死。
 - 确认走 `onSessionConfirmed.flush()`，不等 50ms debounce：托盘里的页面隐藏超过五分钟后，DOM timer 被 Chromium 节流到每分钟一次，休息会被推迟最多一分钟。
 - 提示音只响第一声。第二声（60 秒后）用 `sessionEnding` 当开关，此时下一场已经在跑，那次回调本来就不该再响。
 - 四种窗口模式共用这一条路径（`onDone` 与档位无关），mini / compact / tray 不需要各写一份。自动衔接**不主动动窗口**：普通 / 紧凑窗口不抢焦点（否则每场结束任务栏按钮都会闪一次），托盘也不拉回；只有 `openWindowOnSessionEnd` 打开时才按原档位恢复。

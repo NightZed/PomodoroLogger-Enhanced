@@ -94,15 +94,15 @@ export const zh: CatalogShape<typeof en> = {
             start: '点击按钮开始倒计时。点击「确定」继续（引导期间不允许点击是正常现象）。',
             pause: '再次点击同一个按钮即可暂停计时。',
             stop: '可以在这里停止计时',
-            focus: '每个番茄都会关联到你正在专注的看板项目',
+            focus: '每个番茄都会关联到你正在专注的看板',
             mode: '会话分为专注和休息两种，点击底部按钮即可切换。',
         },
         kanban: {
-            switchTab: '让我们切换到看板（点击看板标签，或按「确定」前往）',
+            switchTab: '让我们切换到看板页面（点击看板标签，或按「确定」前往）',
             introOverview: '看板是一种可视化工作流程的管理方法。这里是所有看板的总览页面。',
             createClick: '我们来新建一个看板吧！',
             createConfirm: '给看板起个名字并保存，然后点击「确定」继续。',
-            enter: '进入这个看板看看！（点击卡片）',
+            enter: '进入这个看板看看！（点击看板）',
             boardLists: '看板默认有 4 个列表：Backlog、TODO、In Progress 和 Done。',
             boardCards: '每个列表都有自己的卡片，你可以新建卡片并在列表之间拖动它们',
             focusedList: '专注这个看板时，相关的番茄会关联到「进行中」列表里的卡片',
@@ -151,13 +151,13 @@ export const zh: CatalogShape<typeof en> = {
             longBreakEnded: '长休结束，等待确认',
         },
         warning: {
-            noProjectTitle: '未选择专注项目',
-            noProjectContent:
-                '你正在没有选择项目的情况下开始专注会话，该会话无法关联到任何项目。' +
+            noBoardTitle: '未选择看板',
+            noBoardContent:
+                '你正在没有选择看板的情况下开始专注会话，该会话无法关联到任何看板。' +
                 '点击「确定」仍然开始。',
             noFocusCardsTitle: '「进行中」列表没有卡片',
             noFocusCardsContent:
-                '所选项目的「进行中」列表为空，该专注会话无法关联到任何卡片。' +
+                '所选看板的「进行中」列表为空，该专注会话无法关联到任何卡片。' +
                 '点击「确定」仍然开始。',
             stopTitle: '停止当前专注？',
             stopContent: '停止会丢弃本次会话已记录的专注时间，且无法恢复。',
@@ -196,7 +196,7 @@ export const zh: CatalogShape<typeof en> = {
             /** 模式名后接今日番茄数，计时盘中间与迷你条的悬停提示共用。 */
             modeWithCount: (mode: string, count: number): string => `${mode} · 🍅 ${count}`,
         },
-        saveFailed: '本次番茄未能保存，历史中不会出现这个番茄，项目和卡片也没有计入时长。',
+        saveFailed: '本次番茄未能保存，历史中不会出现这个番茄，看板和卡片也没有计入时长。',
         error: {
             title: '番茄钟页面渲染失败',
             body: '计时仍在后台继续。点击「重试」重新绘制页面，详细信息已写入日志文件。',
@@ -204,7 +204,7 @@ export const zh: CatalogShape<typeof en> = {
             remaining: '剩余',
         },
         session: {
-            projectName: '项目名称',
+            boardName: '看板名称',
             confirm: '确定',
             break: '休息',
             finished: '会话结束',
@@ -223,13 +223,13 @@ export const zh: CatalogShape<typeof en> = {
             cardCount: (count: number): string => `x ${count}`,
         },
         focusSelector: {
-            placeholder: '选择专注项目',
-            none: '未选择项目',
+            placeholder: '选择看板',
+            none: '未选择看板',
         },
         mini: {
             startNext: '开始下一会话',
             expand: '展开 (F12)',
-            noProject: '未选择项目',
+            noBoard: '未选择看板',
             focusing: '专注',
             break: '休息',
             finish: '结束',
@@ -288,7 +288,7 @@ export const zh: CatalogShape<typeof en> = {
             hide: '隐藏',
             show: '显示',
             /** 可见性按钮的 tooltip；描述状态，不描述点击后要做什么。 */
-            hiddenHint: '隐藏的看板不会出现在看板总览和番茄钟的项目选择里，历史记录仍保留项目名。',
+            hiddenHint: '隐藏的看板不会出现在看板总览和番茄钟的看板选择里，历史记录仍保留看板名。',
             edit: '编辑',
             preview: '预览',
         },
@@ -318,14 +318,14 @@ export const zh: CatalogShape<typeof en> = {
             moved: (from: string, to: string): string => `卡片已从 ${from} 移动到 ${to}`,
             failed: (detail: string): string => '移动失败' + (detail ? `：${detail}` : ''),
         },
-        projectPicker: {
-            title: '选择项目',
-            search: '搜索项目…',
+        boardPicker: {
+            title: '选择看板',
+            search: '搜索看板…',
             sortCreated: '创建时间',
             sortVisited: '最近使用',
             sortName: '名称',
-            none: '无项目',
-            empty: '没有匹配的项目',
+            none: '无看板',
+            empty: '没有匹配的看板',
             hidden: '已隐藏',
         },
         unassigned: {
@@ -334,11 +334,11 @@ export const zh: CatalogShape<typeof en> = {
             empty: '没有等待挂卡的番茄',
             loadFailed: '读取未挂卡的番茄失败',
         },
-        projectless: {
-            button: (count: number): string => `无项目的番茄 (${count})`,
-            title: '无项目的番茄',
-            empty: '没有缺少项目的番茄',
-            loadFailed: '读取无项目的番茄失败',
+        boardless: {
+            button: (count: number): string => `无看板的番茄 (${count})`,
+            title: '无看板的番茄',
+            empty: '没有缺少看板的番茄',
+            loadFailed: '读取无看板的番茄失败',
         },
         cardSessions: {
             title: (card: string): string => `番茄 · ${card}`,
@@ -428,16 +428,16 @@ export const zh: CatalogShape<typeof en> = {
         loadFailed: (detail: string): string => '加载历史数据失败' + (detail ? `：${detail}` : ''),
         noData: '暂无数据',
         noRecords: '该时间段没有番茄',
-        projectFilter: '设置项目筛选',
-        allProjects: '所有项目',
+        boardFilter: '设置看板筛选',
+        allBoards: '所有看板',
         manage: '管理',
         sessionEditor: {
             title: (date: string): string => `${date} 的番茄`,
             all: '全部',
             unassigned: '未挂卡',
-            noProject: '无项目',
-            noProjectValue: '无项目',
-            unknownProject: '未知项目',
+            noBoard: '无看板',
+            noBoardValue: '无看板',
+            unknownBoard: '未知看板',
             unassignedCard: '未挂卡',
             cardMore: (title: string, count: number): string => `${title} +${count}`,
             selectAll: '全选',
@@ -445,9 +445,9 @@ export const zh: CatalogShape<typeof en> = {
             selectRow: (time: string): string => `选择 ${time} 的番茄`,
             delete: '删除',
             undoDelete: '撤销',
-            batchProject: '批量设置项目',
+            batchBoard: '批量设置看板',
             batchCard: '批量设置卡片',
-            batchCardNeedsBoard: '请先选中同一项目的番茄',
+            batchCardNeedsBoard: '请先选中同一看板的番茄',
             save: '保存',
             cancel: '取消',
             nothingToSave: '没有需要保存的改动',
@@ -476,17 +476,17 @@ export const zh: CatalogShape<typeof en> = {
             exitHint: '（点击背景或按 Esc 退出）',
         },
         treemap: {
-            projects: '项目',
+            boards: '看板',
             applications: '应用',
             others: '其他',
-            projectSeries: '项目时长',
+            boardSeries: '看板时长',
             applicationSeries: '应用时长',
         },
         timeline: {
             summary: (count: number, from: string, to: string): string =>
                 `${count} 个番茄 · ${from}–${to}`,
-            block: (project: string, from: string, to: string, minutes: number): string =>
-                `${project} · ${from}–${to} · ${minutes} 分钟`,
+            block: (board: string, from: string, to: string, minutes: number): string =>
+                `${board} · ${from}–${to} · ${minutes} 分钟`,
             period: (hours: string, peak: string): string => `${hours} 小时 · 最集中在 ${peak}`,
             bucket: (from: string, to: string, hours: string): string =>
                 `${from}–${to} · ${hours} 小时`,
@@ -609,7 +609,7 @@ export const zh: CatalogShape<typeof en> = {
         confirmTitle: '要校准这些番茄吗？',
         confirmOver: (count: number): string => `${count} 个番茄的应用时长会被按比例缩小。`,
         confirmUnder: (count: number): string => `${count} 个番茄的应用时长会被按比例放大。`,
-        confirmNote: '番茄总时长、日历和项目统计都不会改变。',
+        confirmNote: '番茄总时长、日历和看板统计都不会改变。',
         confirmOk: '校准',
         done: (repaired: number, skipped: number): string =>
             `已校准 ${repaired} 个番茄` + (skipped > 0 ? `，跳过 ${skipped} 个` : ''),
@@ -698,7 +698,7 @@ export const zh: CatalogShape<typeof en> = {
             dataManagementHint: '导出、导入或合并数据备份。',
             dataRepair: '数据修复',
             dataRepairHint: '检查并修复数据，或调整应用时长统计。',
-            deleteAllHint: '会话、项目与看板会被删除，设置会保留。此操作不可撤销。',
+            deleteAllHint: '会话与看板会被删除，设置会保留。此操作不可撤销。',
             openDataFolder: '打开数据文件夹',
             logging: '日志',
             logLevel: '日志级别',
@@ -738,7 +738,7 @@ export const zh: CatalogShape<typeof en> = {
             autoStartBreak: '自动开始休息',
             autoStartBreakHint:
                 '专注结束后自动确认并开始下一个休息会话；没有手动选择时，' +
-                '番茄会挂到当前项目的第一张进行中卡片上。',
+                '番茄会挂到当前看板的第一张进行中卡片上。',
             distracting: '分心应用设置',
             configure: '配置…',
         },
@@ -763,7 +763,7 @@ export const zh: CatalogShape<typeof en> = {
             screenshot: '截图',
             screenshotHint: '会话运行期间每 5 分钟截一次图。',
             focusStartWarning: '开始专注前提醒',
-            focusStartWarningHint: '在没有选择项目时开始专注会话，会先请求确认。',
+            focusStartWarningHint: '在没有选择看板时开始专注会话，会先请求确认。',
             stopWarning: '停止前提醒',
             stopWarningHint: '停止正在进行的专注会话前请求确认，避免误点丢失当前进度。',
             audio: '音频设置',
@@ -911,7 +911,7 @@ export const zh: CatalogShape<typeof en> = {
                     'card-field': '卡片内容',
                     'session-binding': '番茄挂卡',
                     'session-field': '番茄内容',
-                    'session-board': '番茄项目',
+                    'session-board': '番茄看板',
                     'list-title': '列表名称',
                     'list-order': '列表顺序',
                     'board-field': '看板设置',
@@ -948,7 +948,7 @@ export const zh: CatalogShape<typeof en> = {
                 confirm: '合并',
                 cancel: '取消',
             },
-            deleteAllConfirm: '删除所有会话、项目和看板？',
+            deleteAllConfirm: '删除所有会话和看板？',
             deleteAllNote: '设置会被保留。此操作不可撤销。',
             deleteDone: '已删除所有数据',
             deleteFailed: '无法删除数据',
@@ -974,13 +974,13 @@ export const zh: CatalogShape<typeof en> = {
                 deadMoves: (count: number): string => `移动记录指向不存在的卡片：${count}`,
                 danglingSessions: (count: number): string => `卡片引用了不存在的番茄：${count}`,
                 scattered: '零散番茄，可前往看板页面管理',
-                projectless: (count: number): string => `无项目的番茄：${count}`,
+                boardless: (count: number): string => `无看板的番茄：${count}`,
                 unassigned: (count: number): string =>
                     count === 0 ? '未挂卡的番茄：0' : '未挂卡的番茄：',
                 unassignedBoard: (boardName: string, count: number): string =>
                     `${boardName}：${count}`,
                 other: '其它状态',
-                invalidProject: (count: number): string => `已挂卡但项目无效的番茄：${count}`,
+                invalidBoard: (count: number): string => `已挂卡但看板无效的番茄：${count}`,
                 rehomedCards: (count: number): string => `已自动放回的卡片：${count}`,
                 logHint: '详细的 id、标题、时间见 data.log。',
                 openLog: '打开日志文件夹',

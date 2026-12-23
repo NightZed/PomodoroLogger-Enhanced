@@ -6,8 +6,8 @@ import {
     HOURS_IN_DAY,
     labelStepFor,
     MIN_LABEL_GAP,
-    ProjectTimeline,
-} from './ProjectTimeline';
+    BoardTimeline,
+} from './BoardTimeline';
 import { PomodoroRecord } from '../../../renderer/monitor/type';
 
 /** A fixed local day; June keeps the tests away from any DST boundary. */
@@ -92,12 +92,12 @@ describe('formatClock', () => {
     });
 });
 
-describe('ProjectTimeline', () => {
+describe('BoardTimeline', () => {
     const boards = { board1: { name: 'Alpha', createdTime: 1 } };
 
-    it('renders one button per session, labelled with its project and times', () => {
+    it('renders one button per session, labelled with its board and times', () => {
         render(
-            <ProjectTimeline
+            <BoardTimeline
                 records={[
                     record(at(9, 5), 25 * MINUTE, 'a', 'board1'),
                     record(at(11), 25 * MINUTE, 'b'),
@@ -109,13 +109,13 @@ describe('ProjectTimeline', () => {
 
         expect(screen.getByRole('button', { name: 'Alpha · 09:05–09:30 · 25 min' })).toBeTruthy();
         expect(
-            screen.getByRole('button', { name: 'No project · 11:00–11:25 · 25 min' })
+            screen.getByRole('button', { name: 'No board · 11:00–11:25 · 25 min' })
         ).toBeTruthy();
     });
 
     it('labels a session that runs past midnight with its real end and length', () => {
         render(
-            <ProjectTimeline
+            <BoardTimeline
                 records={[record(at(23, 50), 25 * MINUTE, 'late', 'board1')]}
                 boards={boards}
                 onChooseRecord={jest.fn()}
@@ -130,7 +130,7 @@ describe('ProjectTimeline', () => {
     it('opens the session that was clicked, not its neighbour', () => {
         const onChooseRecord = jest.fn();
         render(
-            <ProjectTimeline
+            <BoardTimeline
                 records={[
                     record(at(9), 25 * MINUTE, 'first'),
                     record(at(9, 30), 25 * MINUTE, 'second'),
@@ -145,7 +145,7 @@ describe('ProjectTimeline', () => {
     });
 
     it('holds its space but claims no chart on a day without sessions', () => {
-        render(<ProjectTimeline records={[]} onChooseRecord={jest.fn()} />);
+        render(<BoardTimeline records={[]} onChooseRecord={jest.fn()} />);
 
         expect(screen.queryAllByRole('button')).toEqual([]);
         expect(screen.queryAllByRole('group')).toEqual([]);
@@ -154,7 +154,7 @@ describe('ProjectTimeline', () => {
 
     it('summarises the filtered range when no date is picked', () => {
         // Eight buckets of three hours; three of them sit in the 09:00–12:00 one.
-        render(<ProjectTimeline records={[]} timeOfDay={[0, 0, 1, 3, 0, 0, 0, 0]} />);
+        render(<BoardTimeline records={[]} timeOfDay={[0, 0, 1, 3, 0, 0, 0, 0]} />);
 
         expect(screen.queryAllByRole('button')).toEqual([]);
         expect(
@@ -163,14 +163,14 @@ describe('ProjectTimeline', () => {
     });
 
     it('stays blank when the filtered range has no sessions either', () => {
-        render(<ProjectTimeline records={[]} timeOfDay={new Array(8).fill(0)} />);
+        render(<BoardTimeline records={[]} timeOfDay={new Array(8).fill(0)} />);
 
         expect(screen.queryAllByRole('img')).toEqual([]);
     });
 
     it('summarises the day for assistive tech when the blocks cannot be clicked', () => {
         render(
-            <ProjectTimeline
+            <BoardTimeline
                 records={[record(at(9), 25 * MINUTE, 'a'), record(at(17), 25 * MINUTE, 'b')]}
             />
         );

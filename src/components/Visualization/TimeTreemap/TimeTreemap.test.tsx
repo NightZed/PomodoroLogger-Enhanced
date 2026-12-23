@@ -16,7 +16,7 @@ import {
     getOption,
     getSquareRatio,
     Props,
-    PROJECT_SERIES_NAME,
+    BOARD_SERIES_NAME,
     APP_SERIES_NAME,
     APPLICATIONS_OTHER_NAME,
     TimeTreemap,
@@ -24,7 +24,7 @@ import {
 import { lightTokens, darkTokens } from '../../../renderer/theme/tokens';
 
 const props = (overrides: Partial<Props> = {}): Props => ({
-    projectData: [
+    boardData: [
         { name: 'Board A', value: 30 },
         { name: 'Board B', value: 10 },
     ],
@@ -35,17 +35,17 @@ const props = (overrides: Partial<Props> = {}): Props => ({
     ...overrides,
 });
 
-const PROJECT_TOTAL = 40;
+const BOARD_TOTAL = 40;
 const APP_TOTAL = 40;
 
 describe('TimeTreemap option', () => {
     it('prints the supplied totals instead of summing the rounded entries', () => {
         const option = getOption(
             props({
-                projectData: [{ name: 'Board A', value: 11.25 }],
+                boardData: [{ name: 'Board A', value: 11.25 }],
                 // The rounded entries lost the short-lived apps.
                 appData: [{ name: 'Code', value: 11.19 }],
-                projectTotal: 11.25,
+                boardTotal: 11.25,
                 appTotal: 11.25,
             }),
             lightTokens
@@ -58,11 +58,11 @@ describe('TimeTreemap option', () => {
     it('divides the shares by the blocks so they add up to 100%', () => {
         // Regression: dividing by the real total printed 50.0% + 49.8% = 99.8%
         // while the blocks themselves add up to 22.45 h.
-        const projectData = [
+        const boardData = [
             { name: 'A', value: 11.25 },
             { name: 'B', value: 11.2 },
         ];
-        const option = getOption(props({ projectData, projectTotal: 22.5 }), lightTokens) as any;
+        const option = getOption(props({ boardData, boardTotal: 22.5 }), lightTokens) as any;
         const label = option.series[0].label.formatter;
 
         expect(label({ name: 'A', value: 11.25 })).toBe('A\n11.3 h (50.1%)');
@@ -72,11 +72,11 @@ describe('TimeTreemap option', () => {
     it('gives a block the same share in its label and its tooltip', () => {
         // If the two ever sum the panel separately, differing addition order
         // can land on either side of a x.x5 rounding boundary.
-        const projectData = [
+        const boardData = [
             { name: 'A', value: 11.25 },
             { name: 'B', value: 11.2 },
         ];
-        const option = getOption(props({ projectData, projectTotal: 22.5 }), lightTokens) as any;
+        const option = getOption(props({ boardData, boardTotal: 22.5 }), lightTokens) as any;
 
         expect(option.series[0].label.formatter({ name: 'A', value: 11.25 })).toBe(
             'A\n11.3 h (50.1%)'
@@ -88,7 +88,7 @@ describe('TimeTreemap option', () => {
 
     it('falls back to the entry sum when no totals are supplied', () => {
         const option = getOption(
-            props({ projectData: [{ name: 'A', value: 1.25 }], appData: [] }),
+            props({ boardData: [{ name: 'A', value: 1.25 }], appData: [] }),
             lightTokens
         ) as any;
 
@@ -97,16 +97,16 @@ describe('TimeTreemap option', () => {
 
     it('lays the two treemap panels side by side filling the canvas', () => {
         const option = getOption(props(), lightTokens) as any;
-        const [projects, apps] = option.series;
+        const [boards, apps] = option.series;
 
-        expect([projects.type, apps.type]).toEqual(['treemap', 'treemap']);
-        expect([projects.name, apps.name]).toEqual([PROJECT_SERIES_NAME, APP_SERIES_NAME]);
+        expect([boards.type, apps.type]).toEqual(['treemap', 'treemap']);
+        expect([boards.name, apps.name]).toEqual([BOARD_SERIES_NAME, APP_SERIES_NAME]);
 
         // Both panels span the full height; the right one starts where the
         // left one ends (PANEL_DIVIDE), so no space is wasted.
-        expect([projects.left, projects.right]).toEqual([0, '51%']);
+        expect([boards.left, boards.right]).toEqual([0, '51%']);
         expect([apps.left, apps.right]).toEqual(['51%', 0]);
-        expect([projects.bottom, apps.bottom]).toEqual([0, 0]);
+        expect([boards.bottom, apps.bottom]).toEqual([0, 0]);
 
         // A statistics panel, not an explorable tree: no pan, no zoom-to-node,
         // no breadcrumb. The History view already offers its own filtering.
@@ -128,17 +128,17 @@ describe('TimeTreemap option', () => {
             (getOption(props(), tokens) as any).series[index].levels.map(
                 (level: any) => level.color
             );
-        const lightProjects = paletteOf(lightTokens, 0);
+        const lightBoards = paletteOf(lightTokens, 0);
         const lightApps = paletteOf(lightTokens, 1);
 
-        expect(lightProjects).toEqual([lightProjects[0], lightProjects[0]]);
+        expect(lightBoards).toEqual([lightBoards[0], lightBoards[0]]);
         expect(lightApps).toEqual([lightApps[0], lightApps[0]]);
-        expect(paletteOf(darkTokens, 0)).not.toEqual(lightProjects);
+        expect(paletteOf(darkTokens, 0)).not.toEqual(lightBoards);
     });
 
-    it('keeps a project on the same color when its rank changes', () => {
+    it('keeps a board on the same color when its rank changes', () => {
         // Colors used to come from the block's position in the value-sorted
-        // list, so a project swapped colors as soon as it gained hours — and
+        // list, so a board swapped colors as soon as it gained hours — and
         // disagreed with the timeline strip that points at it.
         const boards = {
             a: { name: 'Board A', createdTime: 1 },
@@ -150,7 +150,7 @@ describe('TimeTreemap option', () => {
         const rankedBFirst = getOption(
             props({
                 boards,
-                projectData: [
+                boardData: [
                     { name: 'Board B', value: 30 },
                     { name: 'Board A', value: 10 },
                 ],
@@ -167,8 +167,8 @@ describe('TimeTreemap option', () => {
     it('titles each panel with its total hours', () => {
         const option = getOption(props(), darkTokens) as any;
 
-        expect(option.title[0].text).toBe('Projects');
-        expect(option.title[0].subtext).toBe(`${PROJECT_TOTAL.toFixed(1)} h`);
+        expect(option.title[0].text).toBe('Boards');
+        expect(option.title[0].subtext).toBe(`${BOARD_TOTAL.toFixed(1)} h`);
         expect(option.title[1].text).toBe('Applications');
         expect(option.title[1].subtext).toBe(`${APP_TOTAL.toFixed(1)} h`);
         // Canvas text cannot resolve var(), so real token colors are used.
@@ -179,19 +179,19 @@ describe('TimeTreemap option', () => {
     it('appends the shared pomodoro count to both panel subtitles', () => {
         const option = getOption(props({ pomodoroCount: 25 }), darkTokens) as any;
 
-        expect(option.title[0].subtext).toBe(`${PROJECT_TOTAL.toFixed(1)} h (25)`);
+        expect(option.title[0].subtext).toBe(`${BOARD_TOTAL.toFixed(1)} h (25)`);
         expect(option.title[1].subtext).toBe(`${APP_TOTAL.toFixed(1)} h (25)`);
     });
 
     it('labels each block with its hours and share of the panel’s blocks', () => {
         const option = getOption(props(), lightTokens) as any;
-        const projectLabel = option.series[0].label.formatter;
+        const boardLabel = option.series[0].label.formatter;
         const appLabel = option.series[1].label.formatter;
 
         expect(option.series[0].label.lineHeight).toBe(16);
         expect(option.series[1].label.lineHeight).toBe(16);
-        expect(projectLabel({ name: 'Board A', value: 30 })).toBe('Board A\n30.0 h (75.0%)');
-        expect(projectLabel({ name: 'Board B', value: 10 })).toBe('Board B\n10.0 h (25.0%)');
+        expect(boardLabel({ name: 'Board A', value: 30 })).toBe('Board A\n30.0 h (75.0%)');
+        expect(boardLabel({ name: 'Board B', value: 10 })).toBe('Board B\n10.0 h (25.0%)');
         expect(appLabel({ name: 'Code', value: 25 })).toBe('Code\n25.0 h (62.5%)');
     });
 
@@ -199,13 +199,13 @@ describe('TimeTreemap option', () => {
         // Both panels happen to sum to 40 h in `props()`; make them differ so
         // a formatter that mixed the two sums would fail.
         const option = getOption(
-            props({ projectData: [{ name: 'Solo', value: 20 }] }),
+            props({ boardData: [{ name: 'Solo', value: 20 }] }),
             lightTokens
         ) as any;
-        const projectLabel = option.series[0].label.formatter;
+        const boardLabel = option.series[0].label.formatter;
         const appLabel = option.series[1].label.formatter;
 
-        expect(projectLabel({ name: 'Solo', value: 20 })).toBe('Solo\n20.0 h (100.0%)');
+        expect(boardLabel({ name: 'Solo', value: 20 })).toBe('Solo\n20.0 h (100.0%)');
         expect(appLabel({ name: 'Code', value: 25 })).toBe('Code\n25.0 h (62.5%)');
     });
 
@@ -219,12 +219,12 @@ describe('TimeTreemap option', () => {
 
     it('shows hours and percent in the tooltip against the right panel’s blocks', () => {
         const option = getOption(
-            props({ projectData: [{ name: 'Solo', value: 20 }] }),
+            props({ boardData: [{ name: 'Solo', value: 20 }] }),
             lightTokens
         ) as any;
         const { formatter } = option.tooltip;
 
-        // seriesIndex 0 = projects (total 20), 1 = apps (total 40).
+        // seriesIndex 0 = boards (total 20), 1 = apps (total 40).
         expect(formatter({ seriesIndex: 0, name: 'Solo', value: 20, marker: 'mk' })).toBe(
             'mkSolo: 20 h (100.0%)'
         );
@@ -234,7 +234,7 @@ describe('TimeTreemap option', () => {
     });
 
     it('renders no percent noise on an empty dataset', () => {
-        const option = getOption(props({ projectData: [], appData: [] }), lightTokens) as any;
+        const option = getOption(props({ boardData: [], appData: [] }), lightTokens) as any;
 
         expect(option.series[0].data).toEqual([]);
         expect(option.title[0].subtext).toBe('0.0 h');
@@ -251,7 +251,7 @@ describe('TimeTreemap option', () => {
             { name: 'Small B', value: 1 },
         ];
 
-        const option = getOption({ ...props(), projectData: data }, lightTokens) as any;
+        const option = getOption({ ...props(), boardData: data }, lightTokens) as any;
         expect(option.series[0].data).toEqual(data);
         expect(option.series[1].data).toEqual(props().appData);
     });
@@ -264,7 +264,7 @@ describe('TimeTreemap option', () => {
         ];
         const option = getOption({ ...props(), appData: apps }, lightTokens) as any;
 
-        expect(option.series[0].data).toEqual(props().projectData);
+        expect(option.series[0].data).toEqual(props().boardData);
         expect(option.series[1].data).toEqual([
             { name: 'Large App', value: 90 },
             { name: APPLICATIONS_OTHER_NAME, value: 2 },
@@ -347,24 +347,24 @@ describe('TimeTreemap click wiring', () => {
         capturedProps = null;
     });
 
-    it('forwards project block clicks to onProjectClick', () => {
-        const onProjectClick = jest.fn();
-        render(<TimeTreemap {...props({ onProjectClick })} />);
+    it('forwards board block clicks to onBoardClick', () => {
+        const onBoardClick = jest.fn();
+        render(<TimeTreemap {...props({ onBoardClick })} />);
 
         act(() => {
             capturedProps.onEvents.click({ seriesIndex: 0, name: 'Board A' });
         });
-        expect(onProjectClick).toHaveBeenCalledWith('Board A');
+        expect(onBoardClick).toHaveBeenCalledWith('Board A');
     });
 
-    it('ignores app block clicks: only projects filter the view', () => {
-        const onProjectClick = jest.fn();
-        render(<TimeTreemap {...props({ onProjectClick })} />);
+    it('ignores app block clicks: only boards filter the view', () => {
+        const onBoardClick = jest.fn();
+        render(<TimeTreemap {...props({ onBoardClick })} />);
 
         act(() => {
             capturedProps.onEvents.click({ seriesIndex: 1, name: 'Code' });
         });
-        expect(onProjectClick).not.toHaveBeenCalled();
+        expect(onBoardClick).not.toHaveBeenCalled();
     });
 
     it('expands the application Others block without changing top-level values', () => {
@@ -423,7 +423,7 @@ describe('TimeTreemap click wiring', () => {
         ]);
     });
 
-    it('renders without an onProjectClick handler', () => {
+    it('renders without an onBoardClick handler', () => {
         render(<TimeTreemap {...props()} />);
 
         expect(() =>

@@ -12,13 +12,13 @@ export interface SessionEdit {
     _id: string;
     /** Remove the session row itself. Every other field is ignored. */
     delete?: boolean;
-    /** `null` detaches the session from its project (History shows `Unknown`). */
+    /** `null` detaches the session from its board (History shows `Unknown board`). */
     boardId?: string | null;
     /** `null` detaches the session from its card. */
     cardId?: string | null;
 }
 
-/** The session's final project, for callers that keep a local copy. */
+/** The session's final board, for callers that keep a local copy. */
 export interface EditedSession {
     _id: string;
     boardId?: string;
@@ -57,7 +57,7 @@ export interface SessionSummary {
     startTime: number;
     spentTimeInHour: number;
     efficiency?: number;
-    /** The session's project; the editor needs it to diff a project change. */
+    /** The session's board; the editor needs it to diff a board change. */
     boardId?: string;
 }
 
@@ -73,12 +73,12 @@ export interface CardSessionsResult {
 }
 
 /** Sessions whose `boardId` is missing or points at a board that is gone. */
-export interface ProjectlessSessionsQuery {
+export interface BoardlessSessionsQuery {
     offset?: number;
     limit?: number;
 }
 
-export interface ProjectlessSessionsResult {
+export interface BoardlessSessionsResult {
     total: number;
     sessions: SessionSummary[];
 }

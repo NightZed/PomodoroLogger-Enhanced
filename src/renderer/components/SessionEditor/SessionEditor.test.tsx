@@ -5,7 +5,7 @@ import { renderSessionDialog } from './SessionEditor.testSupport';
 import type { SessionSummary } from '../../../shared/sessionEdits';
 
 const boards = {
-    b1: { _id: 'b1', name: 'Project A', lists: ['l1'], createdTime: 1 },
+    b1: { _id: 'b1', name: 'Board A', lists: ['l1'], createdTime: 1 },
 } as any;
 
 const lists = {
@@ -147,15 +147,15 @@ it('reports a record that cannot be loaded', async () => {
     expect(chooseRecord).not.toHaveBeenCalled();
 });
 
-// A card belongs to a board: without a project there is nothing to pick a card
-// from, so the card cell opens the project picker instead of an empty one.
-it('asks for a project first when a row has none', async () => {
+// A card belongs to a board: without a board there is nothing to pick a card
+// from, so the card cell opens the board picker instead of an empty one.
+it('asks for a board first when a row has none', async () => {
     // `s9` is counted by no card, so the card cell is the "No card" link.
     const view = renderEditor([{ ...session('s9', 9), boardId: undefined }]);
 
     fireEvent.click(view.getByRole('button', { name: 'No card' }));
 
-    await view.findByText('Choose a project');
-    // The card picker never opened: without a project there are no cards to offer.
+    await view.findByText('Choose a board');
+    // The card picker never opened: without a board there are no cards to offer.
     expect(view.queryByText(/Choose a card/)).toBeNull();
 });

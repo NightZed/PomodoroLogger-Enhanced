@@ -45,7 +45,7 @@ const getCardsGetter = (state: RootState): CardGetter => {
 };
 
 const mapStateToProps = (state: RootState) => ({
-    chosenId: state.history.chosenProjectId,
+    chosenId: state.history.chosenBoardId,
     expiringKey: state.history.expiringKey,
     boards: state.kanban.boards,
     getCardsByBoardId: getCardsGetter(state),

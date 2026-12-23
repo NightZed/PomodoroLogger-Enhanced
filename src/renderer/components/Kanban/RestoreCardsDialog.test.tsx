@@ -58,7 +58,7 @@ const renderDialog = (cardIds: string[]) => {
     return { onClose, onRestored };
 };
 
-const pickProjectAndRestore = async () => {
+const pickBoardAndRestore = async () => {
     fireEvent.click(screen.getByRole('option', { name: 'Alpha' }));
     await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: /^Restore$|^恢复$/ }));
@@ -79,7 +79,7 @@ describe('RestoreCardsDialog', () => {
     it('moves every selected card into the picked list', async () => {
         const { onClose, onRestored } = renderDialog(['c1', 'c2']);
 
-        await pickProjectAndRestore();
+        await pickBoardAndRestore();
 
         expect(moveCard.mock.calls).toEqual([
             [{ cardId: 'c1', targetListId: 'l1' }],
@@ -99,7 +99,7 @@ describe('RestoreCardsDialog', () => {
             .mockRejectedValueOnce(new Error('list is gone'));
         const { onClose, onRestored } = renderDialog(['c1', 'c2', 'c3']);
 
-        await pickProjectAndRestore();
+        await pickBoardAndRestore();
 
         // The first card really moved before the failure; the caller has to
         // drop it from the dialog so it is not offered again.

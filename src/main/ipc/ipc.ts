@@ -84,7 +84,7 @@ import {
     assertTrayTooltip,
     assertUnassignedSessionsQuery,
     assertCardSessionsQuery,
-    assertProjectlessSessionsQuery,
+    assertBoardlessSessionsQuery,
     assertApplyMergePayload,
     assertCancelMergePayload,
     assertOneOf,
@@ -99,7 +99,7 @@ import { recordFinishedSession } from '../db/finishedSession';
 import {
     applySessionEdits,
     listCardSessions,
-    listProjectlessSessions,
+    listBoardlessSessions,
     listUnassignedSessions,
 } from '../db/sessionEdits';
 import type { DeleteKanbanItemsPayload } from '../../shared/kanbanDeletion';
@@ -111,7 +111,7 @@ import type { FinishedSessionPayload } from '../../shared/finishedSession';
 import type {
     SessionEdit,
     CardSessionsQuery,
-    ProjectlessSessionsQuery,
+    BoardlessSessionsQuery,
     UnassignedSessionsQuery,
 } from '../../shared/sessionEdits';
 
@@ -364,9 +364,9 @@ function logImportCompletion(
         `cardsOutsideLists=${counts.cardsOutsideLists}`,
         `deadMoves=${counts.deadMoves}`,
         `danglingSessions=${counts.danglingSessions}`,
-        `projectless=${counts.projectless}`,
+        `boardless=${counts.boardless}`,
         `unassigned=${counts.unassigned}`,
-        `invalidProject=${counts.invalidProject}`,
+        `invalidBoard=${counts.invalidBoard}`,
         `rehomed=${counts.rehomed}`,
     ].join(' ');
     log('data', 'info', `${operation} completed file="${fileName}" bytes=${bytes} ${stats}`);
@@ -868,9 +868,9 @@ export function initialize() {
         assertCardSessionsQuery,
     ]);
     handle(
-        IpcEventName.ListProjectlessSessions,
-        (query: ProjectlessSessionsQuery) => listProjectlessSessions(query),
-        [assertProjectlessSessionsQuery]
+        IpcEventName.ListBoardlessSessions,
+        (query: BoardlessSessionsQuery) => listBoardlessSessions(query),
+        [assertBoardlessSessionsQuery]
     );
     handle(IpcEventName.MoveCardToBoard, (payload: MoveCardPayload) => moveCardToBoard(payload), [
         assertMoveCardPayload,

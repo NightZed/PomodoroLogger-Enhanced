@@ -2,7 +2,7 @@
  * Sizes shared by the History day editor, the board's unassigned panel and
  * every picker opened from them.
  *
- * The day editor is the widest of the group; the project, card and list
+ * The day editor is the widest of the group; the board, card and list
  * choosers reuse its width because they are only one click apart. A width jump
  * between two clicks reads as the window moving rather than as new content, and
  * a pixel assertion in a unit test cannot see that: it would only pin today's

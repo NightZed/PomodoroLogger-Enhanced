@@ -41,7 +41,7 @@ describe('aggPomodoro shared core', () => {
 
     it('reports totals before per-entry rounding', () => {
         // 27 × 25 minutes is exactly 11.25 h, but the float sum of
-        // 1500/3600 lands on 11.249999999999998. `projectTotal` / `appTotal`
+        // 1500/3600 lands on 11.249999999999998. `boardTotal` / `appTotal`
         // are normalized so the panels and the calendar print the same value.
         const records = Array.from({ length: 27 }, () =>
             createRecord('b1', 1500 / 3600, [['code', 1500 / 3600]])
@@ -49,20 +49,20 @@ describe('aggPomodoro shared core', () => {
 
         const timeSpent = getTimeSpentDataFromRecordsSync(records, { b1: 'Work' });
 
-        expect(timeSpent.projectTotal).toBe(11.25);
+        expect(timeSpent.boardTotal).toBe(11.25);
         expect(timeSpent.appTotal).toBe(11.25);
-        // Every record lands in exactly one project bucket, so both panels
+        // Every record lands in exactly one board bucket, so both panels
         // describe the same record set and the subtitles share this count.
         expect(timeSpent.pomodoroCount).toBe(27);
     });
 
-    it('resolves project names through boardNames', async () => {
+    it('resolves board names through boardNames', async () => {
         const records = [
             createRecord('b1', 10, [['chrome', 10]]),
             createRecord('b2', 5, [['code', 5]]),
         ];
         const timeSpent = getTimeSpentDataFromRecordsSync(records, { b1: 'Work', b2: 'Side' });
-        expect(timeSpent.projectData).toEqual([
+        expect(timeSpent.boardData).toEqual([
             { name: 'Work', value: 10 },
             { name: 'Side', value: 5 },
         ]);
@@ -74,7 +74,7 @@ describe('aggPomodoro shared core', () => {
             [createRecord('zz', 3, [['app', 3]])],
             {}
         );
-        expect(timeSpent.projectData).toEqual([{ name: 'Unknown', value: 3 }]);
+        expect(timeSpent.boardData).toEqual([{ name: 'Unknown board', value: 3 }]);
     });
 
     it('aggregates everything in one call', async () => {
@@ -88,7 +88,7 @@ describe('aggPomodoro shared core', () => {
         const ans = aggHistory([record], [record], { b1: 'Work' });
         expect(ans.agg.day).toEqual({ count: 1, hours: 1.5 });
         expect(ans.total).toEqual({ count: 1, usedTime: 1.5 });
-        expect(ans.timeSpent.projectData).toEqual([{ name: 'Work', value: 1.5 }]);
+        expect(ans.timeSpent.boardData).toEqual([{ name: 'Work', value: 1.5 }]);
         expect(ans.wordWeights).toEqual([]);
         expect(Object.keys(ans.calendarCount).length).toBe(1);
     });
@@ -135,7 +135,7 @@ describe('aggPomodoro shared core', () => {
 
         // Badge / treemap describe March only...
         expect(ans.total).toEqual({ count: 1, usedTime: 1 });
-        expect(ans.timeSpent.projectData).toEqual([{ name: 'Work', value: 1 }]);
+        expect(ans.timeSpent.boardData).toEqual([{ name: 'Work', value: 1 }]);
         // ...while the heat map still has both days.
         expect(Object.keys(ans.calendarCount).length).toBe(2);
     });

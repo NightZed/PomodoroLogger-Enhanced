@@ -4,7 +4,7 @@ import { PomodoroRecord } from '../renderer/monitor/type';
 import { roundHours } from '../shared/hours';
 
 export interface TimeSpentData {
-    projectData: { name: string; value: number }[];
+    boardData: { name: string; value: number }[];
     appData: { name: string; value: number }[];
     /**
      * The two panels' real totals, taken BEFORE the per-entry `toFixed(2)`
@@ -18,11 +18,11 @@ export interface TimeSpentData {
      * these values instead; the blocks, and the shares between them, keep the
      * rounded ones.
      */
-    projectTotal?: number;
+    boardTotal?: number;
     appTotal?: number;
     /**
      * How many pomodoro records went into both panels. Every record lands in
-     * exactly one project bucket (its board, or the Unknown one) and contributes
+     * exactly one board bucket (its board, or the Unknown board one) and contributes
      * its apps, so the two panels always describe the same record set and share
      * this count. The panel subtitles print it next to the hours total.
      */
@@ -99,8 +99,8 @@ const counterTotal = (counter: Counter): number => {
 };
 
 /**
- * Aggregate time spent per project/app from records. Pure and synchronous so it
- * can run inside a web worker; project ids are resolved through the provided
+ * Aggregate time spent per board/app from records. Pure and synchronous so it
+ * can run inside a web worker; board ids are resolved through the provided
  * `boardNames` map instead of hitting the kanban DB.
  */
 export function getTimeSpentDataFromRecordsSync(
@@ -108,12 +108,12 @@ export function getTimeSpentDataFromRecordsSync(
     boardNames: { [boardId: string]: string } = {}
 ): TimeSpentData {
     const appTimeCounter = new Counter();
-    const projectTimeCounter = new Counter();
+    const boardTimeCounter = new Counter();
     for (const pomodoro of pomodoros) {
         if (pomodoro.boardId) {
-            projectTimeCounter.add(pomodoro.boardId, pomodoro.spentTimeInHour);
+            boardTimeCounter.add(pomodoro.boardId, pomodoro.spentTimeInHour);
         } else {
-            projectTimeCounter.add(UNK, pomodoro.spentTimeInHour);
+            boardTimeCounter.add(UNK, pomodoro.spentTimeInHour);
         }
 
         const apps = pomodoro.apps;
@@ -122,16 +122,16 @@ export function getTimeSpentDataFromRecordsSync(
         }
     }
 
-    const projectData = projectTimeCounter
+    const boardData = boardTimeCounter
         .getNameValuePairs({ toFixed: 2 })
         .sort((a, b) => b.value - a.value);
-    for (const v of projectData) {
+    for (const v of boardData) {
         if (v.name === UNK) {
-            v.name = 'Unknown';
+            v.name = 'Unknown board';
             continue;
         }
 
-        v.name = boardNames[v.name] ?? 'Unknown';
+        v.name = boardNames[v.name] ?? 'Unknown board';
     }
 
     const appData = appTimeCounter
@@ -140,12 +140,12 @@ export function getTimeSpentDataFromRecordsSync(
         .map((v) => ({ ...v, name: getBetterAppName(v.name) }));
 
     return {
-        projectData,
+        boardData,
         appData,
         // `roundHours` (1e-6 h) absorbs the float drift from summing
         // 1500/3600-shaped values, so the pair of titles agrees with the
         // calendar instead of straddling the .25 boundary.
-        projectTotal: roundHours(counterTotal(projectTimeCounter)),
+        boardTotal: roundHours(counterTotal(boardTimeCounter)),
         appTotal: roundHours(counterTotal(appTimeCounter)),
         pomodoroCount: pomodoros.length,
     };

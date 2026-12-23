@@ -232,7 +232,7 @@ export const mockUnassignedSessions = () => {
     jest.spyOn(window.api as any, 'listUnassignedSessions').mockReturnValue(
         new Promise(() => undefined) as any
     );
-    jest.spyOn(window.api as any, 'listProjectlessSessions').mockReturnValue(
+    jest.spyOn(window.api as any, 'listBoardlessSessions').mockReturnValue(
         new Promise(() => undefined) as any
     );
 };

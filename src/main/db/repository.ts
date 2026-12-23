@@ -971,7 +971,7 @@ export function createSessionRepository(
 ): SessionRepository {
     const historyFields = ['startTime', 'spentTimeInHour', 'boardId', 'apps'];
     // `boardId` stays in the scalar projection because `findHistory` also runs
-    // the in-memory query matcher after SQL prefilters; without it a project
+    // the in-memory query matcher after SQL prefilters; without it a board
     // filter would see a missing field and drop every row.
     const scalarFields = ['startTime', 'spentTimeInHour', 'boardId'];
     const readHistory = async (arg: HistoryArg, parseApps = true): Promise<HistoryData> => {

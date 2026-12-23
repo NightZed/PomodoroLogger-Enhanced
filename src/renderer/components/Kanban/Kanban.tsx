@@ -24,8 +24,8 @@ import { EditKanbanForm } from './BoardEditor';
 import { PlayPauseButton } from './Board/PlayPauseButton';
 import { UnassignedPanel } from './Board/UnassignedPanel';
 import { useUnassignedSessions } from './Board/useUnassignedSessions';
-import { ProjectlessSessionsPanel } from './Board/ProjectlessSessionsPanel';
-import { useProjectlessSessions } from './Board/useProjectlessSessions';
+import { BoardlessSessionsPanel } from './Board/BoardlessSessionsPanel';
+import { useBoardlessSessions } from './Board/useBoardlessSessions';
 import { Search } from '../../../components/common/Search/Search';
 import { getBoardSearchTags } from './boardTags';
 import { compileCardSearch } from './search';
@@ -234,7 +234,7 @@ export const Kanban: FunctionComponent<Props> = React.memo(
         const [overviewKeyword, setOverviewKeyword] = useState('');
         const [editingBoardId, setEditingBoardId] = useState<string | undefined>('');
         const [unassignedOpen, setUnassignedOpen] = useState(false);
-        const [projectlessOpen, setProjectlessOpen] = useState(false);
+        const [boardlessOpen, setBoardlessOpen] = useState(false);
         /**
          * Bumped when the page is left during a drag, so the board below is
          * remounted and dnd starts over with a clean context. See the effect.
@@ -256,16 +256,16 @@ export const Kanban: FunctionComponent<Props> = React.memo(
         // Sessions no board can show. Queried only on the overview: an open
         // board has its own unassigned list.
         const {
-            rows: projectlessRows,
-            total: projectlessTotal,
-            reload: reloadProjectless,
-            loadMore: loadMoreProjectless,
-            loading: projectlessLoading,
-            failed: projectlessFailed,
-            loadingMore: projectlessLoadingMore,
-            hasMore: projectlessHasMore,
-            loadRecord: loadProjectlessRecord,
-        } = useProjectlessSessions(
+            rows: boardlessRows,
+            total: boardlessTotal,
+            reload: reloadBoardless,
+            loadMore: loadMoreBoardless,
+            loading: boardlessLoading,
+            failed: boardlessFailed,
+            loadingMore: boardlessLoadingMore,
+            hasMore: boardlessHasMore,
+            loadRecord: loadBoardlessRecord,
+        } = useBoardlessSessions(
             props.kanban.unassignedRevision,
             props.kanban.chosenBoardId === undefined
         );
@@ -275,10 +275,10 @@ export const Kanban: FunctionComponent<Props> = React.memo(
             }
         }, [unassignedOpen, reloadUnassigned]);
         React.useEffect(() => {
-            if (projectlessOpen) {
-                void reloadProjectless();
+            if (boardlessOpen) {
+                void reloadBoardless();
             }
-        }, [projectlessOpen, reloadProjectless]);
+        }, [boardlessOpen, reloadBoardless]);
         const hiddenBoardCount = React.useMemo(
             () => Object.values(props.boards).filter((board) => board.hidden).length,
             [props.boards]
@@ -755,7 +755,7 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                                 </HeaderSegmented>
                                 <Hint
                                     kind="live"
-                                    label={t('kanban.projectless.button', projectlessTotal)}
+                                    label={t('kanban.boardless.button', boardlessTotal)}
                                 >
                                     <Button
                                         style={{
@@ -764,14 +764,11 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                                             alignItems: 'center',
                                             gap: 6,
                                         }}
-                                        aria-label={t(
-                                            'kanban.projectless.button',
-                                            projectlessTotal
-                                        )}
-                                        onClick={() => setProjectlessOpen(true)}
+                                        aria-label={t('kanban.boardless.button', boardlessTotal)}
+                                        onClick={() => setBoardlessOpen(true)}
                                     >
                                         <Icon type={'inbox'} />
-                                        {projectlessTotal}
+                                        {boardlessTotal}
                                     </Button>
                                 </Hint>
                             </LabelButton>
@@ -848,22 +845,22 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                         chooseRecord={props.setChosenRecord}
                     />
                 )}
-                <ProjectlessSessionsPanel
-                    open={projectlessOpen}
-                    onClose={() => setProjectlessOpen(false)}
-                    rows={projectlessRows}
-                    total={projectlessTotal}
-                    hasMore={projectlessHasMore}
-                    loading={projectlessLoading}
-                    failed={projectlessFailed}
-                    loadingMore={projectlessLoadingMore}
+                <BoardlessSessionsPanel
+                    open={boardlessOpen}
+                    onClose={() => setBoardlessOpen(false)}
+                    rows={boardlessRows}
+                    total={boardlessTotal}
+                    hasMore={boardlessHasMore}
+                    loading={boardlessLoading}
+                    failed={boardlessFailed}
+                    loadingMore={boardlessLoadingMore}
                     onLoadMore={() => {
-                        void loadMoreProjectless();
+                        void loadMoreBoardless();
                     }}
                     applyEdits={props.applyEdits}
                     cards={props.cards}
                     boards={props.boards}
-                    loadRecord={loadProjectlessRecord}
+                    loadRecord={loadBoardlessRecord}
                     chooseRecord={props.setChosenRecord}
                 />
             </Layout>

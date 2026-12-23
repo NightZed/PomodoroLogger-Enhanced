@@ -90,7 +90,7 @@ describe('deleteKanbanItems', () => {
         expect(result.updatedLists.l1.cards).toEqual(['c2']);
 
         // The board's totals count its sessions, not its cards: s1 is still a
-        // pomodoro of this project, it just has no card any more.
+        // pomodoro of this board, it just has no card any more.
         expect(result.updatedBoards.b1).toBeUndefined();
         const stored = (await repo('kanbanDB').find())[0];
         expect(stored.spentHours).toBe(3);
@@ -131,12 +131,12 @@ describe('deleteKanbanItems', () => {
         expect(await repo('listsDB').find()).toEqual([]);
         expect(await repo('cardsDB').find()).toEqual([]);
         expect(await repo('moveDB').find()).toEqual([]);
-        // History is untouched even when its project disappears.
+        // History is untouched even when its board disappears.
         expect(ids(await repo('sessionDB').find())).toEqual(['s1', 's2', 's3']);
     });
 
     // Regression: this used to drop `s1` from `relatedSessions` because its
-    // only card was deleted, so the project's pomodoro count fell even though
+    // only card was deleted, so the board's pomodoro count fell even though
     // the session (and its time) was still in History under the same board.
     it('keeps a session whose only card was deleted', async () => {
         await seed();

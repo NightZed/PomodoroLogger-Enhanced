@@ -23,8 +23,8 @@ const cards = {
 /** The pickers read the tree through `connect`; the panel names cards by prop. */
 const storeTree = {
     boards: {
-        b1: { _id: 'b1', name: 'Project A', lists: ['l1'], createdTime: 1 },
-        b2: { _id: 'b2', name: 'Project B', lists: ['l2'], createdTime: 2 },
+        b1: { _id: 'b1', name: 'Board A', lists: ['l1'], createdTime: 1 },
+        b2: { _id: 'b2', name: 'Board B', lists: ['l2'], createdTime: 2 },
     } as any,
     lists: {
         l1: { _id: 'l1', title: 'Todo', cards: ['c1'] },
@@ -65,7 +65,7 @@ const renderPanel = (
     const view = renderSessionDialog(
         <UnassignedPanel
             boardId="b1"
-            boardName="Project A"
+            boardName="Board A"
             open
             onClose={over.onClose ?? jest.fn()}
             rows={rows}
@@ -86,10 +86,10 @@ const renderPanel = (
     return { ...view, loadRecord };
 };
 
-/** Picks a board in the open project picker. */
-const pickProject = async (name: string): Promise<void> => {
-    await screen.findByText('Choose a project');
-    fireEvent.click(within(dialogTitled('Choose a project')).getByRole('option', { name }));
+/** Picks a board in the open board picker. */
+const pickBoard = async (name: string): Promise<void> => {
+    await screen.findByText('Choose a board');
+    fireEvent.click(within(dialogTitled('Choose a board')).getByRole('option', { name }));
 };
 
 /** Picks a card in the open card picker. */
@@ -134,16 +134,16 @@ describe('UnassignedPanel', () => {
         expect(view.getAllByRole('button', { name: 'No card' })).toHaveLength(2);
     });
 
-    it('sends a project change with the save and drops the card', async () => {
+    it('sends a board change with the save and drops the card', async () => {
         const view = renderPanel();
 
         // Give the row a card first: a card cannot follow the session to
-        // another board, so the project change has to drop it again.
+        // another board, so the board change has to drop it again.
         fireEvent.click(view.getAllByRole('button', { name: 'No card' })[0]);
         await pickCard('Card One');
 
-        fireEvent.click(view.getAllByRole('button', { name: 'Project A' })[0]);
-        await pickProject('Project B');
+        fireEvent.click(view.getAllByRole('button', { name: 'Board A' })[0]);
+        await pickBoard('Board B');
 
         await save(view);
 
@@ -151,15 +151,15 @@ describe('UnassignedPanel', () => {
     });
 
     // Regression: the batch card picker used to open on `props.boardId`, so
-    // moving the selection to another project first offered cards of the old
+    // moving the selection to another board first offered cards of the old
     // board -- and the transaction rejected "a card of another board".
-    it('assigns a batch to a card of the project picked in the draft', async () => {
+    it('assigns a batch to a card of the board picked in the draft', async () => {
         const view = renderPanel();
 
         fireEvent.click(view.getAllByRole('checkbox')[0]);
         fireEvent.click(view.getAllByRole('checkbox')[1]);
-        fireEvent.click(view.getByRole('button', { name: 'Set project' }));
-        await pickProject('Project B');
+        fireEvent.click(view.getByRole('button', { name: 'Set board' }));
+        await pickBoard('Board B');
 
         fireEvent.click(view.getByRole('button', { name: 'Set card' }));
         await pickCard('Card Two');

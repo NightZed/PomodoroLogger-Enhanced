@@ -118,12 +118,12 @@
 
 ## 📊 统计与分析 Statistics
 
-### 📈 项目消耗时间
+### 📈 看板消耗时间
 
-按**项目 + 年份**统计总耗时与完成的番茄钟数量。
+按**看板 + 年份**统计总耗时与完成的番茄钟数量。
 
 <p align="center">
-  <img width="480" src="./docs/images/project-cost-time.png" alt="项目消耗时间"/>
+  <img width="480" src="./docs/images/project-cost-time.png" alt="看板消耗时间"/>
 </p>
 
 ### 🗓️ 日历热力图
@@ -166,7 +166,7 @@ pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Applicat
 
 ### 🥧 时间占比图表 · 词云
 
-**图表**：各项目 / 应用的时间占比，**词云**：窗口标题里出现最多的关键词。
+**图表**：各看板 / 应用的时间占比，**词云**：窗口标题里出现最多的关键词。
 
 <p align="center">
   <img width="800" src="./docs/images/time-proportion-chart.png" alt="时间占比图表"/>
@@ -184,7 +184,7 @@ pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Applicat
   - 自动开始专注、休息
   - 自定义三种会话提示音
   - 桌面通知
-  - 未选项目提示
+  - 未选看板提示
   - 停止会话提示
 - **主题**
   - 多套深浅主题配色
@@ -211,19 +211,19 @@ pomodoro-logger [C:\code\pomodoro-logger] .\src\renderer\components\src\Applicat
 - **统计分析**
   - 桌面活动追踪
   - 分心应用列表
-  - 按项目 / 年份统计耗时与番茄数
+  - 按看板 / 年份统计耗时与番茄数
   - 日历热力图
   - 当日时间轴
   - 效率圆点
   - 分心桑基图
-  - 项目树图
+  - 看板树图
   - 窗口标题词云
 - **番茄会话管理**
-  - 更换项目、更换卡片、删除番茄
+  - 更换看板、更换卡片、删除番茄
   - 按天整理番茄
   - 按卡片整理番茄
   - 管理未挂卡番茄
-  - 管理无项目番茄
+  - 管理无看板番茄
 - **数据与隐私**
   - SQLite 本地存储
   - 兼容原版 PomodoroLogger 数据

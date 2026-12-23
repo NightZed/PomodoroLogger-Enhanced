@@ -142,7 +142,7 @@ const Sparkline: React.FC<SparklineProps> = ({
     );
 };
 
-export const ProjectTrend: React.FC<Props> = (props: Props) => {
+export const BoardTrend: React.FC<Props> = (props: Props) => {
     const { t } = useI18n();
     const { hoverEffect = false } = props;
     const C = hoverEffect ? Container : NoHover;
@@ -350,7 +350,7 @@ export const IdTrend: React.FC<InputProps> = (props: InputProps) => {
         }
 
         fetchTrend(boardId, sessionCount).then((counter) => {
-            // 切换项目/图表时丢弃过期的查询结果，避免旧状态覆盖新状态
+            // 切换看板/图表时丢弃过期的查询结果，避免旧状态覆盖新状态
             if (!cancelled) {
                 setData(counter);
             }
@@ -360,5 +360,5 @@ export const IdTrend: React.FC<InputProps> = (props: InputProps) => {
         };
     }, [boardId, sessionCount]);
 
-    return <ProjectTrend data={data} {...restProps} />;
+    return <BoardTrend data={data} {...restProps} />;
 };

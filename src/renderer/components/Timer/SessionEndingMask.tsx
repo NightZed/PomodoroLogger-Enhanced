@@ -67,7 +67,7 @@ const MaskInnerContainer = styled.div<{ $compact: boolean }>`
     user-select: text;
 `;
 
-const ProjectName = styled.h1<{ $compact: boolean }>`
+const BoardName = styled.h1<{ $compact: boolean }>`
     font-size: ${({ $compact }) => ($compact ? '2em' : '4em')};
     transition: color 0.4s;
     color: black;
@@ -81,7 +81,7 @@ const ProjectName = styled.h1<{ $compact: boolean }>`
     }
 `;
 
-/** The project selector sits on one line with its acknowledgement button. */
+/** The board selector sits on one line with its acknowledgement button. */
 const PickerRow = styled.div`
     display: flex;
     align-items: center;
@@ -92,7 +92,7 @@ const PickerRow = styled.div`
 `;
 
 /**
- * The card row under the project name. It mirrors the project: a clickable
+ * The card row under the board name. It mirrors the board: a clickable
  * name that opens the same edit state, a dashed placeholder when the focused
  * list is empty, and nothing at all when there is exactly one card -- that one
  * is credited automatically.
@@ -203,22 +203,22 @@ const TimerMaskInner = (props: MaskProps) => {
      */
     const todayCount = props.pomodoros.length + (props.newPomodoro === undefined ? 0 : 1);
     /**
-     * A focus session that ran without a project cannot be dismissed by clicking
+     * A focus session that ran without a board cannot be dismissed by clicking
      * the background: one stray click would credit it to nobody with no way
-     * back. Picking a project ends that state by itself (the mask then shows the
+     * back. Picking a board ends that state by itself (the mask then shows the
      * chosen name), and Confirm covers the case where the user leaves it empty.
      */
-    const needsProject = props.isFocusing && props.boardId === undefined;
+    const needsBoard = props.isFocusing && props.boardId === undefined;
     const [acknowledged, setAcknowledged] = React.useState(false);
-    // The big project name stays the default state; clicking it swaps in the
+    // The big board name stays the default state; clicking it swaps in the
     // selector again so a wrong pick can be corrected.
     const [editing, setEditing] = React.useState(false);
-    const locked = needsProject && !acknowledged;
-    const showPicker = needsProject || editing;
+    const locked = needsBoard && !acknowledged;
+    const showPicker = needsBoard || editing;
 
     /**
      * Cards the finished session can be credited to: the focused list of the
-     * project it will be filed under. A card that disappeared from `cards`
+     * board it will be filed under. A card that disappeared from `cards`
      * (deleted on the Kanban page mid-session) is skipped -- crediting it would
      * only leave a dangling reference.
      */
@@ -251,10 +251,10 @@ const TimerMaskInner = (props: MaskProps) => {
     const lastBoardId = React.useRef(props.boardId);
     React.useEffect(() => {
         // Re-arm on every open. Changing `boardId` while the mask is up does not
-        // reset the acknowledgement: picking a project is what unlocks there,
+        // reset the acknowledgement: picking a board is what unlocks there,
         // not the moment the selector changes.
         const opened = props.showMask && !wasShown.current;
-        // A card belongs to a list, and a list to a board, so a new project
+        // A card belongs to a list, and a list to a board, so a new board
         // invalidates the card pick rather than carrying it over.
         const boardChanged = lastBoardId.current !== props.boardId;
         wasShown.current = props.showMask;
@@ -278,7 +278,7 @@ const TimerMaskInner = (props: MaskProps) => {
         );
     }, [props.showMask, props.boardId, candidates]);
 
-    const onProjectClick = (event: React.MouseEvent) => {
+    const onBoardClick = (event: React.MouseEvent) => {
         event.stopPropagation();
     };
     const onStartClick = (event: React.MouseEvent) => {
@@ -354,7 +354,7 @@ const TimerMaskInner = (props: MaskProps) => {
                 onClick={locked ? undefined : onBackgroundClick}
             >
                 <MaskInnerContainer $compact={props.compact}>
-                    <Row onClick={onProjectClick} justify="center" style={{ width: '100%' }}>
+                    <Row onClick={onBoardClick} justify="center" style={{ width: '100%' }}>
                         {props.isFocusing ? (
                             showPicker ? (
                                 <>
@@ -373,7 +373,7 @@ const TimerMaskInner = (props: MaskProps) => {
                                     </PickerRow>
                                     {candidates.length > 1 ? (
                                         <PickerRow>
-                                            {/* Same control as the project row: same
+                                            {/* Same control as the board row: same
                                                 width, same motion token, same grey
                                                 "no card" option. */}
                                             <ConfigProvider
@@ -387,7 +387,7 @@ const TimerMaskInner = (props: MaskProps) => {
                                                     onChange={(cardId: string) => {
                                                         setChosenCardId(cardId || undefined);
                                                         // Picking closes the edit state,
-                                                        // exactly like the project selector.
+                                                        // exactly like the board selector.
                                                         setEditing(false);
                                                     }}
                                                     id="card-selector-mask"
@@ -408,19 +408,19 @@ const TimerMaskInner = (props: MaskProps) => {
                                 </>
                             ) : (
                                 <>
-                                    <ProjectName
+                                    <BoardName
                                         $compact={props.compact}
                                         onClick={() => setEditing(true)}
                                     >
                                         {props.boards[props.boardId!]?.name}
-                                    </ProjectName>
+                                    </BoardName>
                                     {cardNameRow}
                                 </>
                             )
                         ) : (
-                            <ProjectName $compact={props.compact}>
+                            <BoardName $compact={props.compact}>
                                 {t('timer.session.break')}
-                            </ProjectName>
+                            </BoardName>
                         )}
                         <h1
                             style={{

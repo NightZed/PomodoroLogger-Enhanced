@@ -15,16 +15,16 @@ const { Option } = Select;
 
 type SortBy = 'created' | 'visited' | 'name';
 
-export interface ProjectPickerProps {
+export interface BoardPickerProps {
     open: boolean;
     /** Currently selected board, highlighted in the grid. */
     value?: string;
-    /** `undefined` means "no project": the session drops its board. */
+    /** `undefined` means "no board": the session drops its board. */
     onPick: (boardId?: string) => void;
     onClose: () => void;
     zIndex?: number;
     /**
-     * Whether to offer the "no project" button. Off by default: a session
+     * Whether to offer the "no board" button. Off by default: a session
      * without a board is hard to find again, so only the caller that knows
      * the context should hand it out. Moving a card always needs a
      * destination board, so the move dialog leaves it off too.
@@ -32,8 +32,8 @@ export interface ProjectPickerProps {
     allowNone?: boolean;
     /**
      * Overrides the label of that button. A filter's "nothing picked" means
-     * "all projects" rather than "no project", and calling it the latter
-     * would promise the sessions lose their board. Defaults to "No project".
+     * "all boards" rather than "no board", and calling it the latter
+     * would promise the sessions lose their board. Defaults to "No board".
      */
     noneLabel?: string;
     /**
@@ -44,7 +44,7 @@ export interface ProjectPickerProps {
     onClosed?: () => void;
 }
 
-export interface ProjectPickerBodyProps {
+export interface BoardPickerBodyProps {
     value?: string;
     onPick: (boardId?: string) => void;
     onCancel: () => void;
@@ -52,7 +52,7 @@ export interface ProjectPickerBodyProps {
     noneLabel?: string;
 }
 
-interface BodyProps extends ProjectPickerBodyProps {
+interface BodyProps extends BoardPickerBodyProps {
     boards: { [id: string]: KanbanBoard };
 }
 
@@ -130,7 +130,7 @@ const Empty = styled.div`
     color: var(--pl-text-secondary);
 `;
 
-const NoProject = styled.button`
+const NoBoard = styled.button`
     flex: none;
     align-self: flex-start;
     margin-top: 12px;
@@ -152,7 +152,7 @@ const NoProject = styled.button`
  * two-step dialogs swap this body for the list body, and a footer owned by the
  * dialog would have to reach into it for the current list selection.
  */
-const ProjectPickerBodyInner = (props: BodyProps) => {
+const BoardPickerBodyInner = (props: BodyProps) => {
     const { t } = useI18n();
     const [keyword, setKeyword] = React.useState('');
     // Default is creation time, newest first; the choice is intentionally not
@@ -183,7 +183,7 @@ const ProjectPickerBodyInner = (props: BodyProps) => {
                 <Input
                     allowClear
                     autoFocus
-                    placeholder={t('kanban.projectPicker.search')}
+                    placeholder={t('kanban.boardPicker.search')}
                     value={keyword}
                     onChange={(event) => setKeyword(event.target.value)}
                 />
@@ -192,15 +192,15 @@ const ProjectPickerBodyInner = (props: BodyProps) => {
                     style={{ width: 150, flex: 'none' }}
                     onChange={setSortBy}
                 >
-                    <Option value="created">{t('kanban.projectPicker.sortCreated')}</Option>
-                    <Option value="visited">{t('kanban.projectPicker.sortVisited')}</Option>
-                    <Option value="name">{t('kanban.projectPicker.sortName')}</Option>
+                    <Option value="created">{t('kanban.boardPicker.sortCreated')}</Option>
+                    <Option value="visited">{t('kanban.boardPicker.sortVisited')}</Option>
+                    <Option value="name">{t('kanban.boardPicker.sortName')}</Option>
                 </Select>
             </Toolbar>
             {boards.length === 0 ? (
-                <Empty>{t('kanban.projectPicker.empty')}</Empty>
+                <Empty>{t('kanban.boardPicker.empty')}</Empty>
             ) : (
-                <Grid role="listbox" aria-label={t('kanban.projectPicker.title')}>
+                <Grid role="listbox" aria-label={t('kanban.boardPicker.title')}>
                     {boards.map((board) => (
                         <Hint key={board._id} kind="live" label={board.name}>
                             <BoardOption
@@ -213,7 +213,7 @@ const ProjectPickerBodyInner = (props: BodyProps) => {
                             >
                                 <BoardName>{board.name}</BoardName>
                                 {board.hidden ? (
-                                    <HiddenTag>{t('kanban.projectPicker.hidden')}</HiddenTag>
+                                    <HiddenTag>{t('kanban.boardPicker.hidden')}</HiddenTag>
                                 ) : undefined}
                             </BoardOption>
                         </Hint>
@@ -221,9 +221,9 @@ const ProjectPickerBodyInner = (props: BodyProps) => {
                 </Grid>
             )}
             {props.allowNone ? (
-                <NoProject type="button" onClick={() => props.onPick(undefined)}>
-                    {props.noneLabel ?? t('kanban.projectPicker.none')}
-                </NoProject>
+                <NoBoard type="button" onClick={() => props.onPick(undefined)}>
+                    {props.noneLabel ?? t('kanban.boardPicker.none')}
+                </NoBoard>
             ) : undefined}
             <PickerFooter>
                 <Button onClick={props.onCancel}>{t('common.cancel')}</Button>
@@ -237,17 +237,17 @@ const ProjectPickerBodyInner = (props: BodyProps) => {
  * Mounted fresh on every open (`destroyOnHidden`), which is what resets the
  * search term and the sort order.
  */
-export const ProjectPickerBody = connect((state: RootState) => ({
+export const BoardPickerBody = connect((state: RootState) => ({
     boards: state.kanban.boards,
-}))(ProjectPickerBodyInner);
+}))(BoardPickerBodyInner);
 
-const ProjectPickerInner = (props: ProjectPickerProps) => {
+const BoardPickerInner = (props: BoardPickerProps) => {
     const { t } = useI18n();
 
     return (
         <AppModal
             open={props.open}
-            title={t('kanban.projectPicker.title')}
+            title={t('kanban.boardPicker.title')}
             onCancel={props.onClose}
             zIndex={props.zIndex ?? LAYER.picker}
             width={DAY_EDITOR_WIDTH}
@@ -261,7 +261,7 @@ const ProjectPickerInner = (props: ProjectPickerProps) => {
                would hide most of the grid on open. */
             destroyOnHidden
         >
-            <ProjectPickerBody
+            <BoardPickerBody
                 value={props.value}
                 allowNone={props.allowNone}
                 noneLabel={props.noneLabel}
@@ -273,8 +273,8 @@ const ProjectPickerInner = (props: ProjectPickerProps) => {
 };
 
 /**
- * Dialog-based project chooser. It is a dialog rather than a dropdown because
+ * Dialog-based board chooser. It is a dialog rather than a dropdown because
  * the list grows without bound, needs a search box, and has to carry the
  * "hidden" marker -- none of which fit in a `Select`.
  */
-export const ProjectPicker = ProjectPickerInner;
+export const BoardPicker = BoardPickerInner;

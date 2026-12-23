@@ -24,16 +24,16 @@ async function resolveBoardName(boardId: string) {
         boardNameCache.set(boardId, name);
         return name;
     } catch {
-        // A board that no longer exists is normal (deleted projects keep their
+        // A board that no longer exists is normal (deleted boards keep their
         // sessions). The label is localized, so it must NOT be cached: a cached
         // string would survive a language switch.
-        return t('history.sessionEditor.unknownProject');
+        return t('history.sessionEditor.unknownBoard');
     }
 }
 
 /**
  * Async variant used outside the worker (e.g. TimeTreemap): delegates the
- * counting to the shared sync core and resolves project names via the kanban DB.
+ * counting to the shared sync core and resolves board names via the kanban DB.
  */
 export const getTimeSpentDataFromRecords = async (
     pomodoros: PomodoroRecord[]
@@ -71,7 +71,7 @@ export interface AggPomodoroInfo {
  * `yearRecords` feeds the calendar/treemap/word cloud and the total count/time badge
  * (queried for the chosen year or All time; defaults to `pomodoros` for backward
  * compatibility, e.g. tests). The badge and the word cloud share the same source as
- * the charts, so they follow the project/year filter; card titles are not mixed in
+ * the charts, so they follow the board/year filter; card titles are not mixed in
  * because cards have no year dimension, so the word cloud follows the period.
  *
  * Kept for in-process use (tests, TimeTreemap). The History view uses the

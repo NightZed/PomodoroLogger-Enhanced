@@ -13,7 +13,7 @@ export interface SessionContextState {
 }
 
 /**
- * The slices the project and card pickers read through `connect`.
+ * The slices the board and card pickers read through `connect`.
  *
  * The session dialogs take `boards` / `cards` as props (so they stay
  * presentational), while the pickers they open are connected components and

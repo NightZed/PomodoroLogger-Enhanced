@@ -6,11 +6,11 @@ import { TimeTreemap } from './TimeTreemap';
         { name: 'B', value: 12 },
         { name: 'A', value: 60 },
     ]}
-    projectData={[
+    boardData={[
         { name: 'B', value: 12 },
         { name: 'A', value: 60 },
         { name: 'C', value: 30 },
     ]}
-    onProjectClick={console.log}
+    onBoardClick={console.log}
 />;
 ```

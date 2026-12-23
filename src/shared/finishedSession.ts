@@ -4,7 +4,7 @@ import type { PomodoroRecord } from '../renderer/monitor/type';
 /**
  * A pomodoro that just ended and has to reach the database.
  *
- * The session is written first and then credited to its project and card. The
+ * The session is written first and then credited to its board and card. The
  * renderer used to do this as three independent writes (insert the session,
  * `$push` the board, `$push` the card) with the insert's failure swallowed, so
  * a failed insert still credited an id that no session row backed -- the
@@ -12,7 +12,7 @@ import type { PomodoroRecord } from '../renderer/monitor/type';
  *
  * `cardId` is the single card the session belongs to. `boardId` is not a
  * parameter: it is `session.boardId`, because that field is what the History
- * page reads to decide a session's project.
+ * page reads to decide a session's board.
  */
 export interface FinishedSessionPayload {
     session: PomodoroRecord;

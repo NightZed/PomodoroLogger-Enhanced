@@ -7,7 +7,7 @@ import type { CardsState } from '../Card/action';
 import type { KanbanBoardState } from '../Board/action';
 import type { SessionEditsResult, SessionSummary } from '../../../../shared/sessionEdits';
 
-export interface ProjectlessSessionsPanelProps {
+export interface BoardlessSessionsPanelProps {
     open: boolean;
     onClose: () => void;
     /** Sessions whose `boardId` is missing or points at a gone board. */
@@ -31,20 +31,20 @@ export interface ProjectlessSessionsPanelProps {
 }
 
 /**
- * The overview's "no project" dialog: the shared `SessionEditor` over the
- * sessions no board page can reach. Picking a project in the left column is
+ * The overview's "no board" dialog: the shared `SessionEditor` over the
+ * sessions no board page can reach. Picking a board in the left column is
  * the main action; after a save the session leaves this list and shows up in
  * that board's unassigned list.
  */
-export const ProjectlessSessionsPanel = (props: ProjectlessSessionsPanelProps) => {
+export const BoardlessSessionsPanel = (props: BoardlessSessionsPanelProps) => {
     const { t } = useI18n();
 
     return (
         <SessionEditor
             open={props.open}
-            title={t('kanban.projectless.title')}
+            title={t('kanban.boardless.title')}
             sessions={props.rows}
-            listKey="projectless"
+            listKey="boardless"
             boards={props.boards}
             cards={props.cards}
             applyEdits={props.applyEdits}
@@ -57,7 +57,7 @@ export const ProjectlessSessionsPanel = (props: ProjectlessSessionsPanelProps) =
             timeLabel={formatDayTime}
             wideTime
             emptyLabel={
-                props.failed ? t('kanban.projectless.loadFailed') : t('kanban.projectless.empty')
+                props.failed ? t('kanban.boardless.loadFailed') : t('kanban.boardless.empty')
             }
             showFilters={false}
             initialLoading={props.loading}

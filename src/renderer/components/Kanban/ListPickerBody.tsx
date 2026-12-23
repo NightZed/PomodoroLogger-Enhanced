@@ -17,7 +17,7 @@ export interface ListPickerBodyProps {
     sourceListId?: string;
     /** Called with the destination list; the dialog stays open while saving. */
     onConfirm: (listId: string) => void;
-    /** Back to the project step; the move flow is two steps, not one dialog. */
+    /** Back to the board step; the move flow is two steps, not one dialog. */
     onCancel: () => void;
     busy?: boolean;
     /** Confirm button text; the data check reuses the picker to restore cards. */
@@ -31,7 +31,7 @@ interface Props extends ListPickerBodyProps {
 }
 
 /**
- * Same frame as the project and card pickers: `DIALOG_BODY_HEIGHT` fixed, the
+ * Same frame as the board and card pickers: `DIALOG_BODY_HEIGHT` fixed, the
  * columns on `flex: 1` with their own scroll, hints and buttons pinned. Both
  * steps of the move flow therefore render at exactly the same height.
  */
@@ -209,7 +209,7 @@ const ListPickerBodyInner = (props: Props) => {
 
 /**
  * Second step of "move card to…": pick the destination list inside the board
- * chosen in the {@link ProjectPickerBody}. It is a body rather than a dialog so
+ * chosen in the {@link BoardPickerBody}. It is a body rather than a dialog so
  * both steps can live in one `AppModal`; two dialogs taking turns stack their
  * masks for a frame and the background flashes darker at every step.
  */

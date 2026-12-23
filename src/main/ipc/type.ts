@@ -26,8 +26,8 @@ import type {
 import type {
     CardSessionsQuery,
     CardSessionsResult,
-    ProjectlessSessionsQuery,
-    ProjectlessSessionsResult,
+    BoardlessSessionsQuery,
+    BoardlessSessionsResult,
     SessionEdit,
     SessionEditsResult,
     UnassignedSessionsQuery,
@@ -59,15 +59,15 @@ export enum IpcEventName {
     CancelMergeData = 'cancelMergeData',
     /** Cascade-deletes cards/lists/boards and their derived rows in one transaction. */
     DeleteKanbanItems = 'deleteKanbanItems',
-    /** Applies a batch of session edits (project / card / delete) in one transaction. */
+    /** Applies a batch of session edits (board / card / delete) in one transaction. */
     ApplySessionEdits = 'applySessionEdits',
     /** Lists sessions that no card counts, newest first. */
     ListUnassignedSessions = 'listUnassignedSessions',
     /** Lists the sessions one card counts, newest first. */
     ListCardSessions = 'listCardSessions',
-    /** Lists sessions whose project is missing or no longer exists. */
-    ListProjectlessSessions = 'listProjectlessSessions',
-    /** Moves one card to another list, migrating its sessions' project. */
+    /** Lists sessions whose board is missing or no longer exists. */
+    ListBoardlessSessions = 'listBoardlessSessions',
+    /** Moves one card to another list, migrating its sessions' board. */
     MoveCardToBoard = 'moveCardToBoard',
     /** Reorders / re-columns one card inside a board, in one transaction. */
     MoveCardInBoard = 'moveCardInBoard',
@@ -460,9 +460,9 @@ export type ExposedAPI = {
         query: UnassignedSessionsQuery
     ): Promise<UnassignedSessionsResult>;
     [IpcEventName.ListCardSessions](query: CardSessionsQuery): Promise<CardSessionsResult>;
-    [IpcEventName.ListProjectlessSessions](
-        query: ProjectlessSessionsQuery
-    ): Promise<ProjectlessSessionsResult>;
+    [IpcEventName.ListBoardlessSessions](
+        query: BoardlessSessionsQuery
+    ): Promise<BoardlessSessionsResult>;
     [IpcEventName.MoveCardToBoard](payload: MoveCardPayload): Promise<CardMoveResult>;
     [IpcEventName.MoveCardInBoard](payload: MoveCardInBoardPayload): Promise<CardMoveResult>;
     [IpcEventName.ScanDataIssues](): Promise<DataIssuesReport>;

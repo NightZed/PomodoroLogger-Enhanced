@@ -15,7 +15,7 @@ import { Story } from './type';
  * Interaction convention ("demo, don't touch"):
  * - Timer steps are DEMO-ONLY: spotlight hole BLOCKS clicks, user only looks
  *   and presses OK. The tour never triggers real actions itself, so it can no
- *   longer pop the "No focusing project" warning or start/pause the timer.
+ *   longer pop the "No focusing board" warning or start/pause the timer.
  * - Cross-page steps (`switch-tab`, `enter-kanban`) use
  *   `advanceOnTargetClick: true` + click-through `spotlight`, so clicking the
  *   real target both performs the navigation AND advances the tour.

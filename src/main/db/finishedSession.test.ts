@@ -121,7 +121,7 @@ describe('recordFinishedSession', () => {
 
         expect(result.board).toBeUndefined();
         // The session keeps the dead board id, which is exactly what History
-        // shows as `Unknown` and what the session editor can reassign.
+        // shows as `Unknown board` and what the session editor can reassign.
         const stored = await repo('sessionDB').findOne({ _id: 's-new' });
         expect(stored).toMatchObject({ _id: 's-new', boardId: 'b1' });
     });

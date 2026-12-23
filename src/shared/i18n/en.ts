@@ -105,23 +105,23 @@ export const en = {
             start: 'This button starts the count-down timer. Press OK to continue (the tour will not start it for you).',
             pause: 'Clicking the same button again pauses the timer.',
             stop: 'You can stop the timer here',
-            focus: 'Every pomodoro will be linked to the Kanban which you are focusing on',
+            focus: 'Every pomodoro will be linked to the board you are focusing on',
             mode: 'There are focus sessions and rest sessions. You can click the button below to switch them.',
         },
         kanban: {
             switchTab:
-                "Let's switch to Kanban board (click the Kanban tab, or press OK to go there)",
+                "Let's switch to the Kanban page (click the Kanban tab, or press OK to go there)",
             introOverview:
                 'Kanban is a workflow management method designed to visualize your work. ' +
-                'This is the overview page of all the kanban boards.',
-            createClick: "Let's create a new Kanban!",
+                'This is the overview page of all boards.',
+            createClick: "Let's create a new board!",
             createConfirm: 'Give your board a name, save it, then press OK to continue.',
-            enter: "Let's visit this Kanban! (click the card)",
-            boardLists: 'Kanban board has 4 lists by default: backlog, todo, in progress and done.',
+            enter: "Let's visit this board! (click the board)",
+            boardLists: 'A board has 4 lists by default: backlog, todo, in progress and done.',
             boardCards:
                 'Every list has its own cards. You can create new cards and move it between the lists',
             focusedList:
-                'When focusing on this Kanban, the related pomodoros are added to the cards ' +
+                'When focusing on this board, the related pomodoros are added to the cards ' +
                 'from In Progress list',
             openCard: "Let's go to card configure page",
             estimation:
@@ -164,13 +164,13 @@ export const en = {
             longBreakEnded: 'Long break finished · awaiting confirmation',
         },
         warning: {
-            noProjectTitle: 'No focusing project',
-            noProjectContent:
-                'You are starting a focus session without selecting a project. ' +
-                'The session cannot be linked to any project. Click OK to start anyway.',
+            noBoardTitle: 'No board selected',
+            noBoardContent:
+                'You are starting a focus session without selecting a board. ' +
+                'The session cannot be linked to any board. Click OK to start anyway.',
             noFocusCardsTitle: 'No cards in In Progress',
             noFocusCardsContent:
-                'The "In Progress" list of the selected project is empty. ' +
+                'The "In Progress" list of the selected board is empty. ' +
                 'The focus session cannot be linked to any card. Click OK to start anyway.',
             stopTitle: 'Stop this focus session?',
             stopContent:
@@ -212,7 +212,7 @@ export const en = {
             modeWithCount: (mode: string, count: number): string => `${mode} · 🍅 ${count}`,
         },
         saveFailed:
-            'This pomodoro could not be saved. It will not appear in your history and no project or card was credited.',
+            'This pomodoro could not be saved. It will not appear in your history and no board or card was credited.',
         /**
          * Replaces the timer page when one of its children throws while
          * rendering. The session keeps running: the page is only redrawn.
@@ -224,7 +224,7 @@ export const en = {
             remaining: 'Remaining',
         },
         session: {
-            projectName: 'Project Name',
+            boardName: 'Board Name',
             confirm: 'Confirm',
             break: 'Break',
             finished: 'Session Finished',
@@ -243,13 +243,13 @@ export const en = {
             cardCount: (count: number): string => `x ${count}`,
         },
         focusSelector: {
-            placeholder: 'Choose Your Focus',
-            none: 'No Focusing Project',
+            placeholder: 'Choose a board',
+            none: 'No board',
         },
         mini: {
             startNext: 'Start Next Session',
             expand: 'Expand (F12)',
-            noProject: 'No Focusing Project',
+            noBoard: 'No board',
             focusing: 'Focus',
             break: 'Break',
             finish: 'Finish',
@@ -260,7 +260,7 @@ export const en = {
 
     kanban: {
         page: {
-            overviewTitle: 'Kanban Boards Overview',
+            overviewTitle: 'Boards Overview',
             sortedBy: 'Sorted by:',
             sortRecent: 'Last Visit',
             sortCreated: 'Created Time',
@@ -310,7 +310,7 @@ export const en = {
             show: 'Show',
             /** Tooltip of the visibility toggle; describes the state, not the click. */
             hiddenHint:
-                'Hidden boards are left out of the overview and the Timer project picker. History keeps their name.',
+                'Hidden boards are left out of the overview and the Timer board picker. History keeps their name.',
             edit: 'Edit',
             preview: 'Preview',
         },
@@ -342,14 +342,14 @@ export const en = {
             failed: (detail: string): string =>
                 'Could not move the card' + (detail ? `: ${detail}` : ''),
         },
-        projectPicker: {
-            title: 'Choose a project',
-            search: 'Search projects…',
+        boardPicker: {
+            title: 'Choose a board',
+            search: 'Search boards…',
             sortCreated: 'Created time',
             sortVisited: 'Last visit',
             sortName: 'Name',
-            none: 'No project',
-            empty: 'No matching projects',
+            none: 'No board',
+            empty: 'No matching boards',
             hidden: 'Hidden',
         },
         unassigned: {
@@ -358,11 +358,11 @@ export const en = {
             empty: 'No pomodoros are waiting for a card',
             loadFailed: 'Could not load the unassigned pomodoros',
         },
-        projectless: {
-            button: (count: number): string => `Pomodoros without a project (${count})`,
-            title: 'Pomodoros without a project',
-            empty: 'No pomodoros are missing a project',
-            loadFailed: 'Could not load the pomodoros without a project',
+        boardless: {
+            button: (count: number): string => `Pomodoros without a board (${count})`,
+            title: 'Pomodoros without a board',
+            empty: 'No pomodoros are missing a board',
+            loadFailed: 'Could not load the pomodoros without a board',
         },
         cardSessions: {
             title: (card: string): string => `Pomodoros · ${card}`,
@@ -453,16 +453,16 @@ export const en = {
             'Failed to load history data' + (detail ? `: ${detail}` : ''),
         noData: 'No Data',
         noRecords: 'No pomodoro records in this period',
-        projectFilter: 'Set Project Filter',
-        allProjects: 'All Projects',
+        boardFilter: 'Set Board Filter',
+        allBoards: 'All Boards',
         manage: 'Manage',
         sessionEditor: {
             title: (date: string): string => `Pomodoros on ${date}`,
             all: 'All',
             unassigned: 'No card',
-            noProject: 'No project',
-            noProjectValue: 'No project',
-            unknownProject: 'Unknown',
+            noBoard: 'No board',
+            noBoardValue: 'No board',
+            unknownBoard: 'Unknown board',
             unassignedCard: 'No card',
             cardMore: (title: string, count: number): string => `${title} +${count}`,
             selectAll: 'Select all',
@@ -471,9 +471,9 @@ export const en = {
             selectRow: (time: string): string => `Select the pomodoro at ${time}`,
             delete: 'Delete',
             undoDelete: 'Undo',
-            batchProject: 'Set project',
+            batchBoard: 'Set board',
             batchCard: 'Set card',
-            batchCardNeedsBoard: 'Pick pomodoros of one project first',
+            batchCardNeedsBoard: 'Pick pomodoros of one board first',
             save: 'Save',
             cancel: 'Cancel',
             nothingToSave: 'Nothing has changed',
@@ -503,17 +503,17 @@ export const en = {
             exitHint: '(Click the background or press Esc to exit)',
         },
         treemap: {
-            projects: 'Projects',
+            boards: 'Boards',
             applications: 'Applications',
             others: 'Others',
-            projectSeries: 'Project Hours',
+            boardSeries: 'Board Hours',
             applicationSeries: 'Application Hours',
         },
         timeline: {
             summary: (count: number, from: string, to: string): string =>
                 `${count} ${plural(count, 'pomodoro', 'pomodoros')} · ${from}–${to}`,
-            block: (project: string, from: string, to: string, minutes: number): string =>
-                `${project} · ${from}–${to} · ${minutes} min`,
+            block: (board: string, from: string, to: string, minutes: number): string =>
+                `${board} · ${from}–${to} · ${minutes} min`,
             period: (hours: string, peak: string): string =>
                 `${hours} h in this period · busiest ${peak}`,
             bucket: (from: string, to: string, hours: string): string =>
@@ -662,7 +662,7 @@ export const en = {
             `${count} ${plural(count, 'pomodoro', 'pomodoros')} will have their app time scaled down.`,
         confirmUnder: (count: number): string =>
             `${count} ${plural(count, 'pomodoro', 'pomodoros')} will have their app time scaled up.`,
-        confirmNote: 'Pomodoro totals, the calendar and project statistics stay unchanged.',
+        confirmNote: 'Pomodoro totals, the calendar and board statistics stay unchanged.',
         confirmOk: 'Calibrate',
         done: (repaired: number, skipped: number): string =>
             `Calibrated ${repaired} ${plural(repaired, 'pomodoro', 'pomodoros')}` +
@@ -758,7 +758,7 @@ export const en = {
             dataRepair: 'Data Repair',
             dataRepairHint: 'Check and repair your data, or calibrate app hours.',
             deleteAllHint:
-                'Sessions, projects and boards are deleted; your settings are kept. ' +
+                'Sessions and boards are deleted; your settings are kept. ' +
                 'This cannot be undone.',
             openDataFolder: 'Open Data Folder',
             logging: 'Logging',
@@ -807,7 +807,7 @@ export const en = {
             autoStartBreakHint:
                 'Confirms the finished focus session and starts the next break on its own. ' +
                 'Without a card pick, the pomodoro is credited to the first In Progress card ' +
-                'of the current project.',
+                'of the current board.',
             distracting: 'Distracting App Setting',
             configure: 'Configure…',
         },
@@ -836,7 +836,7 @@ export const en = {
             screenshotHint: 'Takes a screenshot every 5 minutes while a session is running.',
             focusStartWarning: 'Focus Start Warning',
             focusStartWarningHint:
-                'Asks for a confirmation before starting a focus session without a project.',
+                'Asks for a confirmation before starting a focus session without a board.',
             stopWarning: 'Stop Warning',
             stopWarningHint:
                 'Asks for a confirmation before stopping a running focus session, so a stray click does not lose its progress.',
@@ -1044,7 +1044,7 @@ export const en = {
                     'card-field': 'Card fields',
                     'session-binding': 'Pomodoro card binding',
                     'session-field': 'Pomodoro content',
-                    'session-board': 'Pomodoro project',
+                    'session-board': 'Pomodoro board',
                     'list-title': 'List titles',
                     'list-order': 'List order',
                     'board-field': 'Board settings',
@@ -1083,7 +1083,7 @@ export const en = {
                 confirm: 'Merge',
                 cancel: 'Cancel',
             },
-            deleteAllConfirm: 'Delete all sessions, projects and boards? ',
+            deleteAllConfirm: 'Delete all sessions and boards?',
             deleteAllNote: 'Your settings are kept. This cannot be undone.',
             deleteDone: 'All data deleted',
             deleteFailed: 'Could Not Delete Data',
@@ -1115,14 +1115,14 @@ export const en = {
                 danglingSessions: (count: number): string =>
                     `Cards referencing missing pomodoros: ${count}`,
                 scattered: 'Loose pomodoros — manage them on the Kanban page',
-                projectless: (count: number): string => `Pomodoros without a project: ${count}`,
+                boardless: (count: number): string => `Pomodoros without a board: ${count}`,
                 unassigned: (count: number): string =>
                     count === 0 ? 'Unassigned pomodoros: 0' : 'Unassigned pomodoros:',
                 unassignedBoard: (boardName: string, count: number): string =>
                     `${boardName}: ${count}`,
                 other: 'Other status',
-                invalidProject: (count: number): string =>
-                    `Pomodoros on a card with an invalid project: ${count}`,
+                invalidBoard: (count: number): string =>
+                    `Pomodoros on a card with an invalid board: ${count}`,
                 rehomedCards: (count: number): string => `Cards put back automatically: ${count}`,
                 logHint: 'The full list with ids, titles and times is in data.log.',
                 openLog: 'Open Log Folder',

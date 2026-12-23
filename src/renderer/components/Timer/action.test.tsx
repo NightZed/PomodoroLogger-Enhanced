@@ -749,15 +749,15 @@ describe('On timerFinished', () => {
 });
 
 describe('getFocusStartWarning', () => {
-    it('warns when no project is selected', () => {
+    it('warns when no board is selected', () => {
         expect(getFocusStartWarning(undefined, {}, {}, {})).toMatchObject({
-            kind: 'no-project',
+            kind: 'no-board',
         });
     });
 
-    it('warns when the selected project is missing', () => {
+    it('warns when the selected board is missing', () => {
         expect(getFocusStartWarning('gone', {}, {}, {})).toMatchObject({
-            kind: 'no-project',
+            kind: 'no-board',
         });
     });
 
@@ -872,7 +872,7 @@ describe('getFocusStartWarning', () => {
 describe('getFocusStartWarningIfEnabled', () => {
     it('warns when reminders are on', () => {
         expect(getFocusStartWarningIfEnabled(true, undefined, {}, {}, {})).toMatchObject({
-            kind: 'no-project',
+            kind: 'no-board',
         });
     });
 

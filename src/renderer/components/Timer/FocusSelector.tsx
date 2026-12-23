@@ -33,11 +33,11 @@ const FocusSelectorInner: FunctionComponent<Props> = (props: Props) => {
         props.onSelected?.(id);
     };
 
-    // Sort boards by creation time in descending order so the newest project
+    // Sort boards by creation time in descending order so the newest board
     // is rendered first in the dropdown, i.e. closest to the select box.
     // Legacy boards without createdTime are treated as the oldest.
     // Hidden boards are omitted entirely: they are not offered as focus
-    // targets (their sessions still keep their project name in History).
+    // targets (their sessions still keep their board name in History).
     // Memoized because this component is on the always-mounted Timer page: a
     // card edit in the Kanban page used to recreate/sort every Option even
     // though the board list had not changed.
@@ -94,7 +94,7 @@ const FocusSelectorInner: FunctionComponent<Props> = (props: Props) => {
             >
                 {options}
                 <Option
-                    key="no-focusing-project"
+                    key="no-focusing-board"
                     value=""
                     style={{ color: '#bfbfbf' }}
                     className="focus-option"

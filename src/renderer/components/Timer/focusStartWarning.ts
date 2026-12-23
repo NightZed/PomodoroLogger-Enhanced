@@ -4,7 +4,7 @@ import { Card, KanbanBoard, List } from '../Kanban/type';
 /**
  * Reason why starting a fresh focus session deserves an explicit confirmation.
  */
-export type FocusStartWarningKind = 'no-project' | 'no-focus-cards';
+export type FocusStartWarningKind = 'no-board' | 'no-focus-cards';
 
 export interface FocusStartWarning {
     kind: FocusStartWarningKind;
@@ -13,9 +13,9 @@ export interface FocusStartWarning {
     contentKey: PlainMessageKey;
 }
 
-const NO_PROJECT_WARNING: { titleKey: PlainMessageKey; contentKey: PlainMessageKey } = {
-    titleKey: 'timer.warning.noProjectTitle',
-    contentKey: 'timer.warning.noProjectContent',
+const NO_BOARD_WARNING: { titleKey: PlainMessageKey; contentKey: PlainMessageKey } = {
+    titleKey: 'timer.warning.noBoardTitle',
+    contentKey: 'timer.warning.noBoardContent',
 };
 
 const NO_FOCUS_CARDS_WARNING: { titleKey: PlainMessageKey; contentKey: PlainMessageKey } = {
@@ -28,7 +28,7 @@ const NO_FOCUS_CARDS_WARNING: { titleKey: PlainMessageKey; contentKey: PlainMess
  * confirmation from the user. Returns the warning to show, or `undefined`
  * when the session can start silently.
  *
- * @param boardId the currently selected focusing project (`timer.boardId`)
+ * @param boardId the currently selected focusing board (`timer.boardId`)
  * @param boards kanban boards keyed by `_id`
  * @param lists kanban lists keyed by `_id`
  * @param cards kanban cards keyed by `_id`
@@ -40,12 +40,12 @@ export function getFocusStartWarning(
     cards: { [cardId: string]: Card }
 ): FocusStartWarning | undefined {
     if (boardId === undefined) {
-        return { kind: 'no-project', ...NO_PROJECT_WARNING };
+        return { kind: 'no-board', ...NO_BOARD_WARNING };
     }
 
     const board = boards[boardId];
     if (board === undefined) {
-        return { kind: 'no-project', ...NO_PROJECT_WARNING };
+        return { kind: 'no-board', ...NO_BOARD_WARNING };
     }
 
     const cardIds = board.focusedList ? (lists[board.focusedList]?.cards ?? []) : [];

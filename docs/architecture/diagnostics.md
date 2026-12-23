@@ -27,7 +27,7 @@
 - `ImportData`（替换）写完库后记录 `import completed ...` 与问题分组；
 - `PreviewMergeData` 只读校验并计算冲突，不写库；`ApplyMergeData` 按用户选择写库后记录 `merge completed ...` 与问题分组；`CancelMergeData` 清掉待应用预览。
 - 两条成功路径共享 `data.log` 的统计格式。JSON 解析报错、文件被拒时记录 `import refused` / `merge refused`，校验器最多 500 条发现按 8 KiB 以下分块。
-- 文件被接受后，`importSummary.ts` 在最终写入的数据上统计：卡片不在任何列表、死 move、悬空会话引用、项目已删除、无项目与自动放回。先写一行汇总，然后每类一个分组块（标题 + 4 空格缩进明细，每类上限 500 条，超出写 `N more not shown`）。
+- 文件被接受后，`importSummary.ts` 在最终写入的数据上统计：卡片不在任何列表、死 move、悬空会话引用、原始 `unknownBoard` / `noBoard`，以及按四态拆分的未挂卡（`unassigned`）、无项目（`projectless`）、已挂卡但项目无效（`invalidProject`）与自动放回。先写一行汇总，然后每类一个分组块（标题 + 4 空格缩进明细，每类上限 500 条，超出写 `N more not shown`）。
 
 **明细按 8 KiB 分块，不要一行一条**：logger 每秒最多 20 行，逐行会被丢弃。
 
@@ -42,7 +42,7 @@
 | 卡片引用不存在的会话 | 原样保留                               | 检查修复：移除引用           |
 | 项目不存在的会话     | 原样保留                               | 历史页按天管理：重新分配项目 |
 
-弹窗（`ImportReportDialog`）仍按「需要处理 / 提示 / 已自动放回」三组统计，只给数量，明细看 `data.log`，按钮可打开日志或直接进入数据检查；没有需要处理的项时只 toast。新合并流程不再自动放回卡片，`rehomed` 恒为 0，「已自动放回」组不再出现，保留字段只为兼容旧报告结构。
+弹窗（`ImportReportDialog`）固定显示三组、七行结果（需要检查并修复数据 / 零散番茄，可前往看板页面管理 / 其它状态），每行格式 `<现状>：<数量>`，计数为 0 也显示；只有七项计数任一 > 0 才打开，全部为 0 时只弹成功 toast，标题按导入/合并区分。明细看 `data.log`，按钮可打开日志或直接进入数据检查。新合并流程不再自动放回卡片，`rehomed` 保留字段只为兼容旧报告结构，弹窗仍固定显示「已自动放回的卡片」。
 
 拒绝路径的对话框只展示前 20 条（`ValidationResult.issues`），并提供一个 **Open Log Folder** 按钮。
 

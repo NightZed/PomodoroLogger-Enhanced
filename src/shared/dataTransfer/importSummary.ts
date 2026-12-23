@@ -22,6 +22,12 @@ export interface ImportSummaryCounts {
     unknownBoard: number;
     /** Sessions that never had a project. Normal, but worth mentioning. */
     noBoard: number;
+    /** Sessions without a card whose `boardId` names a live board. */
+    unassigned: number;
+    /** Sessions without a card whose `boardId` is missing or names a dead board. */
+    projectless: number;
+    /** Sessions a card still counts, but whose `boardId` is missing or dead. */
+    invalidProject: number;
     /** Cards the merge put back into a list based on a move record. */
     rehomed: number;
 }
@@ -58,6 +64,9 @@ interface ImportDetails {
     danglingSessions: DanglingSession[];
     unknownBoard: PomodoroRecord[];
     noBoard: PomodoroRecord[];
+    unassigned: PomodoroRecord[];
+    projectless: PomodoroRecord[];
+    invalidProject: PomodoroRecord[];
 }
 
 const listIdsOf = (boards: KanbanBoard[]): Set<string> => {
@@ -140,15 +149,44 @@ const collect = (merged: SourceData): ImportDetails => {
     // sentinel bucket; a board id that exists but has no name is not Unknown.
     const unknownBoard: PomodoroRecord[] = [];
     const noBoard: PomodoroRecord[] = [];
+    const unassigned: PomodoroRecord[] = [];
+    const projectless: PomodoroRecord[] = [];
+    const invalidProject: PomodoroRecord[] = [];
+    const assignedSessions = new Set<string>();
+    for (const card of cards) {
+        for (const sessionId of card.sessionIds ?? []) {
+            assignedSessions.add(sessionId);
+        }
+    }
     for (const record of records) {
+        const assigned = assignedSessions.has(record._id);
         if (!record.boardId) {
             noBoard.push(record);
         } else if (merged.boards?.[record.boardId] === undefined) {
             unknownBoard.push(record);
+        } else {
+            if (!assigned) {
+                unassigned.push(record);
+            }
+            continue;
+        }
+        if (assigned) {
+            invalidProject.push(record);
+        } else {
+            projectless.push(record);
         }
     }
 
-    return { cardsOutsideLists, deadMoves, danglingSessions, unknownBoard, noBoard };
+    return {
+        cardsOutsideLists,
+        deadMoves,
+        danglingSessions,
+        unknownBoard,
+        noBoard,
+        unassigned,
+        projectless,
+        invalidProject,
+    };
 };
 
 export function analyzeImport(
@@ -163,6 +201,9 @@ export function analyzeImport(
             danglingSessions: details.danglingSessions.length,
             unknownBoard: details.unknownBoard.length,
             noBoard: details.noBoard.length,
+            unassigned: details.unassigned.length,
+            projectless: details.projectless.length,
+            invalidProject: details.invalidProject.length,
             rehomed: rehomed.length,
         },
     };
@@ -179,6 +220,29 @@ const cap = <T>(items: T[]): { shown: T[]; more: number } => ({
 
 const heading = (label: string, total: number, shown: number): string =>
     total > shown ? `${label} (${total}, showing ${shown})` : `${label} (${total})`;
+
+const sessionLine = (record: PomodoroRecord, formatTime: FormatImportTime): string =>
+    `session=${record._id}` +
+    (record.boardId ? ` board=${record.boardId}` : '') +
+    ` start=${formatTime(record.startTime)} ` +
+    `spent=${hours(record.spentTimeInHour)} apps=${appCount(record)}`;
+
+const pushSessionGroup = (
+    groups: ImportLogGroup[],
+    label: string,
+    records: PomodoroRecord[],
+    formatTime: FormatImportTime
+): void => {
+    if (records.length === 0) {
+        return;
+    }
+    const capped = cap(records);
+    groups.push({
+        title: heading(label, records.length, capped.shown.length),
+        lines: capped.shown.map((record) => sessionLine(record, formatTime)),
+        more: capped.more,
+    });
+};
 
 /**
  * The detail blocks written to `data.log` after a merge.
@@ -247,40 +311,11 @@ export function buildImportLogGroups(
         });
     }
 
-    const unknownBoard = cap(details.unknownBoard);
-    if (details.unknownBoard.length > 0) {
-        groups.push({
-            title: heading(
-                'unknown projects - deleted board',
-                details.unknownBoard.length,
-                unknownBoard.shown.length
-            ),
-            lines: unknownBoard.shown.map(
-                (record) =>
-                    `session=${record._id} board=${record.boardId} ` +
-                    `start=${formatTime(record.startTime)} spent=${hours(record.spentTimeInHour)} ` +
-                    `apps=${appCount(record)}`
-            ),
-            more: unknownBoard.more,
-        });
-    }
-
-    const noBoard = cap(details.noBoard);
-    if (details.noBoard.length > 0) {
-        groups.push({
-            title: heading(
-                'unknown projects - no project',
-                details.noBoard.length,
-                noBoard.shown.length
-            ),
-            lines: noBoard.shown.map(
-                (record) =>
-                    `session=${record._id} start=${formatTime(record.startTime)} ` +
-                    `spent=${hours(record.spentTimeInHour)} apps=${appCount(record)}`
-            ),
-            more: noBoard.more,
-        });
-    }
+    pushSessionGroup(groups, 'unknown projects - deleted board', details.unknownBoard, formatTime);
+    pushSessionGroup(groups, 'unknown projects - no project', details.noBoard, formatTime);
+    pushSessionGroup(groups, 'unassigned sessions', details.unassigned, formatTime);
+    pushSessionGroup(groups, 'projectless sessions', details.projectless, formatTime);
+    pushSessionGroup(groups, 'invalid project sessions', details.invalidProject, formatTime);
 
     const rehomedGroup = cap(rehomed);
     if (rehomed.length > 0) {

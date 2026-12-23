@@ -640,6 +640,9 @@ describe('main/ipc', () => {
                         danglingSessions: 0,
                         unknownBoard: 0,
                         noBoard: 1,
+                        unassigned: 0,
+                        projectless: 1,
+                        invalidProject: 0,
                         rehomed: 0,
                     },
                 },
@@ -652,6 +655,7 @@ describe('main/ipc', () => {
             expect(call?.[1]).toBe('info');
             expect(call?.[2]).toContain('import completed');
             expect(call?.[2]).toContain('noBoard=1');
+            expect(call?.[2]).toContain('projectless=1');
             expect(call?.[2]).toContain('rehomed=0');
         });
 
@@ -804,6 +808,9 @@ describe('main/ipc', () => {
             }
             expect(result.summary.counts.noBoard).toBe(1);
             expect(result.summary.counts.unknownBoard).toBe(1);
+            expect(result.summary.counts.projectless).toBe(2);
+            expect(result.summary.counts.unassigned).toBe(0);
+            expect(result.summary.counts.invalidProject).toBe(0);
 
             const calls = (log as jest.Mock).mock.calls.filter(([scope]) => scope === 'data');
             const headline = calls.find(([, , message]) =>
@@ -811,6 +818,9 @@ describe('main/ipc', () => {
             );
             expect(headline?.[2]).toContain('noBoard=1');
             expect(headline?.[2]).toContain('unknownBoard=1');
+            expect(headline?.[2]).toContain('projectless=2');
+            expect(headline?.[2]).toContain('unassigned=0');
+            expect(headline?.[2]).toContain('invalidProject=0');
 
             const noProject = calls.find(([, , message]) =>
                 String(message).includes('unknown projects - no project')
@@ -824,6 +834,13 @@ describe('main/ipc', () => {
             expect(deletedBoard?.[2]).toContain('(1)');
             expect(deletedBoard?.[3]).toContain('session=r2');
             expect(deletedBoard?.[3]).toContain('board=gone');
+
+            const projectless = calls.find(([, , message]) =>
+                String(message).includes('projectless sessions')
+            );
+            expect(projectless?.[2]).toContain('(2)');
+            expect(projectless?.[3]).toContain('session=r1');
+            expect(projectless?.[3]).toContain('session=r2');
         });
 
         it('returns the selected wallpaper path or nothing when cancelled', async () => {

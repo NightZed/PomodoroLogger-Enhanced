@@ -1102,23 +1102,21 @@ export const en = {
                 'Fix the problems below in the file, then import it again:',
             importDone: 'Data imported',
             importReport: {
-                title: 'Import complete',
-                intro: 'The import finished. The entries below were left as they are.',
-                needsAttention: 'Needs attention',
-                hint: 'For your information',
-                rehomed: 'Rehomed automatically',
-                cardsOutsideLists: (count: number): string =>
-                    `${count} ${plural(count, 'card', 'cards')} not in any list`,
+                titleImport: 'Import complete',
+                titleMerge: 'Merge complete',
+                needsChecking: 'Needs check and repair',
+                cardsOutsideLists: (count: number): string => `Cards not in any list: ${count}`,
                 deadMoves: (count: number): string =>
-                    `${count} ${plural(count, 'move record', 'move records')} pointing at missing cards`,
+                    `Move records pointing to missing cards: ${count}`,
                 danglingSessions: (count: number): string =>
-                    `${count} ${plural(count, 'card', 'cards')} referencing missing pomodoros`,
-                unknownBoard: (count: number): string =>
-                    `${count} ${plural(count, 'pomodoro', 'pomodoros')} whose project was deleted`,
-                noBoard: (count: number): string =>
-                    `${count} ${plural(count, 'pomodoro', 'pomodoros')} without a project`,
-                rehomedCards: (count: number): string =>
-                    `${count} ${plural(count, 'card', 'cards')} put back into a list by their move records`,
+                    `Cards referencing missing pomodoros: ${count}`,
+                scattered: 'Loose pomodoros — manage them on the Kanban page',
+                projectless: (count: number): string => `Pomodoros without a project: ${count}`,
+                unassigned: (count: number): string => `Unassigned pomodoros: ${count}`,
+                other: 'Other status',
+                invalidProject: (count: number): string =>
+                    `Pomodoros on a card with an invalid project: ${count}`,
+                rehomedCards: (count: number): string => `Cards put back automatically: ${count}`,
                 logHint: 'The full list with ids, titles and times is in data.log.',
                 openLog: 'Open Log Folder',
                 checkData: 'Check & Repair Data',

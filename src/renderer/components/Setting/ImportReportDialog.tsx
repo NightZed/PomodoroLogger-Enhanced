@@ -9,6 +9,8 @@ export interface ImportReportDialogProps {
     open: boolean;
     /** Omitted only before the first report arrives. */
     summary?: ImportSummary;
+    /** Which operation produced the summary; only changes the title. */
+    operation: 'import' | 'merge';
     onClose: () => void;
     onOpenLogDir: () => void;
     /** Closes the report and opens the data check, which can fix the rest. */
@@ -46,35 +48,20 @@ const Footer = styled.div`
 `;
 
 /**
- * What an import left behind, grouped by what the user can do about it.
- *
- * Only counts are shown: the ids, titles and times live in `data.log`, and the
- * "check and repair" panel is where individual rows are handled. The old
- * dialog listed raw paths and promised drops that never happened; this one
- * says what is still in the database and where to deal with it.
+ * The full result of an import or merge, grouped by what the user can do
+ * about it. Every row is always shown, including zeros: the dialog is the
+ * record of what the operation produced. The ids, titles and times live in
+ * `data.log`; the "check and repair" panel is where broken rows are handled.
  */
 export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => {
     const copy = FEEDBACK_MESSAGES.setting.importReport;
     const counts = props.summary?.counts;
 
-    const needsAttention = counts
-        ? [
-              counts.cardsOutsideLists > 0
-                  ? copy.cardsOutsideLists(counts.cardsOutsideLists)
-                  : undefined,
-              counts.deadMoves > 0 ? copy.deadMoves(counts.deadMoves) : undefined,
-              counts.danglingSessions > 0
-                  ? copy.danglingSessions(counts.danglingSessions)
-                  : undefined,
-              counts.unknownBoard > 0 ? copy.unknownBoard(counts.unknownBoard) : undefined,
-          ].filter((line): line is string => line !== undefined)
-        : [];
-
     return (
         <AppModal
             open={props.open}
             instant={props.instant}
-            title={copy.title}
+            title={props.operation === 'merge' ? copy.titleMerge : copy.titleImport}
             width={560}
             onCancel={props.onClose}
             footer={
@@ -87,29 +74,27 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => 
                 </Footer>
             }
         >
-            <div>{copy.intro}</div>
+            {counts !== undefined ? (
+                <>
+                    <Group>
+                        <GroupTitle>{copy.needsChecking}</GroupTitle>
+                        <Item>{copy.cardsOutsideLists(counts.cardsOutsideLists)}</Item>
+                        <Item>{copy.deadMoves(counts.deadMoves)}</Item>
+                        <Item>{copy.danglingSessions(counts.danglingSessions)}</Item>
+                    </Group>
 
-            {needsAttention.length > 0 ? (
-                <Group>
-                    <GroupTitle>{copy.needsAttention}</GroupTitle>
-                    {needsAttention.map((label) => (
-                        <Item key={label}>{label}</Item>
-                    ))}
-                </Group>
-            ) : undefined}
+                    <Group>
+                        <GroupTitle>{copy.scattered}</GroupTitle>
+                        <Item>{copy.projectless(counts.projectless)}</Item>
+                        <Item>{copy.unassigned(counts.unassigned)}</Item>
+                    </Group>
 
-            {counts !== undefined && counts.noBoard > 0 ? (
-                <Group>
-                    <GroupTitle>{copy.hint}</GroupTitle>
-                    <Item>{copy.noBoard(counts.noBoard)}</Item>
-                </Group>
-            ) : undefined}
-
-            {counts !== undefined && counts.rehomed > 0 ? (
-                <Group>
-                    <GroupTitle>{copy.rehomed}</GroupTitle>
-                    <Item>{copy.rehomedCards(counts.rehomed)}</Item>
-                </Group>
+                    <Group>
+                        <GroupTitle>{copy.other}</GroupTitle>
+                        <Item>{copy.invalidProject(counts.invalidProject)}</Item>
+                        <Item>{copy.rehomedCards(counts.rehomed)}</Item>
+                    </Group>
+                </>
             ) : undefined}
 
             <Hint>{copy.logHint}</Hint>

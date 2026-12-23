@@ -750,6 +750,9 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
         const [repairInstantClose, setRepairInstantClose] = useState(false);
         const [hoursOpen, setHoursOpen] = useState(false);
         const [importSummary, setImportSummary] = useState<ImportSummary | undefined>();
+        const [importReportOperation, setImportReportOperation] = useState<'import' | 'merge'>(
+            'import'
+        );
         const [importReportOpen, setImportReportOpen] = useState(false);
         /**
          * True only for the close that hands over to the check dialog: two
@@ -1269,19 +1272,27 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
         );
 
         const finishImported = useCallback(
-            async (result: Extract<ImportResult, { status: 'imported' }>, doneMessage: string) => {
+            async (
+                result: Extract<ImportResult, { status: 'imported' }>,
+                doneMessage: string,
+                operation: 'import' | 'merge'
+            ) => {
                 // The operation wrote straight to the database, so the store has to be
                 // re-read; there is nothing to restart for.
                 await reloadDataStore();
                 const { counts } = result.summary;
-                const needsAttention =
+                const hasResult =
                     counts.cardsOutsideLists +
                         counts.deadMoves +
                         counts.danglingSessions +
-                        counts.unknownBoard >
+                        counts.projectless +
+                        counts.unassigned +
+                        counts.invalidProject +
+                        counts.rehomed >
                     0;
-                if (needsAttention) {
+                if (hasResult) {
                     setImportSummary(result.summary);
+                    setImportReportOperation(operation);
                     setImportReportInstantClose(false);
                     setImportReportOpen(true);
                     return;
@@ -1327,7 +1338,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                 showImportIssues(result.issues);
                 return;
             }
-            await finishImported(result, FEEDBACK_MESSAGES.setting.importDone);
+            await finishImported(result, FEEDBACK_MESSAGES.setting.importDone, 'import');
         }, [finishImported, onOpenLogDir, showImportIssues]);
 
         /**
@@ -1415,7 +1426,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                 }
                 setMergeOpen(false);
                 setMergePreview(undefined);
-                await finishImported(result, FEEDBACK_MESSAGES.setting.mergeDone);
+                await finishImported(result, FEEDBACK_MESSAGES.setting.mergeDone, 'merge');
             },
             [finishImported, onOpenLogDir, showImportIssues]
         );
@@ -2400,6 +2411,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                     open={importReportOpen}
                     instant={importReportInstantClose}
                     summary={importSummary}
+                    operation={importReportOperation}
                     onClose={() => setImportReportOpen(false)}
                     onOpenLogDir={onOpenLogDir}
                     onCheckData={() => {

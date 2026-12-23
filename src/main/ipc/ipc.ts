@@ -366,6 +366,9 @@ function logImportCompletion(
         `danglingSessions=${counts.danglingSessions}`,
         `unknownBoard=${counts.unknownBoard}`,
         `noBoard=${counts.noBoard}`,
+        `projectless=${counts.projectless}`,
+        `unassigned=${counts.unassigned}`,
+        `invalidProject=${counts.invalidProject}`,
         `rehomed=${counts.rehomed}`,
     ].join(' ');
     log('data', 'info', `${operation} completed file="${fileName}" bytes=${bytes} ${stats}`);

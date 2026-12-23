@@ -49,7 +49,7 @@ const seed = (): SourceData => ({
         l2: list('l2', ['c2', 'c4']),
     },
     cards: {
-        c1: card('c1', ['s1', 'goneSession'], 0.25),
+        c1: card('c1', ['s1', 's4', 'goneSession'], 0.25),
         c2: card('c2', ['goneSession']),
         c3: card('c3'),
         c4: card('c4'),
@@ -62,6 +62,8 @@ const seed = (): SourceData => ({
         record('s1'),
         record('s2', { boardId: 'goneBoard' }),
         record('s3', { boardId: undefined }),
+        record('s4', { boardId: 'goneBoard' }),
+        record('s5'),
     ],
 });
 
@@ -78,8 +80,13 @@ describe('import summary', () => {
             // Only c1 is inside a live list; the orphan cards are handled when
             // they are restored or deleted.
             danglingSessions: 1,
-            unknownBoard: 1,
+            unknownBoard: 2,
             noBoard: 1,
+            // s5 has a live board and no card; s2/s3 are card-less and
+            // projectless; s4 is on a card but its board is gone.
+            unassigned: 1,
+            projectless: 2,
+            invalidProject: 1,
             rehomed: 1,
         });
     });
@@ -105,11 +112,22 @@ describe('import summary', () => {
             'card=c1 title="c1" session=goneSession',
         ]);
 
-        expect(byTitle.get('unknown projects - deleted board (1)')?.lines).toEqual([
+        expect(byTitle.get('unknown projects - deleted board (2)')?.lines).toEqual([
             'session=s2 board=goneBoard start=T1700000000000 spent=0.25h apps=1',
+            'session=s4 board=goneBoard start=T1700000000000 spent=0.25h apps=1',
         ]);
         expect(byTitle.get('unknown projects - no project (1)')?.lines).toEqual([
             'session=s3 start=T1700000000000 spent=0.25h apps=1',
+        ]);
+        expect(byTitle.get('unassigned sessions (1)')?.lines).toEqual([
+            'session=s5 board=b1 start=T1700000000000 spent=0.25h apps=1',
+        ]);
+        expect(byTitle.get('projectless sessions (2)')?.lines).toEqual([
+            'session=s2 board=goneBoard start=T1700000000000 spent=0.25h apps=1',
+            'session=s3 start=T1700000000000 spent=0.25h apps=1',
+        ]);
+        expect(byTitle.get('invalid project sessions (1)')?.lines).toEqual([
+            'session=s4 board=goneBoard start=T1700000000000 spent=0.25h apps=1',
         ]);
         expect(byTitle.get('cards rehomed by move records (1)')?.lines).toEqual([
             'card=c3 title="c3" list=l1 by=move',
@@ -136,6 +154,23 @@ describe('import summary', () => {
         expect(shown).toBeLessThan(data.move.length);
         expect(moves?.title).toBe(`dead move records (501, showing ${shown})`);
         expect(moves?.more).toBe(data.move.length - shown);
+    });
+
+    it('counts records on orphan cards as assigned and treats an empty boardId as missing', () => {
+        const data: SourceData = {
+            boards: { b1: board('b1', ['l1']) },
+            lists: { l1: list('l1', []), l2: list('l2', ['orphan']) },
+            cards: { orphan: card('orphan', ['s1', 's2']) },
+            move: [],
+            records: [record('s1', { boardId: '' }), record('s2')],
+        };
+
+        const summary = analyzeImport(data, []);
+
+        expect(summary.counts.noBoard).toBe(1);
+        expect(summary.counts.invalidProject).toBe(1);
+        expect(summary.counts.projectless).toBe(0);
+        expect(summary.counts.unassigned).toBe(0);
     });
 
     it('omits groups with nothing to report', () => {

@@ -10,18 +10,22 @@ const summary = (over: Partial<ImportSummary['counts']> = {}): ImportSummary => 
         danglingSessions: 0,
         unknownBoard: 0,
         noBoard: 0,
+        unassigned: 0,
+        projectless: 0,
+        invalidProject: 0,
         rehomed: 0,
         ...over,
     },
 });
 
-const renderDialog = (value: ImportSummary) => {
+const renderDialog = (value: ImportSummary, operation: 'import' | 'merge' = 'import') => {
     const onClose = jest.fn();
     const onOpenLogDir = jest.fn();
     const onCheckData = jest.fn();
     render(
         <ImportReportDialog
             open
+            operation={operation}
             summary={value}
             onClose={onClose}
             onOpenLogDir={onOpenLogDir}
@@ -32,33 +36,37 @@ const renderDialog = (value: ImportSummary) => {
 };
 
 describe('ImportReportDialog', () => {
-    it('groups the counts by what the user can do', () => {
+    it('shows every result row in its group, including zeros', () => {
         renderDialog(
             summary({
                 cardsOutsideLists: 12,
-                deadMoves: 4,
-                danglingSessions: 2,
-                unknownBoard: 5,
-                noBoard: 32,
-                rehomed: 6,
+                deadMoves: 2,
+                danglingSessions: 3,
+                unassigned: 5,
+                projectless: 6,
+                invalidProject: 1,
+                rehomed: 7,
             })
         );
 
-        expect(screen.getByText(/12 cards not in any list/)).toBeTruthy();
-        expect(screen.getByText(/4 move records pointing at missing cards/)).toBeTruthy();
-        expect(screen.getByText(/2 cards referencing missing pomodoros/)).toBeTruthy();
-        expect(screen.getByText(/5 pomodoros whose project was deleted/)).toBeTruthy();
-        expect(screen.getByText(/32 pomodoros without a project/)).toBeTruthy();
-        expect(screen.getByText(/6 cards put back into a list/)).toBeTruthy();
+        expect(screen.getByText('Cards not in any list: 12')).toBeTruthy();
+        expect(screen.getByText('Move records pointing to missing cards: 2')).toBeTruthy();
+        expect(screen.getByText('Cards referencing missing pomodoros: 3')).toBeTruthy();
+        expect(screen.getByText('Pomodoros without a project: 6')).toBeTruthy();
+        expect(screen.getByText('Unassigned pomodoros: 5')).toBeTruthy();
+        expect(screen.getByText('Pomodoros on a card with an invalid project: 1')).toBeTruthy();
+        expect(screen.getByText('Cards put back automatically: 7')).toBeTruthy();
     });
 
-    it('hides empty groups', () => {
-        renderDialog(summary({ deadMoves: 1 }));
+    it('keeps zero rows visible and shows only the requested title', () => {
+        renderDialog(summary(), 'merge');
 
-        expect(screen.getByText(/1 move record pointing/)).toBeTruthy();
-        expect(screen.queryByText(/not in any list/)).toBeNull();
-        expect(screen.queryByText(/without a project/)).toBeNull();
-        expect(screen.queryByText(/put back into a list/)).toBeNull();
+        expect(screen.getByRole('dialog', { name: 'Merge complete' })).toBeTruthy();
+        expect(screen.queryByRole('dialog', { name: 'Import complete' })).toBeNull();
+        expect(screen.getByText('Cards not in any list: 0')).toBeTruthy();
+        expect(screen.getByText('Unassigned pomodoros: 0')).toBeTruthy();
+        expect(screen.getByText('Cards put back automatically: 0')).toBeTruthy();
+        expect(screen.getByText('Loose pomodoros — manage them on the Kanban page')).toBeTruthy();
     });
 
     it('offers the log folder, the data check and done', () => {

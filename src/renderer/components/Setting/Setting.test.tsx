@@ -626,6 +626,9 @@ describe('import of a usable file', () => {
             danglingSessions: 0,
             unknownBoard: 0,
             noBoard: 0,
+            unassigned: 0,
+            projectless: 0,
+            invalidProject: 0,
             rehomed: 0,
             ...over,
         },
@@ -659,7 +662,26 @@ describe('import of a usable file', () => {
 
         expect(mockReloadData).toHaveBeenCalledTimes(1);
         const report = screen.getByRole('dialog', { name: 'Import complete' });
-        expect(within(report).getByText('12 cards not in any list')).toBeTruthy();
+        expect(within(report).getByText('Cards not in any list: 12')).toBeTruthy();
+    });
+
+    it.each([
+        ['Unassigned pomodoros: 2', { unassigned: 2 }],
+        ['Pomodoros without a project: 2', { projectless: 2 }],
+        ['Pomodoros on a card with an invalid project: 2', { invalidProject: 2 }],
+        ['Cards put back automatically: 2', { rehomed: 2 }],
+    ])('opens the report when the import produced %s', async (label, over) => {
+        importData.mockResolvedValue({
+            status: 'imported',
+            summary: summary(over),
+            meta: {},
+        });
+        await mount();
+
+        await click('Import Data');
+
+        const report = screen.getByRole('dialog', { name: 'Import complete' });
+        expect(within(report).getByText(label)).toBeTruthy();
     });
 
     it('goes straight to the data check from the report', async () => {
@@ -696,14 +718,18 @@ describe('import of a usable file', () => {
 });
 
 describe('replace import and guided merge', () => {
-    const summary = () => ({
+    const summary = (over: Partial<Record<string, number>> = {}) => ({
         counts: {
             cardsOutsideLists: 0,
             deadMoves: 0,
             danglingSessions: 0,
             unknownBoard: 0,
             noBoard: 0,
+            unassigned: 0,
+            projectless: 0,
+            invalidProject: 0,
             rehomed: 0,
+            ...over,
         },
     });
 
@@ -773,6 +799,40 @@ describe('replace import and guided merge', () => {
         );
         await waitFor(() => expect(mockReloadData).toHaveBeenCalledTimes(1));
         expect(mockToast.mock.calls[0][0].content).toBe('Data merged');
+    });
+
+    it('shows the merge title when a completed merge produced a report', async () => {
+        previewMergeData.mockResolvedValue({
+            status: 'ready',
+            token: 'merge-token',
+            meta: {},
+            preview: { conflicts: [], optional: [] },
+        });
+        applyMergeData.mockResolvedValue({
+            status: 'imported',
+            summary: summary({ unassigned: 2 }),
+            meta: {},
+        });
+        await mount();
+
+        await click('Merge Data');
+
+        const dialog = await screen.findByRole('dialog', { name: 'Resolve merge conflicts' });
+        await act(async () => {
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Merge' }));
+            await Promise.resolve();
+        });
+
+        expect(mockReloadData).toHaveBeenCalledTimes(1);
+        // The closed merge dialog stays in the DOM during its exit motion and
+        // shares the generated title id, so match the visible report by text.
+        await waitFor(() => expect(screen.getByText('Merge complete')).toBeTruthy());
+        const report = screen
+            .getAllByRole('dialog')
+            .find((dialog) => within(dialog).queryByText('Merge complete') !== null);
+        expect(report).toBeTruthy();
+        expect(within(report as HTMLElement).getByText('Unassigned pomodoros: 2')).toBeTruthy();
+        expect(within(report as HTMLElement).queryByText('Import complete')).toBeNull();
     });
 
     it('lets the user skip imported-only groups and sends those choices', async () => {

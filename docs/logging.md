@@ -59,7 +59,7 @@ $env:POMODORO_LOG_LEVEL = 'debug'; pnpm start:prod
     ...
 ```
 
-导入成功时写一行结果计数（`records=`、`cards=`、`lists=`、`boards=`、`move=`、`warnings=`），后面跟着合并警告（如果有）。
+导入成功时写一行结果计数（`records=`、`move=`、`cards=`、`lists=`、`boards=`、`orphanCards=`、`deadMoves=`、`danglingSessions=`、`unknownBoard=`、`noBoard=`、`projectless=`、`unassigned=`、`invalidProject=`、`rehomed=`），后面跟各类明细分组（不为空的组才写）。
 
 ## 向用户索要日志
 

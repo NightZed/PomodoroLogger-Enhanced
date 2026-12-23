@@ -120,7 +120,7 @@ describe('AppHoursCalibrationDialog', () => {
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('treats a completely calibrated database as empty', async () => {
+    it('treats a completely calibrated database as clean and lists every group', async () => {
         const empty: SessionHoursReport = {
             over: { total: 0, totalDeltaSeconds: 0, preview: [] },
             under: { total: 0, totalDeltaSeconds: 0, preview: [] },
@@ -131,6 +131,57 @@ describe('AppHoursCalibrationDialog', () => {
         await flushScan();
 
         expect(await screen.findByText(/already adds up/i)).toBeTruthy();
+        expect(screen.getByText('App time exceeds the total (0)')).toBeTruthy();
+        expect(screen.getByText('App time falls short of the total (0)')).toBeTruthy();
+        expect(screen.getByText('No app breakdown (0)')).toBeTruthy();
+        expect(screen.queryByText(/no longer adds up/)).toBeNull();
+        expect(screen.queryByText(/Together they add/)).toBeNull();
+        expect(screen.queryByText(/cannot be attributed/)).toBeNull();
+        expect(screen.queryByRole('checkbox')).toBeNull();
+        expect(screen.getAllByRole('separator')).toHaveLength(3);
+    });
+
+    it('shows the missing-only summary and still lists the clean groups', async () => {
+        const missingOnly: SessionHoursReport = {
+            over: { total: 0, totalDeltaSeconds: 0, preview: [] },
+            under: { total: 0, totalDeltaSeconds: 0, preview: [] },
+            missing: {
+                total: 2,
+                totalDeltaSeconds: 7200,
+                preview: [entry('s4', 4000, 1, 0, 3600), entry('s5', 5000, 1, 0, 3600)],
+            },
+        };
+        renderDialog(missingOnly);
+        await flushScan();
+
+        expect(
+            await screen.findByText('App time adds up, but 2 pomodoros have no app breakdown')
+        ).toBeTruthy();
+        expect(screen.getByText('App time exceeds the total (0)')).toBeTruthy();
+        expect(screen.getByText('App time falls short of the total (0)')).toBeTruthy();
+        expect(screen.getByText('No app breakdown (2)')).toBeTruthy();
+        expect(screen.queryByText(/no longer adds up/)).toBeNull();
+        expect(screen.queryByText(/Together they add/)).toBeNull();
+        expect(screen.queryByRole('checkbox')).toBeNull();
+        expect(screen.getAllByRole('separator')).toHaveLength(3);
+    });
+
+    it('uses the singular summary when only one pomodoro has no app breakdown', async () => {
+        const missingOnly: SessionHoursReport = {
+            over: { total: 0, totalDeltaSeconds: 0, preview: [] },
+            under: { total: 0, totalDeltaSeconds: 0, preview: [] },
+            missing: {
+                total: 1,
+                totalDeltaSeconds: 3600,
+                preview: [entry('s4', 4000, 1, 0, 3600)],
+            },
+        };
+        renderDialog(missingOnly);
+        await flushScan();
+
+        expect(
+            await screen.findByText('App time adds up, but 1 pomodoro has no app breakdown')
+        ).toBeTruthy();
     });
 
     it('shows the reading status in the dialog while the scan is pending', async () => {

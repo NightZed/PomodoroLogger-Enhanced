@@ -69,6 +69,33 @@ const Note = styled.p`
     color: var(--pl-text-secondary);
 `;
 
+/** Conclusion shown above the checklist when every checked group is clean. */
+const StatusLine = styled.p`
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: var(--pl-text-secondary);
+`;
+
+/** Note text with an action button on the right, on the same line. */
+const NoteRow = styled.div`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+
+    & > p {
+        margin: 0;
+    }
+`;
+
+/** Separates one checked group from the next. */
+const SectionDivider = styled.hr`
+    margin: 12px 0 0;
+    border: 0;
+    border-top: 1px solid var(--pl-border);
+`;
+
 const Row = styled.div`
     display: flex;
     align-items: flex-start;
@@ -410,13 +437,14 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
 
     const appHoursCount = (report.appHours?.over ?? 0) + (report.appHours?.under ?? 0);
 
-    const hasAnyIssue =
+    const hasRepairIssues =
         report.detachedCards.length > 0 ||
         report.orphanCards.length > 0 ||
         report.lists.length > 0 ||
         report.moves.total > 0 ||
-        report.dangling.length > 0 ||
-        appHoursCount > 0;
+        report.dangling.length > 0;
+
+    const isClean = !hasRepairIssues && appHoursCount === 0;
 
     const runRepair = async (payload: DataRepairPayload): Promise<DataRepairResult | undefined> => {
         setBusy(true);
@@ -545,71 +573,83 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
         >
             {props.loading ? (
                 <Empty role="status">{t('dataRepair.loading')}</Empty>
-            ) : !hasAnyIssue ? (
-                <Empty role="status">{t('dataRepair.empty')}</Empty>
             ) : (
                 <Scroller>
-                    <Note>{t('dataRepair.intro')}</Note>
+                    {isClean ? (
+                        <StatusLine role="status">{t('dataRepair.empty')}</StatusLine>
+                    ) : undefined}
 
+                    {hasRepairIssues ? <Note>{t('dataRepair.intro')}</Note> : undefined}
+
+                    {/* The app-hours-only state has neither a summary nor an intro above the checklist. */}
+                    {isClean || hasRepairIssues ? <SectionDivider /> : undefined}
+
+                    <GroupHeader>
+                        <GroupTitle>{t('dataRepair.appHoursMismatch', appHoursCount)}</GroupTitle>
+                    </GroupHeader>
                     {appHoursCount > 0 ? (
-                        <>
-                            <Note style={{ marginTop: 8 }}>
-                                {t('dataRepair.appHoursNote', appHoursCount)}
-                            </Note>
+                        <NoteRow>
+                            <Note>{t('dataRepair.appHoursNote', appHoursCount)}</Note>
                             {props.onOpenAppHours ? (
                                 <Button size="small" onClick={props.onOpenAppHours}>
                                     {t('dataRepair.appHoursOpen')}
                                 </Button>
                             ) : undefined}
-                        </>
+                        </NoteRow>
                     ) : undefined}
 
-                    {report.detachedCards.length > 0 || report.orphanCards.length > 0 ? (
+                    <SectionDivider />
+
+                    <GroupHeader>
+                        <GroupTitle>{t('dataRepair.cards')}</GroupTitle>
+                        {report.detachedCards.length > 0 || report.orphanCards.length > 0 ? (
+                            <Button
+                                size="small"
+                                disabled={selectedCardCount === 0 || busy}
+                                onClick={() => setRestoreIds(selectedCardIds)}
+                            >
+                                {t('dataRepair.restoreSelected', selectedCardCount)}
+                            </Button>
+                        ) : undefined}
+                    </GroupHeader>
+                    {report.detachedCards.length > 0 ? (
                         <>
-                            <GroupHeader style={{ marginTop: 8 }}>
-                                <GroupTitle>{t('dataRepair.cards')}</GroupTitle>
-                                <Button
-                                    size="small"
-                                    disabled={selectedCardCount === 0 || busy}
-                                    onClick={() => setRestoreIds(selectedCardIds)}
-                                >
-                                    {t('dataRepair.restoreSelected', selectedCardCount)}
-                                </Button>
-                            </GroupHeader>
-                            {report.detachedCards.length > 0 ? (
-                                <>
-                                    {groupHeader(
-                                        t('dataRepair.detachedGroup', report.detachedCards.length),
-                                        detachedKeys
-                                    )}
-                                    {cardRows('detached', report.detachedCards)}
-                                </>
-                            ) : undefined}
-                            {report.orphanCards.length > 0 ? (
-                                <>
-                                    <SubTitle>
-                                        {t('dataRepair.orphanGroup', report.orphanCards.length)}
-                                    </SubTitle>
-                                    <Checkbox
-                                        checked={
-                                            orphanKeys.length > 0 &&
-                                            orphanKeys.every((key) => selected.has(key))
-                                        }
-                                        indeterminate={
-                                            orphanKeys.some((key) => selected.has(key)) &&
-                                            !orphanKeys.every((key) => selected.has(key))
-                                        }
-                                        onChange={(event) =>
-                                            toggleAll(orphanKeys, event.target.checked)
-                                        }
-                                    >
-                                        {t('dataRepair.selectAll')}
-                                    </Checkbox>
-                                    {cardRows('orphan', report.orphanCards)}
-                                </>
-                            ) : undefined}
+                            {groupHeader(
+                                t('dataRepair.detachedGroup', report.detachedCards.length),
+                                detachedKeys
+                            )}
+                            {cardRows('detached', report.detachedCards)}
                         </>
-                    ) : undefined}
+                    ) : (
+                        <GroupHeader>
+                            <GroupTitle>{t('dataRepair.detachedGroup', 0)}</GroupTitle>
+                        </GroupHeader>
+                    )}
+                    {report.orphanCards.length > 0 ? (
+                        <>
+                            <SubTitle>
+                                {t('dataRepair.orphanGroup', report.orphanCards.length)}
+                            </SubTitle>
+                            <Checkbox
+                                checked={
+                                    orphanKeys.length > 0 &&
+                                    orphanKeys.every((key) => selected.has(key))
+                                }
+                                indeterminate={
+                                    orphanKeys.some((key) => selected.has(key)) &&
+                                    !orphanKeys.every((key) => selected.has(key))
+                                }
+                                onChange={(event) => toggleAll(orphanKeys, event.target.checked)}
+                            >
+                                {t('dataRepair.selectAll')}
+                            </Checkbox>
+                            {cardRows('orphan', report.orphanCards)}
+                        </>
+                    ) : (
+                        <SubTitle>{t('dataRepair.orphanGroup', 0)}</SubTitle>
+                    )}
+
+                    <SectionDivider />
 
                     {report.lists.length > 0 ? (
                         <>
@@ -629,14 +669,26 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                             ))}
                             {showAllButton('lists', report.lists.length)}
                         </>
-                    ) : undefined}
+                    ) : (
+                        <GroupHeader>
+                            <GroupTitle>{t('dataRepair.lists', 0)}</GroupTitle>
+                        </GroupHeader>
+                    )}
+
+                    <SectionDivider />
 
                     {report.moves.total > 0 ? (
                         <>
                             {groupHeader(t('dataRepair.moves', report.moves.total), moveKeys)}
                             <Note>{t('dataRepair.movesNote', report.moves.cardCount)}</Note>
                         </>
-                    ) : undefined}
+                    ) : (
+                        <GroupHeader>
+                            <GroupTitle>{t('dataRepair.moves', 0)}</GroupTitle>
+                        </GroupHeader>
+                    )}
+
+                    <SectionDivider />
 
                     {report.dangling.length > 0 ? (
                         <>
@@ -662,7 +714,11 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                             ))}
                             {showAllButton('dangling', report.dangling.length)}
                         </>
-                    ) : undefined}
+                    ) : (
+                        <GroupHeader>
+                            <GroupTitle>{t('dataRepair.dangling', 0)}</GroupTitle>
+                        </GroupHeader>
+                    )}
                 </Scroller>
             )}
 

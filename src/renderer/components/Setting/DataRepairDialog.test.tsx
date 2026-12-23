@@ -146,9 +146,60 @@ describe('DataRepairDialog', () => {
 
         renderDialog(onlyHours, { onOpenAppHours });
 
-        expect(screen.getByText(/15 more pomodoros have app hours/)).toBeTruthy();
+        expect(screen.getByText('App hours mismatch (15)')).toBeTruthy();
+        expect(screen.getByText(/15 pomodoros have app hours/)).toBeTruthy();
+        expect(screen.queryByText('Nothing to fix')).toBeNull();
+        expect(screen.queryByText(/Pick what to fix/)).toBeNull();
+        // No summary or intro above the checklist, so only the four group dividers remain.
+        expect(screen.getAllByRole('separator')).toHaveLength(4);
         fireEvent.click(screen.getByRole('button', { name: 'Calibrate app hours' }));
         expect(onOpenAppHours).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the Cards heading and restore action when only orphan cards need attention', () => {
+        renderDialog({
+            detachedCards: [],
+            orphanCards: [{ _id: 'c2', title: '旧草稿', spentHours: 0, sessionCount: 0 }],
+            lists: [],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [],
+            appHours: { over: 0, under: 0 },
+        });
+
+        expect(screen.getByText('Cards')).toBeTruthy();
+        expect(screen.getByText('From deleted boards / lists (0)')).toBeTruthy();
+        expect(screen.getByText('Not in any list (1)')).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Restore selected (0)' })).toBeTruthy();
+        expect(screen.getAllByRole('checkbox', { name: 'Select all' })).toHaveLength(1);
+        expect(screen.queryByText('Nothing to fix')).toBeNull();
+    });
+
+    it('lists empty groups as titles only while other groups need attention', () => {
+        renderDialog({
+            detachedCards: [
+                { _id: 'c1', title: 'Card', spentHours: 0, sessionCount: 0, listTitle: 'Old' },
+            ],
+            orphanCards: [],
+            lists: [],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [],
+            appHours: { over: 0, under: 0 },
+        });
+
+        expect(screen.getByText('App hours mismatch (0)')).toBeTruthy();
+        expect(screen.getByText('Not in any list (0)')).toBeTruthy();
+        expect(screen.getByText('Lists (0)')).toBeTruthy();
+        expect(screen.getByText('Move records (0)')).toBeTruthy();
+        expect(screen.getByText('Dangling references (0)')).toBeTruthy();
+        expect(screen.queryByText('Nothing to fix')).toBeNull();
+        expect(screen.getByText(/Pick what to fix/)).toBeTruthy();
+        // Zero groups keep only their title: no explanation and no action.
+        expect(screen.queryByText(/The board they belonged to is gone/)).toBeNull();
+        expect(screen.queryByText(/have app hours that do not add up/)).toBeNull();
+        expect(screen.queryByText(/They involve/)).toBeNull();
+        expect(screen.queryByText(/Repairing removes only/)).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Calibrate app hours' })).toBeNull();
+        expect(screen.getAllByRole('checkbox', { name: 'Select all' })).toHaveLength(1);
     });
 
     it('shows the counts before touching anything', async () => {
@@ -361,16 +412,33 @@ describe('DataRepairDialog', () => {
         expect(screen.getByText('0 selected')).toBeTruthy();
     });
 
-    it('shows the empty state when the rescan finds nothing', () => {
+    it('shows the summary and every checked group when the rescan finds nothing', () => {
         renderDialog({
             detachedCards: [],
             orphanCards: [],
             lists: [],
             moves: { total: 0, cardCount: 0 },
             dangling: [],
+            appHours: { over: 0, under: 0 },
         });
 
         expect(screen.getByText('Nothing to fix')).toBeTruthy();
+        for (const title of [
+            'App hours mismatch (0)',
+            'Cards',
+            'From deleted boards / lists (0)',
+            'Not in any list (0)',
+            'Lists (0)',
+            'Move records (0)',
+            'Dangling references (0)',
+        ]) {
+            expect(screen.getByText(title)).toBeTruthy();
+        }
+        expect(screen.queryByText(/Pick what to fix/)).toBeNull();
+        expect(screen.queryByRole('checkbox')).toBeNull();
+        expect(screen.queryByRole('button', { name: /Restore selected/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Calibrate app hours' })).toBeNull();
+        expect(screen.getAllByRole('separator')).toHaveLength(5);
     });
 
     // The scan cannot be cancelled from the page, so closing the dialog while

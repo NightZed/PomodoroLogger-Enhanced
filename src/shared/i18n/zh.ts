@@ -567,7 +567,8 @@ export const zh: CatalogShape<typeof en> = {
         confirmRefs: (count: number): string => `引用 ${count} 处`,
         confirmNote: '删除不可撤销；番茄不受影响。',
         confirmOk: '确认处理',
-        appHoursNote: (count: number): string => `另有 ${count} 个番茄的应用时长与总时长不一致。`,
+        appHoursMismatch: (count: number): string => `应用时长不一致（${count}）`,
+        appHoursNote: (count: number): string => `有 ${count} 个番茄的应用时长与总时长不一致。`,
         appHoursOpen: '去校准',
         done: (cards: number, lists: number, moves: number, refs: number): string =>
             `已删除 ${cards} 张卡片、${lists} 个列表、${moves} 条移动记录，修复 ${refs} 处引用`,
@@ -590,6 +591,8 @@ export const zh: CatalogShape<typeof en> = {
         missing: (count: number): string => `没有应用明细（${count}）`,
         missingNote: (duration: string): string =>
             `有 ${duration} 的番茄时长无法归到任何应用。这些番茄不会被改动。`,
+        missingSummary: (count: number): string =>
+            `应用时长均已对得上，另有 ${count} 个番茄没有应用明细`,
         sessionTotal: '总时长',
         appTotal: '应用',
         deltaMore: '多出',

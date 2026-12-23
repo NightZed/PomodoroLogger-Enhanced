@@ -607,8 +607,9 @@ export const en = {
             `${count} ${plural(count, 'reference', 'references')}`,
         confirmNote: 'Deleting cannot be undone. Pomodoros are not deleted.',
         confirmOk: 'Apply',
+        appHoursMismatch: (count: number): string => `App hours mismatch (${count})`,
         appHoursNote: (count: number): string =>
-            `${count} more ${plural(count, 'pomodoro', 'pomodoros')} have app hours that ` +
+            `${count} ${plural(count, 'pomodoro', 'pomodoros')} have app hours that ` +
             'do not add up to their total.',
         appHoursOpen: 'Calibrate app hours',
         done: (cards: number, lists: number, moves: number, refs: number): string =>
@@ -639,6 +640,9 @@ export const en = {
         missing: (count: number): string => `No app breakdown (${count})`,
         missingNote: (duration: string): string =>
             `${duration} of pomodoro time cannot be attributed to any app. These are left untouched.`,
+        missingSummary: (count: number): string =>
+            `App time adds up, but ${count} ${plural(count, 'pomodoro', 'pomodoros')} ` +
+            `${count === 1 ? 'has' : 'have'} no app breakdown`,
         sessionTotal: 'Total',
         appTotal: 'Apps',
         deltaMore: 'more',

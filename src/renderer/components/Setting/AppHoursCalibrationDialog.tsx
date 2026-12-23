@@ -40,6 +40,20 @@ const Note = styled.p`
     color: var(--pl-text-secondary);
 `;
 
+/** Conclusion shown at the top of the checklist. */
+const StatusLine = styled.p`
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: var(--pl-text-secondary);
+`;
+
+/** Separates one checked group from the next. */
+const SectionDivider = styled.hr`
+    margin: 12px 0 0;
+    border: 0;
+    border-top: 1px solid var(--pl-border);
+`;
+
 const Row = styled.div`
     display: flex;
     align-items: flex-start;
@@ -313,20 +327,26 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
                         ? t('appHours.over', data.total)
                         : t('appHours.under', data.total)}
                 </GroupTitle>
-                <Checkbox
-                    checked={selection[kind]}
-                    disabled={data.total === 0 || busy}
-                    onChange={(event) => toggle(kind, event.target.checked)}
-                >
-                    {t('appHours.selectGroup')}
-                </Checkbox>
+                {data.total > 0 ? (
+                    <Checkbox
+                        checked={selection[kind]}
+                        disabled={busy}
+                        onChange={(event) => toggle(kind, event.target.checked)}
+                    >
+                        {t('appHours.selectGroup')}
+                    </Checkbox>
+                ) : undefined}
             </GroupHeader>
-            <Note>
-                {kind === 'over'
-                    ? t('appHours.overNote', formatDuration(data.totalDeltaSeconds, t))
-                    : t('appHours.underNote', formatDuration(data.totalDeltaSeconds, t))}
-            </Note>
-            {rows(data.preview, kind)}
+            {data.total > 0 ? (
+                <>
+                    <Note>
+                        {kind === 'over'
+                            ? t('appHours.overNote', formatDuration(data.totalDeltaSeconds, t))
+                            : t('appHours.underNote', formatDuration(data.totalDeltaSeconds, t))}
+                    </Note>
+                    {rows(data.preview, kind)}
+                </>
+            ) : undefined}
         </>
     );
 
@@ -369,20 +389,28 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
                 <Empty role="status">{t('appHours.loading')}</Empty>
             ) : failed ? (
                 <Empty role="alert">{t('appHours.scanFailed')}</Empty>
-            ) : isEmpty ? (
-                <Empty role="status">{t('appHours.empty')}</Empty>
             ) : (
                 <Scroller>
-                    <Note>{t('appHours.intro')}</Note>
+                    {isEmpty ? (
+                        <StatusLine role="status">{t('appHours.empty')}</StatusLine>
+                    ) : value.over.total === 0 && value.under.total === 0 ? (
+                        <StatusLine role="status">
+                            {t('appHours.missingSummary', value.missing.total)}
+                        </StatusLine>
+                    ) : undefined}
+                    {value.over.total > 0 || value.under.total > 0 ? (
+                        <Note>{t('appHours.intro')}</Note>
+                    ) : undefined}
+                    <SectionDivider />
                     {group('over', value.over)}
+                    <SectionDivider />
                     {group('under', value.under)}
+                    <SectionDivider />
+                    <GroupHeader>
+                        <GroupTitle>{t('appHours.missing', value.missing.total)}</GroupTitle>
+                    </GroupHeader>
                     {value.missing.total > 0 ? (
                         <>
-                            <GroupHeader>
-                                <GroupTitle>
-                                    {t('appHours.missing', value.missing.total)}
-                                </GroupTitle>
-                            </GroupHeader>
                             <Note>
                                 {t(
                                     'appHours.missingNote',

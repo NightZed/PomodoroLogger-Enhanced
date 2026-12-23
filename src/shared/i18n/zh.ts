@@ -544,6 +544,24 @@ export const zh: CatalogShape<typeof en> = {
             `列表「${owner}」有 ${count} 处无效的卡片引用`,
         danglingCardSessions: (owner: string, count: number): string =>
             `卡片「${owner}」有 ${count} 处无效的番茄引用`,
+        invalidBoardSessions: (count: number): string => `看板无效的番茄（${count}）`,
+        invalidBoardFixable: (count: number): string => `可自动修复（${count}）`,
+        invalidBoardBlocked: (count: number): string => `需先处理卡片（${count}）`,
+        invalidBoardBlockedNote:
+            '这些番茄的卡片不在任何有效列表里，或多张卡片属于不同看板。恢复卡片时会一并归位；删除卡片后番茄会变成无看板，可在看板总览中处理。',
+        invalidBoardFixableRow: (
+            id: string,
+            time: string,
+            boardName: string,
+            boardId: string
+        ): string => `${id} ${time} → ${boardName} ${boardId}`,
+        invalidBoardBlockedRow: (id: string, time: string, cards: string, reason: string): string =>
+            `${id} ${time} → ${cards}（${reason}）`,
+        invalidBoardCard: (title: string, id: string): string => `卡片「${title}」${id}`,
+        invalidBoardCardJoin: '、',
+        invalidBoardReasonDetached: '来自已删除的看板 / 列表',
+        invalidBoardReasonOrphan: '不属于任何列表',
+        invalidBoardReasonAmbiguous: '多张卡片属于不同看板',
         selectAll: '全选',
         restore: '恢复',
         restoreSelected: (count: number): string => `恢复选中 (${count})`,
@@ -565,13 +583,21 @@ export const zh: CatalogShape<typeof en> = {
         confirmLists: (count: number): string => `列表 ${count} 个`,
         confirmMoves: (count: number): string => `移动记录 ${count} 条`,
         confirmRefs: (count: number): string => `引用 ${count} 处`,
-        confirmNote: '删除不可撤销；番茄不受影响。',
+        confirmBoardSessions: (count: number): string => `看板无效的番茄 ${count} 个`,
+        confirmNote: '删除不可撤销；番茄不会被删除。',
         confirmOk: '确认处理',
         appHoursMismatch: (count: number): string => `应用时长不一致（${count}）`,
         appHoursNote: (count: number): string => `有 ${count} 个番茄的应用时长与总时长不一致。`,
         appHoursOpen: '去校准',
-        done: (cards: number, lists: number, moves: number, refs: number): string =>
-            `已删除 ${cards} 张卡片、${lists} 个列表、${moves} 条移动记录，修复 ${refs} 处引用`,
+        done: (
+            cards: number,
+            lists: number,
+            moves: number,
+            refs: number,
+            fixedBoardSessions: number
+        ): string =>
+            `已删除 ${cards} 张卡片、${lists} 个列表、${moves} 条移动记录，修复 ${refs} 处引用` +
+            (fixedBoardSessions > 0 ? `，修复 ${fixedBoardSessions} 个番茄的看板` : ''),
         failed: '数据修复失败',
         failedDetail: (detail: string): string => `数据未能修复：${detail}`,
     },

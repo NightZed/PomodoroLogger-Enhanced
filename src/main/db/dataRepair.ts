@@ -1,14 +1,18 @@
 import { DBs, loadDBs, runInTransaction } from './index';
 import type { SqliteRepository } from './repository';
 import { scanSessionHours } from './sessionHours';
+import { roundHours } from '../../shared/hours';
 import type { Card, KanbanBoard, List, MoveInfo } from '../../renderer/components/Kanban/type';
 import type {
+    BlockedInvalidBoardSession,
     CardIssue,
     DanglingRefId,
     DanglingRefIssue,
     DataIssuesReport,
     DataRepairPayload,
     DataRepairResult,
+    FixableInvalidBoardSession,
+    InvalidBoardSessionsReport,
 } from '../../shared/dataRepair';
 
 const loadRepos = async () => {
@@ -35,6 +39,11 @@ type CardRow = Pick<Card, '_id' | 'title' | 'sessionIds'> & {
 type ListRow = Pick<List, '_id' | 'title' | 'cards'>;
 type BoardRow = Pick<KanbanBoard, '_id' | 'name' | 'lists'>;
 type MoveRefs = Pick<MoveInfo, 'cardId' | 'fromListId' | 'toListId'>;
+type SessionBoardRow = {
+    _id: string;
+    boardId?: string | null;
+    startTime?: number;
+};
 
 const toIssue = (card: CardRow): CardIssue => ({
     _id: card._id,
@@ -89,6 +98,51 @@ const collectInvalid = (
 
 const byHoursThenTitle = (a: CardIssue, b: CardIssue): number =>
     b.spentHours - a.spentHours || a.title.localeCompare(b.title);
+
+/**
+ * Which live board each card sits on, through `board -> lists -> cards`. A card
+ * named by no list, or only by an orphan list, has no entry.
+ */
+const liveBoardsByCard = (
+    boards: { _id: string; lists?: string[] }[],
+    lists: { _id: string; cards?: string[] }[]
+): Map<string, Set<string>> => {
+    const boardOfList = new Map<string, string>();
+    for (const board of boards) {
+        for (const listId of board.lists ?? []) {
+            if (!boardOfList.has(listId)) {
+                boardOfList.set(listId, board._id);
+            }
+        }
+    }
+    const byCard = new Map<string, Set<string>>();
+    for (const list of lists) {
+        const boardId = boardOfList.get(list._id);
+        if (boardId === undefined) {
+            continue;
+        }
+        for (const cardId of list.cards ?? []) {
+            const set = byCard.get(cardId) ?? new Set<string>();
+            set.add(boardId);
+            byCard.set(cardId, set);
+        }
+    }
+    return byCard;
+};
+
+/** Every live board whose list holds one of `cardIds`. */
+const boardsOfCards = (
+    cardIds: Iterable<string>,
+    liveBoardsOfCard: Map<string, Set<string>>
+): Set<string> => {
+    const boards = new Set<string>();
+    for (const cardId of cardIds) {
+        for (const boardId of liveBoardsOfCard.get(cardId) ?? []) {
+            boards.add(boardId);
+        }
+    }
+    return boards;
+};
 
 /**
  * Everything the "Check & Repair Data" dialog shows.
@@ -222,6 +276,82 @@ export async function scanDataIssues(): Promise<DataIssuesReport> {
     // it without a second click.
     const hours = await scanSessionHours();
 
+    // Sessions whose `boardId` is missing or names a dead board. The card tree
+    // is the only thing that can say where they belong: a card in a live list
+    // points at its board, and every candidate must agree on one board.
+    const boardIds = new Set(boards.map((board) => board._id));
+    const boardNameById = new Map(boards.map((board) => [board._id, board.name]));
+    const liveBoardsOfCard = liveBoardsByCard(boards, liveLists);
+    const sessionRows = repos.sessions.findFieldsSync<SessionBoardRow>({}, [
+        'boardId',
+        'startTime',
+    ]);
+    const invalidBoardIds = new Set<string>();
+    for (const row of sessionRows) {
+        if (!row.boardId || !boardIds.has(row.boardId)) {
+            invalidBoardIds.add(row._id);
+        }
+    }
+    const cardsBySession = new Map<string, Map<string, CardRow>>();
+    if (invalidBoardIds.size > 0) {
+        for (const card of cards) {
+            for (const sessionId of card.sessionIds ?? []) {
+                if (!invalidBoardIds.has(sessionId)) {
+                    continue;
+                }
+                const owners = cardsBySession.get(sessionId) ?? new Map<string, CardRow>();
+                owners.set(card._id, card);
+                cardsBySession.set(sessionId, owners);
+            }
+        }
+    }
+    const fixable: FixableInvalidBoardSession[] = [];
+    const blocked: BlockedInvalidBoardSession[] = [];
+    for (const row of sessionRows) {
+        if (!invalidBoardIds.has(row._id)) {
+            continue;
+        }
+        const owners = cardsBySession.get(row._id);
+        if (owners === undefined || owners.size === 0) {
+            // A pomodoro without a card is the boardless list's business.
+            continue;
+        }
+        const owningCards = [...owners.values()];
+        const candidates = boardsOfCards(owners.keys(), liveBoardsOfCard);
+        const startTime = row.startTime ?? 0;
+        if (candidates.size === 1) {
+            const boardId = [...candidates][0];
+            fixable.push({
+                _id: row._id,
+                startTime,
+                boardId,
+                boardName: boardNameById.get(boardId) ?? boardId,
+            });
+            continue;
+        }
+        const reason: BlockedInvalidBoardSession['reason'] =
+            candidates.size > 1
+                ? 'ambiguous'
+                : owningCards.some((card) => orphanListOf.has(card._id))
+                  ? 'detached'
+                  : 'orphan';
+        blocked.push({
+            _id: row._id,
+            startTime,
+            cards: owningCards
+                .map((card) => ({ _id: card._id, title: card.title }))
+                .sort((a, b) => (a._id < b._id ? -1 : a._id > b._id ? 1 : 0)),
+            reason,
+        });
+    }
+    const byStart = (
+        a: { _id: string; startTime: number },
+        b: { _id: string; startTime: number }
+    ): number => a.startTime - b.startTime || (a._id < b._id ? -1 : a._id > b._id ? 1 : 0);
+    fixable.sort(byStart);
+    blocked.sort(byStart);
+    const invalidBoardSessions: InvalidBoardSessionsReport = { fixable, blocked };
+
     return {
         detachedCards,
         orphanCards,
@@ -232,6 +362,7 @@ export async function scanDataIssues(): Promise<DataIssuesReport> {
         },
         dangling,
         appHours: { over: hours.over.total, under: hours.under.total },
+        invalidBoardSessions,
     };
 }
 
@@ -304,7 +435,24 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
         }
     }
 
-    const updatedBoards: { [id: string]: KanbanBoard } = {};
+    const updatedBoardsDraft = new Map<string, KanbanBoard>();
+    const draftBoard = (id: string): KanbanBoard | undefined => {
+        const existing = updatedBoardsDraft.get(id);
+        if (existing !== undefined) {
+            return existing;
+        }
+        const source = boards.find((board) => board._id === id);
+        if (source === undefined) {
+            return undefined;
+        }
+        const draft: KanbanBoard = {
+            ...source,
+            lists: [...(source.lists ?? [])],
+            relatedSessions: [...(source.relatedSessions ?? [])],
+        };
+        updatedBoardsDraft.set(id, draft);
+        return draft;
+    };
     for (const board of boards) {
         const fixRefs = boardRefIds.has(board._id);
         const next: string[] = [];
@@ -326,7 +474,10 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
         }
 
         if (changed) {
-            updatedBoards[board._id] = { ...board, lists: next };
+            const draft = draftBoard(board._id);
+            if (draft !== undefined) {
+                draft.lists = next;
+            }
         }
     }
 
@@ -351,6 +502,72 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
         }
     }
 
+    // Invalid-board pomodoros: align the chosen ones to the board of the card
+    // that names them. The same uniqueness test as the scan runs again here,
+    // so a stale dialog can never write a board the card tree no longer
+    // supports.
+    const requestedBoardSessionIds = new Set(payload.boardSessionIds ?? []);
+    const boardSessionUpdates: { _id: string; boardId: string }[] = [];
+    if (requestedBoardSessionIds.size > 0) {
+        const boardIds = new Set(boards.map((board) => board._id));
+        // Cards and lists removed in this same call must not place a pomodoro:
+        // the board has to still own its card after the transaction.
+        const liveBoardsOfCard = liveBoardsByCard(
+            boards,
+            lists.filter((list) => !listIds.has(list._id))
+        );
+        const cardsBySession = new Map<string, Set<string>>();
+        const cardRefs = repos.cards.findFieldsSync<{ _id: string; sessionIds?: string[] }>({}, [
+            'sessionIds',
+        ]);
+        for (const card of cardRefs) {
+            if (cardIds.has(card._id)) {
+                continue;
+            }
+            for (const sessionId of card.sessionIds ?? []) {
+                if (!requestedBoardSessionIds.has(sessionId)) {
+                    continue;
+                }
+                const owners = cardsBySession.get(sessionId) ?? new Set<string>();
+                owners.add(card._id);
+                cardsBySession.set(sessionId, owners);
+            }
+        }
+        const sessionRows = repos.sessions.findFieldsSync<{
+            _id: string;
+            boardId?: string | null;
+            spentTimeInHour?: number;
+        }>({ _id: { $in: Array.from(requestedBoardSessionIds) } }, ['boardId', 'spentTimeInHour']);
+        for (const row of sessionRows) {
+            if (row.boardId && boardIds.has(row.boardId)) {
+                continue;
+            }
+            const owners = cardsBySession.get(row._id);
+            if (owners === undefined || owners.size === 0) {
+                continue;
+            }
+            const candidates = boardsOfCards(owners, liveBoardsOfCard);
+            if (candidates.size !== 1) {
+                continue;
+            }
+            const targetBoardId = [...candidates][0];
+            const draft = draftBoard(targetBoardId);
+            if (draft === undefined) {
+                continue;
+            }
+            boardSessionUpdates.push({ _id: row._id, boardId: targetBoardId });
+            if (!draft.relatedSessions.includes(row._id)) {
+                draft.relatedSessions.push(row._id);
+                draft.spentHours = roundHours((draft.spentHours ?? 0) + (row.spentTimeInHour ?? 0));
+            }
+        }
+    }
+
+    const updatedBoards: { [id: string]: KanbanBoard } = {};
+    for (const board of updatedBoardsDraft.values()) {
+        updatedBoards[board._id] = board;
+    }
+
     // `moves` has no `_id` column, so it can only be addressed by what the rows
     // point at. The surviving sets are computed AFTER the deletions above, so a
     // move that referenced a card removed in this same call is included.
@@ -369,10 +586,22 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
             repos.lists.updateSync({ _id: list._id }, { $set: { cards: list.cards } });
         }
         for (const board of Object.values(updatedBoards)) {
-            repos.boards.updateSync({ _id: board._id }, { $set: { lists: board.lists } });
+            repos.boards.updateSync(
+                { _id: board._id },
+                {
+                    $set: {
+                        lists: board.lists,
+                        relatedSessions: board.relatedSessions,
+                        spentHours: board.spentHours,
+                    },
+                }
+            );
         }
         for (const card of Object.values(updatedCards)) {
             repos.cards.updateSync({ _id: card._id }, { $set: { sessionIds: card.sessionIds } });
+        }
+        for (const update of boardSessionUpdates) {
+            repos.sessions.updateSync({ _id: update._id }, { $set: { boardId: update.boardId } });
         }
         if (payload.removeOrphanMoves) {
             removedMoves = repos.moves.removeSync(
@@ -396,5 +625,6 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
         updatedBoards,
         removedMoves,
         repairedRefs,
+        fixedBoardSessions: boardSessionUpdates.length,
     };
 }

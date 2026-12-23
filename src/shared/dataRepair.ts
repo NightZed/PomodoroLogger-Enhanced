@@ -60,6 +60,34 @@ export interface DanglingRefIssue {
     ids: DanglingRefId[];
 }
 
+/**
+ * One pomodoro whose card places it on a live board that its `boardId` does
+ * not name. Repairing it copies the card's board onto the session.
+ */
+export interface FixableInvalidBoardSession {
+    _id: string;
+    startTime: number;
+    boardId: string;
+    boardName: string;
+}
+
+/**
+ * One pomodoro whose cards cannot agree on a live board: none of them is in a
+ * live list, or they sit on different boards. Only handling those cards
+ * (restore or delete) can place it.
+ */
+export interface BlockedInvalidBoardSession {
+    _id: string;
+    startTime: number;
+    cards: { _id: string; title: string }[];
+    reason: 'detached' | 'orphan' | 'ambiguous';
+}
+
+export interface InvalidBoardSessionsReport {
+    fixable: FixableInvalidBoardSession[];
+    blocked: BlockedInvalidBoardSession[];
+}
+
 export interface DataIssuesReport {
     /** Cards still named by an orphan list (old board/list deletions). */
     detachedCards: CardIssue[];
@@ -77,6 +105,11 @@ export interface DataIssuesReport {
      * scan always fills it.
      */
     appHours?: { over: number; under: number };
+    /**
+     * Pomodoros a card still counts whose `boardId` is missing or names a dead
+     * board. Optional for the same reason as `appHours`; the scan fills it.
+     */
+    invalidBoardSessions?: InvalidBoardSessionsReport;
 }
 
 /**
@@ -93,6 +126,11 @@ export interface DataRepairPayload {
     boardListRefIds: string[];
     /** Cards whose `sessionIds` array should lose dead and duplicate entries. */
     cardSessionRefIds: string[];
+    /**
+     * Invalid-board pomodoros to align to the board of the card that names
+     * them. Ids that are no longer fixable (or never were) are ignored.
+     */
+    boardSessionIds: string[];
 }
 
 /**
@@ -110,4 +148,6 @@ export interface DataRepairResult {
     removedMoves: number;
     /** Dead and duplicate entries dropped from owner arrays. */
     repairedRefs: number;
+    /** Pomodoros whose `boardId` was aligned to their card's board. */
+    fixedBoardSessions: number;
 }

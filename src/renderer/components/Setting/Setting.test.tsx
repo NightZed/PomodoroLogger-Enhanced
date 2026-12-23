@@ -1283,6 +1283,40 @@ describe('Setting data check', () => {
         expect(scanDataIssues).toHaveBeenCalledTimes(2);
     });
 
+    it('reloads the data store when a repair aligned pomodoros to their card board', async () => {
+        scanDataIssues.mockResolvedValue({
+            ...emptyReport,
+            appHours: { over: 0, under: 0 },
+            invalidBoardSessions: {
+                fixable: [{ _id: 's1', startTime: 1, boardId: 'b1', boardName: 'Work' }],
+                blocked: [],
+            },
+        });
+        repairData.mockResolvedValue({
+            removedCards: [],
+            removedLists: [],
+            updatedCards: {},
+            updatedLists: {},
+            updatedBoards: {},
+            removedMoves: 0,
+            repairedRefs: 0,
+            fixedBoardSessions: 1,
+        });
+        await mount();
+
+        fireEvent.click(button('Check & Repair Data'));
+        await act(async () => {
+            await Promise.resolve();
+        });
+        const dialog = screen.getByRole('dialog', { name: 'Check & Repair Data' });
+        fireEvent.click(within(dialog).getByRole('button', { name: /Apply to selected/ }));
+        await act(async () => {
+            await mockConfirm.mock.calls.slice(-1)[0][0].onOk();
+        });
+
+        expect(mockReloadData).toHaveBeenCalledTimes(1);
+    });
+
     it('reports a failed scan and keeps the dialog closed', async () => {
         let rejectScan: (reason: unknown) => void = () => {};
         scanDataIssues.mockReturnValue(

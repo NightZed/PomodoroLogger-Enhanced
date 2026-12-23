@@ -136,6 +136,7 @@ describe('IPC validators', () => {
             listCardRefIds: ['l1'],
             boardListRefIds: [],
             cardSessionRefIds: ['c2'],
+            boardSessionIds: ['s1'],
         };
         expect(assertDataRepairPayload(payload)).toEqual(payload);
 
@@ -144,6 +145,12 @@ describe('IPC validators', () => {
             TypeError
         );
         expect(() => assertDataRepairPayload({ ...payload, listIds: undefined })).toThrow(
+            TypeError
+        );
+        expect(() => assertDataRepairPayload({ ...payload, boardSessionIds: [1] })).toThrow(
+            TypeError
+        );
+        expect(() => assertDataRepairPayload({ ...payload, boardSessionIds: undefined })).toThrow(
             TypeError
         );
         expect(() => assertDataRepairPayload(null)).toThrow(TypeError);

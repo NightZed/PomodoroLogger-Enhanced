@@ -68,8 +68,19 @@ describe('ImportReportDialog', () => {
                 .getAllByRole('listitem')
                 .map((item) => item.textContent)
         ).toEqual(['Work: 2', 'Study: 3']);
-        expect(screen.getByText('Pomodoros on a card with an invalid board: 1')).toBeTruthy();
         expect(screen.getByText('Cards put back automatically: 7')).toBeTruthy();
+
+        // The invalid-board row belongs to the data check, after the other
+        // structural problems; "Other status" only reports automatic results.
+        const content = screen.getByRole('dialog', { name: 'Import complete' }).textContent ?? '';
+        const dangling = content.indexOf('Cards referencing missing pomodoros: 3');
+        const invalid = content.indexOf('Pomodoros on a card with an invalid board: 1');
+        const loose = content.indexOf('Loose pomodoros — manage them on the Kanban page');
+        const other = content.indexOf('Other status');
+        expect(dangling).toBeGreaterThanOrEqual(0);
+        expect(invalid).toBeGreaterThan(dangling);
+        expect(invalid).toBeLessThan(loose);
+        expect(content.slice(other)).not.toContain('invalid board');
     });
 
     it('keeps zero rows visible and shows only the requested title', () => {

@@ -92,6 +92,7 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => 
                         <Item>{copy.cardsOutsideLists(counts.cardsOutsideLists)}</Item>
                         <Item>{copy.deadMoves(counts.deadMoves)}</Item>
                         <Item>{copy.danglingSessions(counts.danglingSessions)}</Item>
+                        <Item>{copy.invalidBoard(counts.invalidBoard)}</Item>
                     </Group>
 
                     <Group>
@@ -111,7 +112,6 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => 
 
                     <Group>
                         <GroupTitle>{copy.other}</GroupTitle>
-                        <Item>{copy.invalidBoard(counts.invalidBoard)}</Item>
                         <Item>{copy.rehomedCards(counts.rehomed)}</Item>
                     </Group>
                 </>

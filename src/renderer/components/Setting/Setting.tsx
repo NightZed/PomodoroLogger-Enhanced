@@ -1188,6 +1188,21 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
         }, []);
 
         /**
+         * A repair can align pomodoros to their card's board. Those sessions and
+         * the target boards' totals live outside the kanban slices, so the data
+         * store has to be re-read the way an import does.
+         */
+        const applyRepairAndRefresh = useCallback(
+            (result: DataRepairResult) => {
+                applyRepair(result);
+                if (result.fixedBoardSessions > 0) {
+                    void reloadDataStore();
+                }
+            },
+            [applyRepair, reloadDataStore]
+        );
+
+        /**
          * Both destructive flows share this: the dialog tells the user what
          * happens, and the work runs behind its OK button. The promise returned
          * by `onOk` keeps the dialog open with a spinner until the command
@@ -2394,7 +2409,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                     report={report ?? EMPTY_DATA_REPORT}
                     onClose={() => setRepairOpen(false)}
                     onRescan={rescanData}
-                    applyRepair={applyRepair}
+                    applyRepair={applyRepairAndRefresh}
                     instant={repairInstantClose}
                     onOpenAppHours={() => {
                         setRepairInstantClose(true);

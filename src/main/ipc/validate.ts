@@ -188,6 +188,7 @@ export function assertDataRepairPayload(value: unknown): DataRepairPayload {
         listCardRefIds: readIdList(payload.listCardRefIds, 'repairData.listCardRefIds'),
         boardListRefIds: readIdList(payload.boardListRefIds, 'repairData.boardListRefIds'),
         cardSessionRefIds: readIdList(payload.cardSessionRefIds, 'repairData.cardSessionRefIds'),
+        boardSessionIds: readIdList(payload.boardSessionIds, 'repairData.boardSessionIds'),
     };
 }
 

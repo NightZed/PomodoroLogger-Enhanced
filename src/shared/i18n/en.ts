@@ -581,6 +581,27 @@ export const en = {
             `List "${owner}" references ${count} missing ${plural(count, 'card', 'cards')}`,
         danglingCardSessions: (owner: string, count: number): string =>
             `Card "${owner}" references ${count} deleted ${plural(count, 'pomodoro', 'pomodoros')}`,
+        invalidBoardSessions: (count: number): string =>
+            `Pomodoros with an invalid board (${count})`,
+        invalidBoardFixable: (count: number): string => `Can be fixed automatically (${count})`,
+        invalidBoardBlocked: (count: number): string => `Handle their cards first (${count})`,
+        invalidBoardBlockedNote:
+            'Their cards are not in any live list, or their cards sit on different boards. ' +
+            'Restoring a card places the pomodoro on the chosen board; deleting the card turns ' +
+            'the pomodoro into one without a board, which can be handled in the boards overview.',
+        invalidBoardFixableRow: (
+            id: string,
+            time: string,
+            boardName: string,
+            boardId: string
+        ): string => `${id} ${time} → ${boardName} ${boardId}`,
+        invalidBoardBlockedRow: (id: string, time: string, cards: string, reason: string): string =>
+            `${id} ${time} → ${cards} (${reason})`,
+        invalidBoardCard: (title: string, id: string): string => `Card "${title}" ${id}`,
+        invalidBoardCardJoin: ', ',
+        invalidBoardReasonDetached: 'from deleted boards / lists',
+        invalidBoardReasonOrphan: 'not in any list',
+        invalidBoardReasonAmbiguous: 'cards on different boards',
         selectAll: 'Select all',
         restore: 'Restore',
         restoreSelected: (count: number): string => `Restore selected (${count})`,
@@ -605,6 +626,8 @@ export const en = {
             `${count} ${plural(count, 'move record', 'move records')}`,
         confirmRefs: (count: number): string =>
             `${count} ${plural(count, 'reference', 'references')}`,
+        confirmBoardSessions: (count: number): string =>
+            `${count} ${plural(count, 'pomodoro', 'pomodoros')} with an invalid board`,
         confirmNote: 'Deleting cannot be undone. Pomodoros are not deleted.',
         confirmOk: 'Apply',
         appHoursMismatch: (count: number): string => `App hours mismatch (${count})`,
@@ -612,11 +635,20 @@ export const en = {
             `${count} ${plural(count, 'pomodoro', 'pomodoros')} have app hours that ` +
             'do not add up to their total.',
         appHoursOpen: 'Calibrate app hours',
-        done: (cards: number, lists: number, moves: number, refs: number): string =>
+        done: (
+            cards: number,
+            lists: number,
+            moves: number,
+            refs: number,
+            fixedBoardSessions: number
+        ): string =>
             `Removed ${cards} ${plural(cards, 'card', 'cards')} and ` +
             `${lists} ${plural(lists, 'list', 'lists')}, dropped ` +
             `${moves} ${plural(moves, 'move record', 'move records')}, repaired ` +
-            `${refs} ${plural(refs, 'reference', 'references')}`,
+            `${refs} ${plural(refs, 'reference', 'references')}` +
+            (fixedBoardSessions > 0
+                ? `, fixed the board of ${fixedBoardSessions} ${plural(fixedBoardSessions, 'pomodoro', 'pomodoros')}`
+                : ''),
         failed: 'Could Not Repair Data',
         failedDetail: (detail: string): string => `The data could not be repaired: ${detail}`,
     },

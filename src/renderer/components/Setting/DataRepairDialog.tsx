@@ -6,12 +6,15 @@ import { feedback } from '../feedback';
 import { useI18n } from '../../i18n';
 import { RestoreCardsDialog } from '../Kanban/RestoreCardsDialog';
 import type {
+    BlockedInvalidBoardSession,
     CardIssue,
     DanglingRefIssue,
     DataIssuesReport,
     DataRepairPayload,
     DataRepairResult,
+    FixableInvalidBoardSession,
 } from '../../../shared/dataRepair';
+import { formatDayTime } from '../../utils';
 import type { TranslateFn } from '../../../shared/i18n';
 
 /** Rows rendered per group until "show all" is clicked. */
@@ -62,6 +65,19 @@ const SubTitle = styled.h5`
     color: var(--pl-text-secondary);
 `;
 
+/** A subgroup title with its select-all box on the right. */
+const SubHeader = styled.div`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 10px 0 2px;
+
+    & > h5 {
+        margin: 0;
+    }
+`;
+
 const Note = styled.p`
     margin: 0 0 6px;
     font-size: 12px;
@@ -106,6 +122,11 @@ const Row = styled.div`
 const RowBody = styled.div`
     flex: 1 1 auto;
     min-width: 0;
+`;
+
+/** A read-only row lines up with the text column beside a checkbox. */
+const ReadOnlyBody = styled(RowBody)`
+    margin-left: 24px;
 `;
 
 const RowTitle = styled.div`
@@ -196,6 +217,7 @@ const SelectedCount = styled.span`
 
 const cardKey = (id: string): string => `card:${id}`;
 const refKey = (issue: DanglingRefIssue): string => `ref:${issue.kind}:${issue.ownerId}`;
+const boardSessionKey = (id: string): string => `boardSession:${id}`;
 const MOVES_KEY = 'moves';
 
 const reportKeys = (report: DataIssuesReport): string[] => {
@@ -204,6 +226,9 @@ const reportKeys = (report: DataIssuesReport): string[] => {
         ...report.orphanCards.map((card) => cardKey(card._id)),
         ...report.lists.map((list) => `list:${list._id}`),
         ...report.dangling.map(refKey),
+        ...(report.invalidBoardSessions?.fixable ?? []).map((session) =>
+            boardSessionKey(session._id)
+        ),
     ];
     if (report.moves.total > 0) {
         keys.push(MOVES_KEY);
@@ -237,6 +262,40 @@ const cardMeta = (issue: CardIssue, t: TranslateFn): string => {
     return issue.listTitle === undefined ? meta : `${issue.listTitle} · ${meta}`;
 };
 
+const invalidBoardReasonText = (
+    reason: BlockedInvalidBoardSession['reason'],
+    t: TranslateFn
+): string =>
+    reason === 'detached'
+        ? t('dataRepair.invalidBoardReasonDetached')
+        : reason === 'orphan'
+          ? t('dataRepair.invalidBoardReasonOrphan')
+          : t('dataRepair.invalidBoardReasonAmbiguous');
+
+const blockedSessionRowText = (session: BlockedInvalidBoardSession, t: TranslateFn): string => {
+    const cards = session.cards
+        .map((card) =>
+            t('dataRepair.invalidBoardCard', card.title || t('dataRepair.untitled'), card._id)
+        )
+        .join(t('dataRepair.invalidBoardCardJoin'));
+    return t(
+        'dataRepair.invalidBoardBlockedRow',
+        session._id,
+        formatDayTime(session.startTime),
+        cards,
+        invalidBoardReasonText(session.reason, t)
+    );
+};
+
+const fixableSessionRowText = (session: FixableInvalidBoardSession, t: TranslateFn): string =>
+    t(
+        'dataRepair.invalidBoardFixableRow',
+        session._id,
+        formatDayTime(session.startTime),
+        session.boardName,
+        session.boardId
+    );
+
 const DataRepairDialogInner = (props: DataRepairDialogProps) => {
     const { t } = useI18n();
     const { report } = props;
@@ -257,6 +316,11 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
         }
         for (const issue of value.dangling) {
             next.add(refKey(issue));
+        }
+        // Aligning a pomodoro to its card's board is the plain repair, so the
+        // fixable rows start ticked and must be unticked one by one.
+        for (const session of value.invalidBoardSessions?.fixable ?? []) {
+            next.add(boardSessionKey(session._id));
         }
         return next;
     }, []);
@@ -420,6 +484,11 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
     const listKeys = report.lists.map((list) => `list:${list._id}`);
     const moveKeys = report.moves.total > 0 ? [MOVES_KEY] : [];
     const danglingKeys = report.dangling.map(refKey);
+    const invalidBoard = report.invalidBoardSessions ?? { fixable: [], blocked: [] };
+    const fixableBoardSessions = invalidBoard.fixable;
+    const blockedBoardSessions = invalidBoard.blocked;
+    const invalidBoardTotal = fixableBoardSessions.length + blockedBoardSessions.length;
+    const boardSessionKeys = fixableBoardSessions.map((session) => boardSessionKey(session._id));
 
     const selectedCardKeys = [...detachedKeys, ...orphanKeys].filter((key) => selected.has(key));
     const selectedCardIds = selectedCardKeys.map((key) => key.slice('card:'.length));
@@ -432,6 +501,10 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
             .filter((issue) => issue.kind === kind && selected.has(refKey(issue)))
             .map((issue) => issue.ownerId);
     const selectedRefCount = danglingKeys.filter((key) => selected.has(key)).length;
+    const selectedBoardSessionIds = boardSessionKeys
+        .filter((key) => selected.has(key))
+        .map((key) => key.slice('boardSession:'.length));
+    const selectedBoardSessionCount = selectedBoardSessionIds.length;
     const deleteCount =
         selectedCardCount + selectedListIds.length + (selected.has(MOVES_KEY) ? 1 : 0);
 
@@ -444,7 +517,7 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
         report.moves.total > 0 ||
         report.dangling.length > 0;
 
-    const isClean = !hasRepairIssues && appHoursCount === 0;
+    const isClean = !hasRepairIssues && appHoursCount === 0 && invalidBoardTotal === 0;
 
     const runRepair = async (payload: DataRepairPayload): Promise<DataRepairResult | undefined> => {
         setBusy(true);
@@ -484,6 +557,7 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
             listCardRefIds: refIds('listCards'),
             boardListRefIds: refIds('boardLists'),
             cardSessionRefIds: refIds('cardSessions'),
+            boardSessionIds: selectedBoardSessionIds,
         };
 
         feedback.confirm({
@@ -505,10 +579,21 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                             ) : undefined}
                         </>
                     ) : undefined}
-                    {selectedRefCount > 0 ? (
+                    {selectedRefCount > 0 || selectedBoardSessionCount > 0 ? (
                         <>
                             <div>{t('dataRepair.confirmRepair')}</div>
-                            <div>· {t('dataRepair.confirmRefs', selectedRefCount)}</div>
+                            {selectedRefCount > 0 ? (
+                                <div>· {t('dataRepair.confirmRefs', selectedRefCount)}</div>
+                            ) : undefined}
+                            {selectedBoardSessionCount > 0 ? (
+                                <div>
+                                    ·{' '}
+                                    {t(
+                                        'dataRepair.confirmBoardSessions',
+                                        selectedBoardSessionCount
+                                    )}
+                                </div>
+                            ) : undefined}
                         </>
                     ) : undefined}
                     <div style={{ marginTop: 8 }}>{t('dataRepair.confirmNote')}</div>
@@ -527,7 +612,8 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                         result.removedCards.length,
                         result.removedLists.length,
                         result.removedMoves,
-                        result.repairedRefs
+                        result.repairedRefs,
+                        result.fixedBoardSessions
                     ),
                 });
             },
@@ -719,6 +805,100 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                             <GroupTitle>{t('dataRepair.dangling', 0)}</GroupTitle>
                         </GroupHeader>
                     )}
+
+                    <SectionDivider />
+
+                    <GroupHeader>
+                        <GroupTitle>
+                            {t('dataRepair.invalidBoardSessions', invalidBoardTotal)}
+                        </GroupTitle>
+                    </GroupHeader>
+                    {invalidBoardTotal > 0 ? (
+                        <>
+                            {fixableBoardSessions.length > 0 ? (
+                                <>
+                                    <SubHeader>
+                                        <SubTitle>
+                                            {t(
+                                                'dataRepair.invalidBoardFixable',
+                                                fixableBoardSessions.length
+                                            )}
+                                        </SubTitle>
+                                        <Checkbox
+                                            checked={
+                                                boardSessionKeys.length > 0 &&
+                                                boardSessionKeys.every((key) => selected.has(key))
+                                            }
+                                            indeterminate={
+                                                boardSessionKeys.some((key) => selected.has(key)) &&
+                                                !boardSessionKeys.every((key) => selected.has(key))
+                                            }
+                                            onChange={(event) =>
+                                                toggleAll(boardSessionKeys, event.target.checked)
+                                            }
+                                        >
+                                            {t('dataRepair.selectAll')}
+                                        </Checkbox>
+                                    </SubHeader>
+                                    {visibleRows('invalidBoardFixable', fixableBoardSessions).map(
+                                        (session) => {
+                                            const rowText = fixableSessionRowText(session, t);
+                                            return (
+                                                <Row key={session._id}>
+                                                    <Checkbox
+                                                        aria-label={rowText}
+                                                        checked={selected.has(
+                                                            boardSessionKey(session._id)
+                                                        )}
+                                                        onChange={() =>
+                                                            toggle(boardSessionKey(session._id))
+                                                        }
+                                                    />
+                                                    <RowBody>
+                                                        <RowTitle>{rowText}</RowTitle>
+                                                    </RowBody>
+                                                </Row>
+                                            );
+                                        }
+                                    )}
+                                    {showAllButton(
+                                        'invalidBoardFixable',
+                                        fixableBoardSessions.length
+                                    )}
+                                </>
+                            ) : (
+                                <SubTitle>{t('dataRepair.invalidBoardFixable', 0)}</SubTitle>
+                            )}
+                            {blockedBoardSessions.length > 0 ? (
+                                <>
+                                    <SubTitle>
+                                        {t(
+                                            'dataRepair.invalidBoardBlocked',
+                                            blockedBoardSessions.length
+                                        )}
+                                    </SubTitle>
+                                    <Note>{t('dataRepair.invalidBoardBlockedNote')}</Note>
+                                    {visibleRows('invalidBoardBlocked', blockedBoardSessions).map(
+                                        (session) => (
+                                            <Row key={session._id}>
+                                                <ReadOnlyBody>
+                                                    <RowTitle>
+                                                        {blockedSessionRowText(session, t)}
+                                                    </RowTitle>
+                                                </ReadOnlyBody>
+                                            </Row>
+                                        )
+                                    )}
+                                    {showAllButton(
+                                        'invalidBoardBlocked',
+                                        blockedBoardSessions.length
+                                    )}
+                                </>
+                            ) : (
+                                <SubTitle>{t('dataRepair.invalidBoardBlocked', 0)}</SubTitle>
+                            )}
+                        </>
+                    ) : undefined}
                 </Scroller>
             )}
 

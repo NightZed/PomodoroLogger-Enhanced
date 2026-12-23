@@ -125,6 +125,7 @@ describe('data check', () => {
             listCardRefIds: ['l1'],
             boardListRefIds: ['b1'],
             cardSessionRefIds: ['c1'],
+            boardSessionIds: [],
         });
 
         expect(result.removedCards.sort()).toStrictEqual(['c2', 'c3', 'c4']);
@@ -149,6 +150,7 @@ describe('data check', () => {
             listCardRefIds: ['l1'],
             boardListRefIds: ['b1'],
             cardSessionRefIds: ['c1'],
+            boardSessionIds: [],
         });
 
         await expect(scanDataIssues()).resolves.toStrictEqual({
@@ -159,6 +161,7 @@ describe('data check', () => {
             dangling: [],
             // `s1` has no app breakdown, which is reported separately.
             appHours: { over: 0, under: 0 },
+            invalidBoardSessions: { fixable: [], blocked: [] },
         });
     });
 
@@ -171,6 +174,7 @@ describe('data check', () => {
             listCardRefIds: [],
             boardListRefIds: [],
             cardSessionRefIds: [],
+            boardSessionIds: [],
         });
 
         expect(await allCards()).toHaveLength(4);
@@ -190,10 +194,166 @@ describe('data check', () => {
             listCardRefIds: [],
             boardListRefIds: [],
             cardSessionRefIds: [],
+            boardSessionIds: [],
         });
 
         expect((await allLists()).find((row) => row._id === 'l1').cards).toStrictEqual([
             'goneCard',
         ]);
+    });
+});
+
+/**
+ * Invalid-board pomodoros: the card can place the pomodoro on a board, or it
+ * cannot. b1/l1 and b2/l2 are live lists; l3 is an orphan list; c4 is in no
+ * list. sValid is already on a live board, sLoose has no card at all.
+ */
+const seedInvalidBoards = async () => {
+    await repo('kanbanDB').insert([
+        { ...board('b1', ['l1']), name: 'Work' },
+        { ...board('b2', ['l2']), name: 'Study' },
+    ]);
+    await repo('listsDB').insert([list('l1', ['c1']), list('l2', ['c2']), list('l3', ['c3'])]);
+    await repo('cardsDB').insert([
+        card('c1', ['sMissing', 'sDead', 'sValid', 'sAmbig'], 2),
+        card('c2', ['sAmbig'], 1),
+        card('c3', ['sDetached', 'sDetached'], 1),
+        card('c4', ['sOrphan'], 1),
+    ]);
+    await repo('sessionDB').insert([
+        { _id: 'sValid', startTime: 1, spentTimeInHour: 1, boardId: 'b1' },
+        { _id: 'sDead', startTime: 2, spentTimeInHour: 0.25, boardId: 'goneBoard' },
+        { _id: 'sAmbig', startTime: 3, spentTimeInHour: 0.5, boardId: 'goneBoard' },
+        { _id: 'sDetached', startTime: 4, spentTimeInHour: 0.5 },
+        { _id: 'sMissing', startTime: 5, spentTimeInHour: 0.5 },
+        { _id: 'sOrphan', startTime: 6, spentTimeInHour: 0.25, boardId: 'goneBoard' },
+        { _id: 'sLoose', startTime: 7, spentTimeInHour: 0.25 },
+    ]);
+};
+
+describe('invalid board sessions', () => {
+    beforeEach(async () => {
+        await loadDBs(['cardsDB', 'listsDB', 'kanbanDB', 'moveDB', 'sessionDB']);
+        clearAll();
+        await seedInvalidBoards();
+    });
+
+    it('splits invalid-board pomodoros into fixable and blocked, by start time', async () => {
+        const report = await scanDataIssues();
+
+        expect(report.invalidBoardSessions).toStrictEqual({
+            fixable: [
+                { _id: 'sDead', startTime: 2, boardId: 'b1', boardName: 'Work' },
+                { _id: 'sMissing', startTime: 5, boardId: 'b1', boardName: 'Work' },
+            ],
+            blocked: [
+                {
+                    _id: 'sAmbig',
+                    startTime: 3,
+                    cards: [
+                        { _id: 'c1', title: 'c1' },
+                        { _id: 'c2', title: 'c2' },
+                    ],
+                    reason: 'ambiguous',
+                },
+                {
+                    _id: 'sDetached',
+                    startTime: 4,
+                    cards: [{ _id: 'c3', title: 'c3' }],
+                    reason: 'detached',
+                },
+                {
+                    _id: 'sOrphan',
+                    startTime: 6,
+                    cards: [{ _id: 'c4', title: 'c4' }],
+                    reason: 'orphan',
+                },
+            ],
+        });
+    });
+
+    it('aligns only the chosen fixable pomodoros and updates the target board', async () => {
+        const result = await repairData({
+            cardIds: [],
+            listIds: [],
+            removeOrphanMoves: false,
+            listCardRefIds: [],
+            boardListRefIds: [],
+            cardSessionRefIds: [],
+            boardSessionIds: ['sMissing', 'sDead', 'sAmbig', 'sValid', 'sLoose', 'goneSession'],
+        });
+
+        expect(result.fixedBoardSessions).toBe(2);
+        const sessions = await repo('sessionDB').find({});
+        const byId = new Map(sessions.map((row) => [row._id, row]));
+        expect(byId.get('sMissing').boardId).toBe('b1');
+        expect(byId.get('sDead').boardId).toBe('b1');
+        // Blocked, already valid, card-less and unknown ids stay untouched.
+        expect(byId.get('sAmbig').boardId).toBe('goneBoard');
+        expect(byId.get('sDetached').boardId).toBeUndefined();
+        expect(byId.get('sOrphan').boardId).toBe('goneBoard');
+        expect(byId.get('sValid').boardId).toBe('b1');
+        expect(byId.get('sLoose').boardId).toBeUndefined();
+
+        const work = (await repo('kanbanDB').find({ _id: 'b1' }))[0];
+        expect(work.spentHours).toBe(0.75);
+        expect([...work.relatedSessions].sort()).toStrictEqual(['sDead', 'sMissing']);
+        expect(result.updatedBoards.b1.spentHours).toBe(0.75);
+        // Cards stay as they were; the pomodoro's own hours do not change.
+        expect((await repo('cardsDB').find({ _id: 'c1' }))[0].spentTimeInHour.actual).toBe(2);
+        expect(byId.get('sMissing').spentTimeInHour).toBe(0.5);
+    });
+
+    it('does not count a session again when the board already lists it', async () => {
+        // A stale summary can already name the session before boardId is fixed.
+        (DBs as any).kanbanDB.updateSync(
+            { _id: 'b1' },
+            { $set: { relatedSessions: ['sMissing'], spentHours: 0.5 } }
+        );
+        const first = await repairData({
+            cardIds: [],
+            listIds: [],
+            removeOrphanMoves: false,
+            listCardRefIds: [],
+            boardListRefIds: [],
+            cardSessionRefIds: [],
+            boardSessionIds: ['sMissing'],
+        });
+        expect(first.fixedBoardSessions).toBe(1);
+
+        const second = await repairData({
+            cardIds: [],
+            listIds: [],
+            removeOrphanMoves: false,
+            listCardRefIds: [],
+            boardListRefIds: [],
+            cardSessionRefIds: [],
+            boardSessionIds: ['sMissing', 'sDead'],
+        });
+
+        expect(second.fixedBoardSessions).toBe(1);
+        const work = (await repo('kanbanDB').find({ _id: 'b1' }))[0];
+        // 0.5 already counted for sMissing, plus sDead's 0.25.
+        expect(work.spentHours).toBe(0.75);
+        expect(work.relatedSessions.filter((id: string) => id === 'sMissing')).toHaveLength(1);
+        expect((await repo('sessionDB').find({ _id: 'sMissing' }))[0].boardId).toBe('b1');
+    });
+
+    it('does not place a pomodoro on the board of a card deleted in the same repair', async () => {
+        const result = await repairData({
+            cardIds: ['c1'],
+            listIds: [],
+            removeOrphanMoves: false,
+            listCardRefIds: [],
+            boardListRefIds: [],
+            cardSessionRefIds: [],
+            boardSessionIds: ['sMissing', 'sDead'],
+        });
+
+        expect(result.fixedBoardSessions).toBe(0);
+        const byId = new Map((await repo('sessionDB').find({})).map((row: any) => [row._id, row]));
+        expect(byId.get('sMissing').boardId).toBeUndefined();
+        expect(byId.get('sDead').boardId).toBe('goneBoard');
+        expect((await repo('kanbanDB').find({ _id: 'b1' }))[0].spentHours).toBe(0);
     });
 });

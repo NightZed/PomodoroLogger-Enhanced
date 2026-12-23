@@ -7,7 +7,11 @@ import { thunk } from 'redux-thunk';
 import { DataRepairDialog } from './DataRepairDialog';
 import { FeedbackContextBridge } from '../feedback/Feedback';
 import { dialogTitled } from '../SessionEditor/SessionEditor.testSupport';
-import type { DataIssuesReport } from '../../../shared/dataRepair';
+import type {
+    BlockedInvalidBoardSession,
+    DataIssuesReport,
+    FixableInvalidBoardSession,
+} from '../../../shared/dataRepair';
 
 const report: DataIssuesReport = {
     detachedCards: [
@@ -150,8 +154,8 @@ describe('DataRepairDialog', () => {
         expect(screen.getByText(/15 pomodoros have app hours/)).toBeTruthy();
         expect(screen.queryByText('Nothing to fix')).toBeNull();
         expect(screen.queryByText(/Pick what to fix/)).toBeNull();
-        // No summary or intro above the checklist, so only the four group dividers remain.
-        expect(screen.getAllByRole('separator')).toHaveLength(4);
+        // No summary or intro above the checklist, so only the five group dividers remain.
+        expect(screen.getAllByRole('separator')).toHaveLength(5);
         fireEvent.click(screen.getByRole('button', { name: 'Calibrate app hours' }));
         expect(onOpenAppHours).toHaveBeenCalledTimes(1);
     });
@@ -232,6 +236,7 @@ describe('DataRepairDialog', () => {
             listCardRefIds: ['l2'],
             boardListRefIds: [],
             cardSessionRefIds: ['c1'],
+            boardSessionIds: [],
         });
         expect(applyRepair).toHaveBeenCalledWith(expect.objectContaining({ removedCards: ['c1'] }));
         expect(onRescan).toHaveBeenCalledTimes(1);
@@ -431,6 +436,7 @@ describe('DataRepairDialog', () => {
             'Lists (0)',
             'Move records (0)',
             'Dangling references (0)',
+            'Pomodoros with an invalid board (0)',
         ]) {
             expect(screen.getByText(title)).toBeTruthy();
         }
@@ -438,7 +444,7 @@ describe('DataRepairDialog', () => {
         expect(screen.queryByRole('checkbox')).toBeNull();
         expect(screen.queryByRole('button', { name: /Restore selected/ })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Calibrate app hours' })).toBeNull();
-        expect(screen.getAllByRole('separator')).toHaveLength(5);
+        expect(screen.getAllByRole('separator')).toHaveLength(6);
     });
 
     // The scan cannot be cancelled from the page, so closing the dialog while
@@ -488,5 +494,178 @@ describe('DataRepairDialog', () => {
 
         expect(screen.getByText('5 selected')).toBeTruthy();
         expect((applyButton() as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('lists invalid-board pomodoros one per row with their target board or blocking card', () => {
+        renderDialog({
+            detachedCards: [],
+            orphanCards: [],
+            lists: [],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [],
+            appHours: { over: 0, under: 0 },
+            invalidBoardSessions: {
+                fixable: [
+                    {
+                        _id: 's1',
+                        startTime: new Date(2026, 0, 2, 10, 0).getTime(),
+                        boardId: 'b1',
+                        boardName: 'Work',
+                    },
+                ],
+                blocked: [
+                    {
+                        _id: 's4',
+                        startTime: new Date(2026, 0, 4, 8, 0).getTime(),
+                        cards: [{ _id: 'c1', title: 'Old task' }],
+                        reason: 'detached',
+                    },
+                ],
+            },
+        });
+
+        expect(screen.getByText('Pomodoros with an invalid board (2)')).toBeTruthy();
+        expect(screen.getByText('Can be fixed automatically (1)')).toBeTruthy();
+        expect(screen.getByText('Handle their cards first (1)')).toBeTruthy();
+        expect(screen.getByText('s1 2026-01-02 10:00 → Work b1')).toBeTruthy();
+        expect(
+            screen.getByText(
+                's4 2026-01-04 08:00 → Card "Old task" c1 (from deleted boards / lists)'
+            )
+        ).toBeTruthy();
+        const checkbox = screen.getByRole('checkbox', {
+            name: 's1 2026-01-02 10:00 → Work b1',
+        }) as HTMLInputElement;
+        expect(checkbox.checked).toBe(true);
+        // Only the fixable row has a checkbox; the blocked row is read-only.
+        expect(screen.queryByRole('checkbox', { name: /^s4 / })).toBeNull();
+    });
+
+    it('sends the selected invalid-board pomodoros and announces how many were fixed', async () => {
+        repairData.mockResolvedValue({
+            removedCards: [],
+            removedLists: [],
+            updatedCards: {},
+            updatedLists: {},
+            updatedBoards: {},
+            removedMoves: 0,
+            repairedRefs: 0,
+            fixedBoardSessions: 1,
+        });
+        const fixable: FixableInvalidBoardSession[] = [
+            {
+                _id: 's1',
+                startTime: new Date(2026, 0, 2, 10, 0).getTime(),
+                boardId: 'b1',
+                boardName: 'Work',
+            },
+            {
+                _id: 's2',
+                startTime: new Date(2026, 0, 3, 9, 0).getTime(),
+                boardId: 'b1',
+                boardName: 'Work',
+            },
+        ];
+        const blocked: BlockedInvalidBoardSession[] = [
+            {
+                _id: 's4',
+                startTime: new Date(2026, 0, 4, 8, 0).getTime(),
+                cards: [{ _id: 'c1', title: 'Old task' }],
+                reason: 'orphan',
+            },
+        ];
+        renderDialog({
+            detachedCards: [],
+            orphanCards: [],
+            lists: [],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [],
+            appHours: { over: 0, under: 0 },
+            invalidBoardSessions: { fixable, blocked },
+        });
+
+        // Both fixable pomodoros start checked; the blocked one has no checkbox.
+        expect(screen.getByText('2 selected')).toBeTruthy();
+        fireEvent.click(screen.getByRole('checkbox', { name: /^s2 / }));
+        expect(screen.getByText('1 selected')).toBeTruthy();
+
+        fireEvent.click(applyButton());
+        expect(confirmText()).toContain('1 pomodoro with an invalid board');
+        await acceptConfirm();
+
+        expect(repairData).toHaveBeenCalledWith(
+            expect.objectContaining({ boardSessionIds: ['s1'] })
+        );
+        expect(await screen.findByText(/fixed the board of 1 pomodoro/)).toBeTruthy();
+    });
+
+    it('shows the section with zero counts and an empty fixable subgroup', () => {
+        renderDialog({
+            detachedCards: [],
+            orphanCards: [],
+            lists: [],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [],
+            appHours: { over: 0, under: 0 },
+            invalidBoardSessions: {
+                fixable: [],
+                blocked: [
+                    {
+                        _id: 's4',
+                        startTime: new Date(2026, 0, 4, 8, 0).getTime(),
+                        cards: [{ _id: 'c1', title: 'Old task' }],
+                        reason: 'ambiguous',
+                    },
+                ],
+            },
+        });
+
+        expect(screen.getByText('Pomodoros with an invalid board (1)')).toBeTruthy();
+        expect(screen.getByText('Can be fixed automatically (0)')).toBeTruthy();
+        expect(screen.getByText('Handle their cards first (1)')).toBeTruthy();
+        expect(screen.getByText(/s4 2026-01-04 08:00 .*cards on different boards/)).toBeTruthy();
+        expect(screen.queryByRole('checkbox')).toBeNull();
+    });
+
+    it('does not report the data as clean when only invalid-board pomodoros need attention', () => {
+        renderDialog({
+            detachedCards: [],
+            orphanCards: [],
+            lists: [],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [],
+            appHours: { over: 0, under: 0 },
+            invalidBoardSessions: {
+                fixable: [
+                    {
+                        _id: 's1',
+                        startTime: new Date(2026, 0, 2, 10, 0).getTime(),
+                        boardId: 'b1',
+                        boardName: 'Work',
+                    },
+                ],
+                blocked: [],
+            },
+        });
+
+        expect(screen.queryByText('Nothing to fix')).toBeNull();
+        expect(screen.queryByText(/Pick what to fix/)).toBeNull();
+        expect(screen.getByText('Pomodoros with an invalid board (1)')).toBeTruthy();
+    });
+
+    it('shows no subgroup under the section when there is nothing to fix', () => {
+        renderDialog({
+            detachedCards: [],
+            orphanCards: [],
+            lists: [],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [],
+            appHours: { over: 0, under: 0 },
+            invalidBoardSessions: { fixable: [], blocked: [] },
+        });
+
+        expect(screen.getByText('Pomodoros with an invalid board (0)')).toBeTruthy();
+        expect(screen.queryByText(/Can be fixed automatically/)).toBeNull();
+        expect(screen.queryByText(/Handle their cards first/)).toBeNull();
     });
 });

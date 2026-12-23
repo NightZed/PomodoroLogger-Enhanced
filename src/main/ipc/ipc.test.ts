@@ -643,6 +643,7 @@ describe('main/ipc', () => {
                         invalidProject: 0,
                         rehomed: 0,
                     },
+                    unassignedBoards: [],
                 },
                 meta: {},
             });

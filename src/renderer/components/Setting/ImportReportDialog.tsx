@@ -34,6 +34,17 @@ const Item = styled.div`
     line-height: 1.7;
 `;
 
+const BoardList = styled.ul`
+    margin: 0;
+    padding-left: 22px;
+    list-style: disc outside;
+`;
+
+const BoardItem = styled.li`
+    font-size: 13px;
+    line-height: 1.7;
+`;
+
 const Hint = styled.p`
     margin: 10px 0 0;
     font-size: 12px;
@@ -87,6 +98,15 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => 
                         <GroupTitle>{copy.scattered}</GroupTitle>
                         <Item>{copy.projectless(counts.projectless)}</Item>
                         <Item>{copy.unassigned(counts.unassigned)}</Item>
+                        {counts.unassigned > 0 ? (
+                            <BoardList>
+                                {(props.summary?.unassignedBoards ?? []).map((entry) => (
+                                    <BoardItem key={entry.boardId}>
+                                        {copy.unassignedBoard(entry.boardName, entry.count)}
+                                    </BoardItem>
+                                ))}
+                            </BoardList>
+                        ) : undefined}
                     </Group>
 
                     <Group>

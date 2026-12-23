@@ -619,7 +619,10 @@ describe('import of a file that cannot be used', () => {
 });
 
 describe('import of a usable file', () => {
-    const summary = (over: Partial<Record<string, number>> = {}) => ({
+    const summary = (
+        over: Partial<Record<string, number>> = {},
+        unassignedBoards: { boardId: string; boardName: string; count: number }[] = []
+    ) => ({
         counts: {
             cardsOutsideLists: 0,
             deadMoves: 0,
@@ -630,6 +633,7 @@ describe('import of a usable file', () => {
             rehomed: 0,
             ...over,
         },
+        unassignedBoards,
     });
 
     // Regression: the main process restarted the app from inside the import
@@ -664,23 +668,44 @@ describe('import of a usable file', () => {
     });
 
     it.each([
-        ['Unassigned pomodoros: 2', { unassigned: 2 }],
-        ['Pomodoros without a project: 2', { projectless: 2 }],
-        ['Pomodoros on a card with an invalid project: 2', { invalidProject: 2 }],
-        ['Cards put back automatically: 2', { rehomed: 2 }],
-    ])('opens the report when the import produced %s', async (label, over) => {
-        importData.mockResolvedValue({
-            status: 'imported',
-            summary: summary(over),
-            meta: {},
-        });
-        await mount();
+        {
+            over: { unassigned: 2 },
+            boards: [{ boardId: 'b1', boardName: 'Work', count: 2 }],
+            expected: ['Unassigned pomodoros:', 'Work: 2'],
+        },
+        {
+            over: { projectless: 2 },
+            boards: [],
+            expected: ['Pomodoros without a project: 2'],
+        },
+        {
+            over: { invalidProject: 2 },
+            boards: [],
+            expected: ['Pomodoros on a card with an invalid project: 2'],
+        },
+        {
+            over: { rehomed: 2 },
+            boards: [],
+            expected: ['Cards put back automatically: 2'],
+        },
+    ])(
+        'opens the report when the import produced $expected[0]',
+        async ({ expected, over, boards }) => {
+            importData.mockResolvedValue({
+                status: 'imported',
+                summary: summary(over, boards),
+                meta: {},
+            });
+            await mount();
 
-        await click('Import Data');
+            await click('Import Data');
 
-        const report = screen.getByRole('dialog', { name: 'Import complete' });
-        expect(within(report).getByText(label)).toBeTruthy();
-    });
+            const report = screen.getByRole('dialog', { name: 'Import complete' });
+            for (const text of expected) {
+                expect(within(report).getByText(text)).toBeTruthy();
+            }
+        }
+    );
 
     it('goes straight to the data check from the report', async () => {
         importData.mockResolvedValue({
@@ -716,7 +741,10 @@ describe('import of a usable file', () => {
 });
 
 describe('replace import and guided merge', () => {
-    const summary = (over: Partial<Record<string, number>> = {}) => ({
+    const summary = (
+        over: Partial<Record<string, number>> = {},
+        unassignedBoards: { boardId: string; boardName: string; count: number }[] = []
+    ) => ({
         counts: {
             cardsOutsideLists: 0,
             deadMoves: 0,
@@ -727,6 +755,7 @@ describe('replace import and guided merge', () => {
             rehomed: 0,
             ...over,
         },
+        unassignedBoards,
     });
 
     it('offers separate Import Data and Merge Data buttons and spells out that import replaces data', async () => {
@@ -806,7 +835,7 @@ describe('replace import and guided merge', () => {
         });
         applyMergeData.mockResolvedValue({
             status: 'imported',
-            summary: summary({ unassigned: 2 }),
+            summary: summary({ unassigned: 2 }, [{ boardId: 'b1', boardName: 'Work', count: 2 }]),
             meta: {},
         });
         await mount();
@@ -827,7 +856,8 @@ describe('replace import and guided merge', () => {
             .getAllByRole('dialog')
             .find((dialog) => within(dialog).queryByText('Merge complete') !== null);
         expect(report).toBeTruthy();
-        expect(within(report as HTMLElement).getByText('Unassigned pomodoros: 2')).toBeTruthy();
+        expect(within(report as HTMLElement).getByText('Unassigned pomodoros:')).toBeTruthy();
+        expect(within(report as HTMLElement).getByText('Work: 2')).toBeTruthy();
         expect(within(report as HTMLElement).queryByText('Import complete')).toBeNull();
     });
 

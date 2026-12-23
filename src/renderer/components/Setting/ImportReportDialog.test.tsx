@@ -1,9 +1,12 @@
 import * as React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ImportReportDialog } from './ImportReportDialog';
 import type { ImportSummary } from '../../../shared/dataTransfer/importSummary';
 
-const summary = (over: Partial<ImportSummary['counts']> = {}): ImportSummary => ({
+const summary = (
+    over: Partial<ImportSummary['counts']> = {},
+    unassignedBoards: ImportSummary['unassignedBoards'] = []
+): ImportSummary => ({
     counts: {
         cardsOutsideLists: 0,
         deadMoves: 0,
@@ -14,6 +17,7 @@ const summary = (over: Partial<ImportSummary['counts']> = {}): ImportSummary => 
         rehomed: 0,
         ...over,
     },
+    unassignedBoards,
 });
 
 const renderDialog = (value: ImportSummary, operation: 'import' | 'merge' = 'import') => {
@@ -36,22 +40,34 @@ const renderDialog = (value: ImportSummary, operation: 'import' | 'merge' = 'imp
 describe('ImportReportDialog', () => {
     it('shows every result row in its group, including zeros', () => {
         renderDialog(
-            summary({
-                cardsOutsideLists: 12,
-                deadMoves: 2,
-                danglingSessions: 3,
-                unassigned: 5,
-                projectless: 6,
-                invalidProject: 1,
-                rehomed: 7,
-            })
+            summary(
+                {
+                    cardsOutsideLists: 12,
+                    deadMoves: 2,
+                    danglingSessions: 3,
+                    unassigned: 5,
+                    projectless: 6,
+                    invalidProject: 1,
+                    rehomed: 7,
+                },
+                [
+                    { boardId: 'b1', boardName: 'Work', count: 2 },
+                    { boardId: 'b2', boardName: 'Study', count: 3 },
+                ]
+            )
         );
 
         expect(screen.getByText('Cards not in any list: 12')).toBeTruthy();
         expect(screen.getByText('Move records pointing to missing cards: 2')).toBeTruthy();
         expect(screen.getByText('Cards referencing missing pomodoros: 3')).toBeTruthy();
         expect(screen.getByText('Pomodoros without a project: 6')).toBeTruthy();
-        expect(screen.getByText('Unassigned pomodoros: 5')).toBeTruthy();
+        expect(screen.getByText('Unassigned pomodoros:')).toBeTruthy();
+        const boardList = screen.getByRole('list');
+        expect(
+            within(boardList)
+                .getAllByRole('listitem')
+                .map((item) => item.textContent)
+        ).toEqual(['Work: 2', 'Study: 3']);
         expect(screen.getByText('Pomodoros on a card with an invalid project: 1')).toBeTruthy();
         expect(screen.getByText('Cards put back automatically: 7')).toBeTruthy();
     });

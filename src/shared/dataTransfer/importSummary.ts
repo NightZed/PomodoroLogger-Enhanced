@@ -28,8 +28,16 @@ export interface ImportSummaryCounts {
     rehomed: number;
 }
 
+export interface UnassignedBoardCount {
+    boardId: string;
+    boardName: string;
+    count: number;
+}
+
 export interface ImportSummary {
     counts: ImportSummaryCounts;
+    /** Unassigned sessions grouped by their live board, as shown in the dialog. */
+    unassignedBoards: UnassignedBoardCount[];
 }
 
 /** One block of `data.log`: a heading plus 4-space-indented detail lines. */
@@ -178,6 +186,26 @@ export function analyzeImport(
     rehomed: { cardId: string; listId: string }[]
 ): ImportSummary {
     const details = collect(merged);
+    const byBoard = new Map<string, number>();
+    for (const record of details.unassigned) {
+        if (record.boardId) {
+            byBoard.set(record.boardId, (byBoard.get(record.boardId) ?? 0) + 1);
+        }
+    }
+    const boardNameCollator = new Intl.Collator('zh-Hans-CN');
+    const unassignedBoards = Array.from(byBoard.entries())
+        .map(([boardId, count]) => ({
+            boardId,
+            boardName: merged.boards?.[boardId]?.name ?? boardId,
+            count,
+        }))
+        .sort((a, b) => {
+            const byName = boardNameCollator.compare(a.boardName, b.boardName);
+            if (byName !== 0) {
+                return byName;
+            }
+            return a.boardId < b.boardId ? -1 : a.boardId > b.boardId ? 1 : 0;
+        });
     return {
         counts: {
             cardsOutsideLists: details.cardsOutsideLists.length,
@@ -188,6 +216,7 @@ export function analyzeImport(
             invalidProject: details.invalidProject.length,
             rehomed: rehomed.length,
         },
+        unassignedBoards,
     };
 }
 

@@ -87,6 +87,7 @@ describe('import summary', () => {
             invalidProject: 1,
             rehomed: 1,
         });
+        expect(summary.unassignedBoards).toEqual([{ boardId: 'b1', boardName: 'b1', count: 1 }]);
     });
 
     it('writes one group per kind, with only fields that exist', () => {
@@ -180,6 +181,32 @@ describe('import summary', () => {
         expect(summary.counts.invalidProject).toBe(1);
         expect(summary.counts.projectless).toBe(0);
         expect(summary.counts.unassigned).toBe(0);
+        expect(summary.unassignedBoards).toEqual([]);
+    });
+
+    it('groups unassigned records by live board name', () => {
+        const data: SourceData = {
+            boards: {
+                b1: { ...board('b1', ['l1']), name: 'Beta' },
+                b2: { ...board('b2', ['l2']), name: 'Alpha' },
+            },
+            lists: { l1: list('l1', []), l2: list('l2', []) },
+            cards: {},
+            move: [],
+            records: [
+                record('s1', { boardId: 'b1' }),
+                record('s2', { boardId: 'b1' }),
+                record('s3', { boardId: 'b2' }),
+            ],
+        };
+
+        const summary = analyzeImport(data, []);
+
+        expect(summary.counts.unassigned).toBe(3);
+        expect(summary.unassignedBoards).toEqual([
+            { boardId: 'b2', boardName: 'Alpha', count: 1 },
+            { boardId: 'b1', boardName: 'Beta', count: 2 },
+        ]);
     });
 
     it('omits groups with nothing to report', () => {

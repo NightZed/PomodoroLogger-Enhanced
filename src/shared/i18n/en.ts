@@ -1112,7 +1112,10 @@ export const en = {
                     `Cards referencing missing pomodoros: ${count}`,
                 scattered: 'Loose pomodoros — manage them on the Kanban page',
                 projectless: (count: number): string => `Pomodoros without a project: ${count}`,
-                unassigned: (count: number): string => `Unassigned pomodoros: ${count}`,
+                unassigned: (count: number): string =>
+                    count === 0 ? 'Unassigned pomodoros: 0' : 'Unassigned pomodoros:',
+                unassignedBoard: (boardName: string, count: number): string =>
+                    `${boardName}: ${count}`,
                 other: 'Other status',
                 invalidProject: (count: number): string =>
                     `Pomodoros on a card with an invalid project: ${count}`,

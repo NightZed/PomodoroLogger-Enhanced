@@ -972,7 +972,10 @@ export const zh: CatalogShape<typeof en> = {
                 danglingSessions: (count: number): string => `卡片引用了不存在的番茄：${count}`,
                 scattered: '零散番茄，可前往看板页面管理',
                 projectless: (count: number): string => `无项目的番茄：${count}`,
-                unassigned: (count: number): string => `未挂卡的番茄：${count}`,
+                unassigned: (count: number): string =>
+                    count === 0 ? '未挂卡的番茄：0' : '未挂卡的番茄：',
+                unassignedBoard: (boardName: string, count: number): string =>
+                    `${boardName}：${count}`,
                 other: '其它状态',
                 invalidProject: (count: number): string => `已挂卡但项目无效的番茄：${count}`,
                 rehomedCards: (count: number): string => `已自动放回的卡片：${count}`,

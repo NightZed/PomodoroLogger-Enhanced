@@ -80,12 +80,10 @@ describe('import summary', () => {
             // Only c1 is inside a live list; the orphan cards are handled when
             // they are restored or deleted.
             danglingSessions: 1,
-            unknownBoard: 2,
-            noBoard: 1,
             // s5 has a live board and no card; s2/s3 are card-less and
             // projectless; s4 is on a card but its board is gone.
-            unassigned: 1,
             projectless: 2,
+            unassigned: 1,
             invalidProject: 1,
             rehomed: 1,
         });
@@ -93,45 +91,53 @@ describe('import summary', () => {
 
     it('writes one group per kind, with only fields that exist', () => {
         const groups = buildImportLogGroups(seed(), [{ cardId: 'c3', listId: 'l1' }], formatTime);
+        expect(groups.map((group) => group.title)).toEqual([
+            'cards outside every live list (cardsOutsideLists=3)',
+            'move records naming missing cards or lists (deadMoves=2)',
+            'cards naming pomodoros that do not exist (danglingSessions=1)',
+            'pomodoros without a card or a valid project (projectless=2)',
+            'pomodoros on a valid board but not on any card (unassigned=1)',
+            'pomodoros on a card whose project is missing or deleted (invalidProject=1)',
+            'cards put back into a list by move records (rehomed=1)',
+        ]);
         const byTitle = new Map(groups.map((group) => [group.title, group]));
 
-        expect(byTitle.get('cards not in any list (3)')?.lines).toEqual([
+        expect(byTitle.get('cards outside every live list (cardsOutsideLists=3)')?.lines).toEqual([
             'card=c2 title="c2" spent=0.00h sessions=1 state=detached list="l2"',
             'card=c3 title="c3" spent=0.00h sessions=0 state=orphan',
             'card=c4 title="c4" spent=0.00h sessions=0 state=detached list="l2"',
         ]);
 
-        expect(byTitle.get('dead move records (2)')?.lines).toEqual([
+        expect(
+            byTitle.get('move records naming missing cards or lists (deadMoves=2)')?.lines
+        ).toEqual([
             'card=goneCard from=l1 to=l2 time=T2',
             'card=c1 title="c1" from=l1 to=goneList time=T3',
         ]);
 
         // A dangling session has no row left, so no start time, duration or app
         // count can be printed for it.
-        expect(byTitle.get('dangling session references (1)')?.lines).toEqual([
-            'card=c1 title="c1" session=goneSession',
-        ]);
+        expect(
+            byTitle.get('cards naming pomodoros that do not exist (danglingSessions=1)')?.lines
+        ).toEqual(['card=c1 title="c1" session=goneSession']);
 
-        expect(byTitle.get('unknown projects - deleted board (2)')?.lines).toEqual([
-            'session=s2 board=goneBoard start=T1700000000000 spent=0.25h apps=1',
-            'session=s4 board=goneBoard start=T1700000000000 spent=0.25h apps=1',
-        ]);
-        expect(byTitle.get('unknown projects - no project (1)')?.lines).toEqual([
-            'session=s3 start=T1700000000000 spent=0.25h apps=1',
-        ]);
-        expect(byTitle.get('unassigned sessions (1)')?.lines).toEqual([
-            'session=s5 board=b1 start=T1700000000000 spent=0.25h apps=1',
-        ]);
-        expect(byTitle.get('projectless sessions (2)')?.lines).toEqual([
+        expect(
+            byTitle.get('pomodoros without a card or a valid project (projectless=2)')?.lines
+        ).toEqual([
             'session=s2 board=goneBoard start=T1700000000000 spent=0.25h apps=1',
             'session=s3 start=T1700000000000 spent=0.25h apps=1',
         ]);
-        expect(byTitle.get('invalid project sessions (1)')?.lines).toEqual([
-            'session=s4 board=goneBoard start=T1700000000000 spent=0.25h apps=1',
-        ]);
-        expect(byTitle.get('cards rehomed by move records (1)')?.lines).toEqual([
-            'card=c3 title="c3" list=l1 by=move',
-        ]);
+        expect(
+            byTitle.get('pomodoros on a valid board but not on any card (unassigned=1)')?.lines
+        ).toEqual(['session=s5 board=b1 start=T1700000000000 spent=0.25h apps=1']);
+        expect(
+            byTitle.get(
+                'pomodoros on a card whose project is missing or deleted (invalidProject=1)'
+            )?.lines
+        ).toEqual(['session=s4 board=goneBoard start=T1700000000000 spent=0.25h apps=1']);
+        expect(
+            byTitle.get('cards put back into a list by move records (rehomed=1)')?.lines
+        ).toEqual(['card=c3 title="c3" list=l1 by=move']);
     });
 
     it('folds each long group and reports the remainder', () => {
@@ -144,7 +150,9 @@ describe('import summary', () => {
         }));
 
         const groups = buildImportLogGroups(data, [], formatTime);
-        const moves = groups.find((group) => group.title.startsWith('dead move records'));
+        const moves = groups.find((group) =>
+            group.title.startsWith('move records naming missing cards or lists')
+        );
         const shown = moves?.lines.length ?? 0;
 
         // The limit is an implementation detail; what matters is that the group
@@ -152,7 +160,9 @@ describe('import summary', () => {
         // omitted lines adds up.
         expect(shown).toBeGreaterThan(0);
         expect(shown).toBeLessThan(data.move.length);
-        expect(moves?.title).toBe(`dead move records (501, showing ${shown})`);
+        expect(moves?.title).toBe(
+            `move records naming missing cards or lists (deadMoves=501, showing ${shown})`
+        );
         expect(moves?.more).toBe(data.move.length - shown);
     });
 
@@ -167,7 +177,6 @@ describe('import summary', () => {
 
         const summary = analyzeImport(data, []);
 
-        expect(summary.counts.noBoard).toBe(1);
         expect(summary.counts.invalidProject).toBe(1);
         expect(summary.counts.projectless).toBe(0);
         expect(summary.counts.unassigned).toBe(0);

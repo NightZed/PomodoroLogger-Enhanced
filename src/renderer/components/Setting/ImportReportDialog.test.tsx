@@ -8,8 +8,6 @@ const summary = (over: Partial<ImportSummary['counts']> = {}): ImportSummary => 
         cardsOutsideLists: 0,
         deadMoves: 0,
         danglingSessions: 0,
-        unknownBoard: 0,
-        noBoard: 0,
         unassigned: 0,
         projectless: 0,
         invalidProject: 0,

@@ -638,10 +638,8 @@ describe('main/ipc', () => {
                         cardsOutsideLists: 0,
                         deadMoves: 0,
                         danglingSessions: 0,
-                        unknownBoard: 0,
-                        noBoard: 1,
-                        unassigned: 0,
                         projectless: 1,
+                        unassigned: 0,
                         invalidProject: 0,
                         rehomed: 0,
                     },
@@ -654,9 +652,9 @@ describe('main/ipc', () => {
             const call = (log as jest.Mock).mock.calls.find(([scope]) => scope === 'data');
             expect(call?.[1]).toBe('info');
             expect(call?.[2]).toContain('import completed');
-            expect(call?.[2]).toContain('noBoard=1');
-            expect(call?.[2]).toContain('projectless=1');
-            expect(call?.[2]).toContain('rehomed=0');
+            expect(call?.[2]).toContain(
+                'cardsOutsideLists=0 deadMoves=0 danglingSessions=0 projectless=1 unassigned=0 invalidProject=0 rehomed=0'
+            );
         });
 
         it('previews a merge without writing, then applies the choices and logs the result', async () => {
@@ -719,6 +717,9 @@ describe('main/ipc', () => {
                     scope === 'data' && String(message).includes('merge completed')
             );
             expect(call).toBeDefined();
+            expect(call?.[2]).toContain(
+                'cardsOutsideLists=0 deadMoves=0 danglingSessions=0 projectless=0 unassigned=0 invalidProject=0 rehomed=0'
+            );
 
             const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
             await expect(
@@ -772,7 +773,7 @@ describe('main/ipc', () => {
             consoleError.mockRestore();
         });
 
-        it('writes the unknown-project groups to data.log', async () => {
+        it('writes the projectless session group to data.log', async () => {
             const importedData = {
                 ...emptyData,
                 records: [
@@ -806,8 +807,6 @@ describe('main/ipc', () => {
             if (result.status !== 'imported') {
                 return;
             }
-            expect(result.summary.counts.noBoard).toBe(1);
-            expect(result.summary.counts.unknownBoard).toBe(1);
             expect(result.summary.counts.projectless).toBe(2);
             expect(result.summary.counts.unassigned).toBe(0);
             expect(result.summary.counts.invalidProject).toBe(0);
@@ -816,31 +815,20 @@ describe('main/ipc', () => {
             const headline = calls.find(([, , message]) =>
                 String(message).includes('import completed')
             );
-            expect(headline?.[2]).toContain('noBoard=1');
-            expect(headline?.[2]).toContain('unknownBoard=1');
+            expect(headline?.[2]).toContain('cardsOutsideLists=0');
             expect(headline?.[2]).toContain('projectless=2');
             expect(headline?.[2]).toContain('unassigned=0');
             expect(headline?.[2]).toContain('invalidProject=0');
-
-            const noProject = calls.find(([, , message]) =>
-                String(message).includes('unknown projects - no project')
-            );
-            expect(noProject?.[2]).toContain('(1)');
-            expect(noProject?.[3]).toContain('session=r1');
-
-            const deletedBoard = calls.find(([, , message]) =>
-                String(message).includes('unknown projects - deleted board')
-            );
-            expect(deletedBoard?.[2]).toContain('(1)');
-            expect(deletedBoard?.[3]).toContain('session=r2');
-            expect(deletedBoard?.[3]).toContain('board=gone');
+            expect(headline?.[2]).not.toContain('unknownBoard=');
+            expect(headline?.[2]).not.toContain('noBoard=');
 
             const projectless = calls.find(([, , message]) =>
-                String(message).includes('projectless sessions')
+                String(message).includes('pomodoros without a card or a valid project')
             );
-            expect(projectless?.[2]).toContain('(2)');
+            expect(projectless?.[2]).toContain('(projectless=2)');
             expect(projectless?.[3]).toContain('session=r1');
             expect(projectless?.[3]).toContain('session=r2');
+            expect(projectless?.[3]).toContain('board=gone');
         });
 
         it('returns the selected wallpaper path or nothing when cancelled', async () => {

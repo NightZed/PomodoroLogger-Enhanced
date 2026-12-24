@@ -75,6 +75,7 @@ Electron 桌面应用（番茄钟 + 看板 + 桌面活动追踪 + 统计）。
 **构建与提交**
 
 - 不要加依赖 TS 编译器 API 的 loader（这里没有 ts-loader / ts-jest）。
+- 生产 bundle 的 JS 压缩必须保持显式 Terser（两个 prod 配置里的 `optimization.minimizer`，`minimizer-webpack-plugin` + `terserMinify`），不要删掉或退回 webpack 默认压缩器：webpack 5.114 起内置的 `jsMinify` 会静默误编译 React 与 rc-motion（界面空白 / 弹窗一闪即关、遮罩残留），原因见 `docs/architecture/build-release.md`。
 - 永远不要手动改 `package.json` 版本号或打 tag。
 - 提交前跑 `pnpm typecheck && pnpm lint`，约 11 秒。
 - 每次提交前必须审阅代码与测试规范：规范轴对照本文件的「硬约束」与 `docs/testing.md`，需求轴对照 `.scratch/<feature-slug>/spec.md` 或用户原话，查漏做、半做和范围蔓延。行为变了还要确认覆盖它的既有断言仍有判别力——文案、角色、数量都可能悄悄变成恒真。新增/改动的测试说不清是契约还是代理断言时，按代理断言处理。

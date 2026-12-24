@@ -215,6 +215,7 @@
         "lint-staged": "^17.7.0",
         "lodash-es": "^4.18.1",
         "marked": "^18.4.2",
+        "minimizer-webpack-plugin": "^5.16.2",
         "nanoid": "^3.3.19",
         "prettier": "^3.10.3",
         "react": "19.3.1",

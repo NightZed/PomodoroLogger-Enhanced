@@ -8,7 +8,12 @@ Babel 8（`babel-loader`）负责 webpack 和 Jest 里的全部转译。这里**
 
 产物四个：`dist/main.js`（入口 `src/main/main.ts`）、`dist/preload.js`、`dist/worker.js`（子进程 worker）、`dist/app.js` + `dist/index.html`（渲染层）。只有 `.tsx` 会拿到 React 转换，所以 `preset-react` 一直限定在 `.tsx`——`.ts` 里的泛型箭头函数因此不会产生歧义。
 
-**webpack 不低于 5.114.2**：5.114 起默认 JS 压缩器从 Terser 换成了内置的 `webpack/lib/javascript/jsMinify`（5.113 里只在 `futureDefaults` 下启用）。5.114.0 / 5.114.1 的 `jsMinify` 会误编译 React 19.3.1 的 `processUpdateQueue`——`UpdateState` 的 fallthrough 分支丢掉 `payload` 解包，HostRoot 的 `render()` 更新被当成空操作，生产包启动后渲染进程不报错、不提交任何 DOM，透明窗口看起来像「没有窗口」。上游已由 webpack 5.114.2（#24220）修复（报告见 webpack#24314）；最低版本保持在 5.114.2，升级 webpack 后要实测生产包能渲染界面（`pnpm build` 后跑 `pnpm start:prod`）。
+**webpack 不低于 5.114.2，生产 JS 压缩显式走 Terser**：webpack 5.114 起默认 JS 压缩器从 Terser 换成了内置的 `webpack/lib/javascript/jsMinify`（5.113 里只在 `futureDefaults` 下启用），已确认它有两处静默误编译：
+
+1. React 19.3.1 的 `processUpdateQueue`——`UpdateState` 的 fallthrough 分支丢掉 `payload` 解包，HostRoot 的 `render()` 更新被当成空操作，生产包启动后渲染进程不报错、不提交任何 DOM，透明窗口看起来像「没有窗口」。上游 5.114.2（#24220，报告见 webpack#24314）修了这处。
+2. `@rc-component/motion` 的 `useStatus`——`onVisibleChanged` 回调丢掉 `pendingVisibleChangeRef` 与 `asyncVisible === visibleRef.current` 条件，弹窗 enter 动画一结束就误触发关闭回调；表现为弹窗闪一下就消失、遮罩留在页面上（5.114.2 仍复现，dev 构建不压缩所以正常）。
+
+两个生产配置因此都把 `optimization.minimizer` 显式设为 `minimizer-webpack-plugin` + `MinimizerPlugin.terserMinify`（`compress: { passes: 2 }` 与 webpack 默认一致）；不要删掉这段配置或退回 webpack 默认压缩器。升级 webpack 后仍需构建生产包实测界面与弹窗（`pnpm build` 后跑 `pnpm start:prod`），不要只看构建成功。
 
 ## Linux AppImage
 

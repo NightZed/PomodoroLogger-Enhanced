@@ -11,7 +11,7 @@ Babel 8（`babel-loader`）负责 webpack 和 Jest 里的全部转译。这里**
 **webpack 不低于 5.114.2，生产 JS 压缩显式走 Terser**：webpack 5.114 起默认 JS 压缩器从 Terser 换成了内置的 `webpack/lib/javascript/jsMinify`（5.113 里只在 `futureDefaults` 下启用），已确认它有两处静默误编译：
 
 1. React 19.3.1 的 `processUpdateQueue`——`UpdateState` 的 fallthrough 分支丢掉 `payload` 解包，HostRoot 的 `render()` 更新被当成空操作，生产包启动后渲染进程不报错、不提交任何 DOM，透明窗口看起来像「没有窗口」。上游 5.114.2（#24220，报告见 webpack#24314）修了这处。
-2. `@rc-component/motion` 的 `useStatus`——`onVisibleChanged` 回调丢掉 `pendingVisibleChangeRef` 与 `asyncVisible === visibleRef.current` 条件，弹窗 enter 动画一结束就误触发关闭回调；表现为弹窗闪一下就消失、遮罩留在页面上（5.114.2 仍复现，dev 构建不压缩所以正常）。
+2. `@rc-component/dialog` 的 `Dialog`——`onDialogVisibleChanged` 的 `if (newVisible) { focusDialogContent(); } else { doClose(); }` 在 `focusDialogContent` 被内联后丢掉花括号，压成 `if(e)if(!contains(...))focus();else doClose();`，外层 `else` 被错绑到内层 `if` 上。弹窗打开时焦点已自动落在弹窗内，内层条件为假，于是直接 `doClose()`：面板隐藏而遮罩的 `visible` 仍来自 `open`，表现为弹窗闪一下就消失、遮罩留在页面上（5.114.2 仍复现，dev 构建不压缩所以正常）。
 
 两个生产配置因此都把 `optimization.minimizer` 显式设为 `minimizer-webpack-plugin` + `MinimizerPlugin.terserMinify`（`compress: { passes: 2 }` 与 webpack 默认一致）；不要删掉这段配置或退回 webpack 默认压缩器。升级 webpack 后仍需构建生产包实测界面与弹窗（`pnpm build` 后跑 `pnpm start:prod`），不要只看构建成功。
 

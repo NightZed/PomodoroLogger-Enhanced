@@ -23,3 +23,8 @@ allowBuilds:
 
 patchedDependencies:
   '@rc-component/portal@2.2.1': patches/@rc-component__portal@2.2.1.patch
+
+# pnpm 11 默认 minimumReleaseAge 为 1 天：发布不足 1 天的包不会自动解析。
+# webpack 5.114.3 刚发布、修复了内置压缩器的误编译，这里显式放行；2026-12-25 03:10 UTC 满 1 天后删掉。
+minimumReleaseAgeExclude:
+  - webpack@5.114.3

@@ -144,6 +144,11 @@ describe('UpdateController', () => {
         // The notes are still readable while the download runs; the dialog is
         // not the download entry point any more.
         expect(screen.getByText('Version v1.2.3 is available')).toBeTruthy();
+
+        downloaded({ version: '1.2.3' });
+
+        expect(getUpdateStatus()).toMatchObject({ phase: 'downloaded', dialogOpen: true });
+        expect(screen.getByText('Version v1.2.3 is available')).toBeTruthy();
     });
 
     it('does not offer a download button while the download is already running', () => {
@@ -268,14 +273,15 @@ describe('UpdateController', () => {
         expect(screen.getByText('Version v1.2.3 is available')).toBeTruthy();
     });
 
-    it('starts the download from the dialog', () => {
+    it('starts the download from the dialog and closes it', () => {
         renderController();
         announce({ version: '1.2.3' });
 
         fireEvent.click(screen.getByRole('button', { name: 'Download' }));
 
         expect(downloadUpdate).toHaveBeenCalledTimes(1);
-        expect(getUpdateStatus().phase).toBe('downloading');
+        expect(getUpdateStatus()).toMatchObject({ phase: 'downloading', dialogOpen: false });
+        expect(screen.queryByText('Version v1.2.3 is available')).toBeNull();
     });
 
     // Regression: every download-progress used to reopen the same top-right

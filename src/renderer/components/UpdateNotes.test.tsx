@@ -96,11 +96,13 @@ describe('UpdateNotesDialog', () => {
         expect(screen.getByText('just arrived')).toBeTruthy();
     });
 
-    it('closes from the footer button', () => {
+    it('has no Done button and closes from the dialog close button', () => {
         seed({ version: '1.2.3', releaseNotes: 'notes' });
         renderDialog();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
         expect(onClose).toHaveBeenCalledTimes(1);
     });

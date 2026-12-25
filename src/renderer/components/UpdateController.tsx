@@ -273,6 +273,17 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
 
     const dialogInfo = status.phase !== 'idle' && status.dialogOpen ? status.info : undefined;
 
+    /**
+     * Downloading from the notes dialog starts the same download as the chip
+     * and closes the dialog right away: the title-bar chip carries the progress.
+     * Automatic download does not go through here -- `handleUpdateAvailable`
+     * calls `startDownload` directly and keeps the notes on screen.
+     */
+    const downloadFromDialog = () => {
+        startDownload();
+        closeUpdateDialog();
+    };
+
     return (
         <UpdateDialog
             info={dialogInfo}
@@ -280,7 +291,7 @@ export const UpdateController: React.FC<UpdateControllerProps> = ({
             // setting: turning the setting off mid-download must not bring
             // back a button whose click `beginDownload` refuses.
             showDownload={canBeginDownload(status)}
-            onDownload={startDownload}
+            onDownload={downloadFromDialog}
             onDismiss={closeUpdateDialog}
         />
     );

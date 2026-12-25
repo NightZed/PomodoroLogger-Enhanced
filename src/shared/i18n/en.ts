@@ -1187,7 +1187,6 @@ export const en = {
             notesEmpty: 'No update details yet',
             notesEmptyHint: 'Once a version is found, its release notes appear here.',
             notesFull: 'View full release notes',
-            notesDone: 'Done',
             downloading: 'Downloading Update',
             downloaded: 'Update Downloaded',
             downloadedDescription:

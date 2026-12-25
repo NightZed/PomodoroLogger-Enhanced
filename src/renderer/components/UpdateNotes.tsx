@@ -88,12 +88,11 @@ export const UpdateNotesDialog: React.FC<UpdateNotesDialogProps> = ({ open, onCl
             getContainer={getPopupContainer}
             onCancel={onClose}
             footer={
-                <DialogFooter>
-                    <Button onClick={onClose}>{update.notesDone}</Button>
+                <NotesFooter>
                     <Button type="link" onClick={() => window.api.openExternal(ALL_RELEASES_URL)}>
                         {update.notesFull}
                     </Button>
-                </DialogFooter>
+                </NotesFooter>
             }
         >
             {!cached ? (
@@ -111,6 +110,10 @@ export const UpdateNotesDialog: React.FC<UpdateNotesDialogProps> = ({ open, onCl
         </AppModal>
     );
 };
+
+const NotesFooter = styled(DialogFooter)`
+    justify-content: flex-end;
+`;
 
 const CurrentTag = styled.span`
     padding: 0 6px;

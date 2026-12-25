@@ -1031,7 +1031,6 @@ export const zh: CatalogShape<typeof en> = {
             notesEmpty: '还没有检查到更新内容',
             notesEmptyHint: '检查到新版本后，这里会显示它的更新说明。',
             notesFull: '查看完整更新内容',
-            notesDone: '完成',
             downloading: '正在下载更新',
             downloaded: '更新已下载',
             downloadedDescription: '立即重启安装更新，或退出应用时自动安装。',

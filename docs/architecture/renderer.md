@@ -54,7 +54,7 @@
 - `progress.total` 是**本次实际要下载的字节数**：electron-updater 默认走差分下载，只取变化的块，所以它远小于可用态 Hint 里的 `info.size`（完整安装包）。不知道总量、或 `total < info.size` 时，Hint 给 `x/y MB` 加「本次更新包」前缀；只有确认是完整安装包（`info.size` 已发布且 `total >= info.size`，也覆盖差分失败后的回退）才保留裸 `x/y MB`。两个数字并排比较会被当成下漏了。
 - 下载中是 `role="status"` + `aria-live="off"`：可见文本只在 normal 渲染，compact 只有进度环；`aria-label` 在两种模式下都给出「版本 + 进度」。`aria-live="off"` 让每秒变化的进度不自动播报，不要改成 live。可用/已下载/失败是真实 `<button>`，`aria-label` 含版本和动作。
 - 阶段变化靠一个视觉隐藏的 `role="status"` 播报（主要给「更新已下载」）；下载本身不逐百分比播报，否则读屏会被每秒刷屏。
-- 下载中 normal 固定宽度 126px，`tabular-nums`；compact 是 28px 短胶囊图标态，没有数字宽度变化。进度环不挂 transition；状态最多约 1Hz 更新一次（见 `process-ipc.md`）。100% 到完成事件之间显示“正在完成…”，compact 下写在 `aria-label` 与 Hint 里。
+- 下载中 normal 宽度随文字自适应，左右 `padding` 各 8px，所有文案完整显示（含 `Downloading · 2.1 MB/s`），`tabular-nums` 只减少数字变化的抖动；代价是百分比/速度位数变化时 chip 左边缘会伸缩，不要改回固定宽度。compact 是 28px 短胶囊图标态，没有数字宽度变化。进度环不挂 transition；状态最多约 1Hz 更新一次（见 `process-ipc.md`）。100% 到完成事件之间显示“正在完成…”，compact 下写在 `aria-label` 与 Hint 里。
 
 **开发预览**：`src/renderer/updatePreview.ts` 在 `NODE_ENV === 'development'` 时把 `__plUpdatePreview` 挂到 `window`。`available()` 走 `components/updateFlow.ts` 的 `handleUpdateAvailable`——和主进程事件同一个函数：缓存说明、每版首次弹窗、按当前自动下载设置开始模拟下载；`pending()` 只停在可用态（改 chip 布局用），`download()` 默认模拟差分包，`download({ full: true })` 模拟完整安装包，`progress(percent, speed, total)` 手动指定本次下载总量。还能驱动下载失败、安装失败、写入更新说明缓存、发系统通知外观。下载与安装命令走 `components/updateCommands.ts` 的拦截器，预览接管后不会打到主进程（未打包构建没有 feed，真实 `downloadUpdate` 只会把预览状态换成一条真实错误）；安装确认在开发环境不会重启，停在 `installing`，用 `reset()` 回来。生产构建不挂，也不注册拦截器。真实更新链路需要打包与 release，开发时看不到 chip，这个钩子是唯一的视觉验证方式，改 chip 后先用它看各档位。
 

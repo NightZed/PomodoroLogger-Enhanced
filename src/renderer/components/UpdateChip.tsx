@@ -132,7 +132,7 @@ const DownloadChip = styled.div<{ $compact: boolean }>`
     gap: ${({ $compact }) => ($compact ? '0' : '4px')};
     flex-shrink: 0;
     box-sizing: border-box;
-    width: ${({ $compact }) => ($compact ? '28px' : '126px')};
+    width: ${({ $compact }) => ($compact ? '28px' : 'auto')};
     height: 22px;
     margin-right: 6px;
     padding: ${({ $compact }) => ($compact ? '0' : '0 8px')};
@@ -145,14 +145,7 @@ const DownloadChip = styled.div<{ $compact: boolean }>`
     line-height: 1;
     white-space: nowrap;
     cursor: default;
-    overflow: hidden;
     font-variant-numeric: tabular-nums;
-
-    span {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
 `;
 
 /**

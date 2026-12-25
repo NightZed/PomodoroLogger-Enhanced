@@ -309,6 +309,7 @@ const AppTitleBar: React.FC<Props> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    gap: 8,
                     width: '100%',
                 }}
             >

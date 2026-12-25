@@ -91,6 +91,24 @@ describe('update preview', () => {
         expect(status.progress.total).toBeLessThan(status.info.size ?? 0);
     });
 
+    it('cycles speeds across KB/s, MB/s and the no-speed dash so the adaptive chip can be watched', () => {
+        preview.pending('1.2.3');
+        preview.download();
+
+        const speeds: number[] = [];
+        for (let i = 0; i < 6; i++) {
+            jest.advanceTimersByTime(1000);
+            const status = getUpdateStatus();
+            if (status.phase === 'downloading') {
+                speeds.push(status.progress.bytesPerSecond);
+            }
+        }
+
+        expect(speeds.some((speed) => speed > 0 && speed < 1_000_000)).toBe(true);
+        expect(speeds.some((speed) => speed >= 10_000_000)).toBe(true);
+        expect(speeds).toContain(0);
+    });
+
     it('downloads the whole installer when asked for the full package', () => {
         preview.pending('1.2.3');
         preview.download({ full: true });

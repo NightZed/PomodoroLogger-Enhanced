@@ -41,9 +41,26 @@ import type { UpdateInfoPayload } from '../main/ipc/type';
 const PREVIEW_VERSION = '9.9.9';
 const PREVIEW_SIZE = 78_100_000;
 const PREVIEW_SPEED = 4_200_000;
-/** electron-updater downloads differentially by default: a few MB, not the installer. */
-const PREVIEW_DIFFERENTIAL_SIZE = 5_100_000;
+/**
+ * electron-updater downloads differentially by default: well below the
+ * installer. 20 MB leaves the speed cycle below enough ticks to be watched
+ * (~10 s); the exact gap does not matter for a layout preview.
+ */
+const PREVIEW_DIFFERENTIAL_SIZE = 20_000_000;
 const PREVIEW_DIFFERENTIAL_SPEED = 1_050_000;
+
+/**
+ * Multiples of the differential base speed the simulated download cycles
+ * through (the full-installer preview keeps its fixed `PREVIEW_SPEED`).
+ *
+ * A real download's speed window moves every tick. The values deliberately
+ * cross text widths: at the differential base (1.05 MB/s) one cycle prints
+ * 48 KB/s → 980 KB/s → 1.1 MB/s → 12.4 MB/s → 2.3 MB/s → —. With tabular
+ * numerals, equal-length numbers like `651 KB/s` and `1.4 MB/s` render at the
+ * same width, so only digit/unit changes made the chip move; zero reports the
+ * narrowest form (`—`).
+ */
+const PREVIEW_SPEED_RATIOS = [0.046, 0.933, 1, 11.81, 2.19, 0];
 
 let tick: ReturnType<typeof setInterval> | undefined;
 let finish: ReturnType<typeof setTimeout> | undefined;
@@ -78,9 +95,16 @@ function simulateDownload(info: UpdateInfoPayload, full = false): void {
     const size = full
         ? (info.size ?? PREVIEW_SIZE)
         : Math.min(PREVIEW_DIFFERENTIAL_SIZE, info.size ?? PREVIEW_SIZE);
-    const speed = full ? PREVIEW_SPEED : PREVIEW_DIFFERENTIAL_SPEED;
     let transferred = 0;
+    let step = 0;
     tick = setInterval(() => {
+        const speed = full
+            ? PREVIEW_SPEED
+            : Math.round(
+                  PREVIEW_DIFFERENTIAL_SPEED *
+                      PREVIEW_SPEED_RATIOS[step % PREVIEW_SPEED_RATIOS.length]
+              );
+        step += 1;
         transferred = Math.min(size, transferred + speed);
         reportProgress({
             percent: (transferred / size) * 100,

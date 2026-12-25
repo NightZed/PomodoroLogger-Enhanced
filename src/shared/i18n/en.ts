@@ -1208,7 +1208,6 @@ export const en = {
             chip: {
                 update: 'Update',
                 restart: 'Restart to update',
-                restartCompact: 'Restart',
                 retry: 'Retry',
                 downloading: 'Downloading',
                 finishing: 'Finishing…',
@@ -1246,6 +1245,8 @@ export const en = {
                     `Version v${version} is available. View release notes.`,
                 ariaDownloaded: (version: string): string =>
                     `Update v${version} downloaded. Restart and install.`,
+                ariaDownloading: (version: string, progress: string): string =>
+                    `Update v${version} downloading: ${progress}.`,
                 ariaError: (version: string): string =>
                     `Update v${version} download failed. Click to retry.`,
                 ariaInstallError: (version: string): string =>

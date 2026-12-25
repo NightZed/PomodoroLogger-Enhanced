@@ -105,7 +105,7 @@ describe('UpdateChip', () => {
         expect(getUpdateStatus().phase).toBe('downloading');
     });
 
-    it('uses the short speed unit in a compact title bar', () => {
+    it('shows only the progress ring in a compact title bar, with the download named for assistive technology', () => {
         reportAvailable({ version: '1.2.3' });
         beginDownload();
         reportProgress({
@@ -117,7 +117,69 @@ describe('UpdateChip', () => {
 
         render(<UpdateChip compact />);
 
-        expect(screen.getByText('42% · 2.1M/s')).toBeTruthy();
+        const status = screen.getByRole('status', {
+            name: /Update v1\.2\.3 downloading: 42% · 2\.1 MB\/s/,
+        });
+        expect(status.textContent).toBe('');
+        expect(screen.queryByText(/42%/)).toBeNull();
+    });
+
+    it('shows only the icon for an available update in a compact title bar', () => {
+        reportAvailable({ version: '1.2.3' });
+        render(<UpdateChip compact />);
+
+        expect(screen.getByRole('button', { name: /v1\.2\.3/ }).textContent).toBe('');
+    });
+
+    it('shows only the icon for a downloaded update in a compact title bar', () => {
+        reportAvailable({ version: '1.2.3' });
+        beginDownload();
+        reportDownloaded({ version: '1.2.3' });
+        render(<UpdateChip compact />);
+
+        expect(screen.getByRole('button', { name: /downloaded/i }).textContent).toBe('');
+    });
+
+    it('shows only the icon for a failed update in a compact title bar', () => {
+        reportAvailable({ version: '1.2.3' });
+        beginDownload();
+        reportDownloaded({ version: '1.2.3' });
+        reportInstallError('installer failed');
+        render(<UpdateChip compact />);
+
+        expect(screen.getByRole('button', { name: /install failed/i }).textContent).toBe('');
+    });
+
+    it('opens the available hint immediately in a compact title bar', () => {
+        reportAvailable({ version: '1.2.3', size: 78_100_000 });
+        render(<UpdateChip compact />);
+
+        fireEvent.mouseEnter(screen.getByRole('button', { name: /v1\.2\.3/ }));
+
+        expect(screen.getByText(/Version v1\.2\.3 · 78\.1 MB · View release notes/)).toBeTruthy();
+    });
+
+    it('opens the downloaded hint immediately in a compact title bar', () => {
+        reportAvailable({ version: '1.2.3' });
+        beginDownload();
+        reportDownloaded({ version: '1.2.3' });
+        render(<UpdateChip compact />);
+
+        fireEvent.mouseEnter(screen.getByRole('button', { name: /downloaded/i }));
+
+        expect(screen.getByText('Update downloaded. Click to restart and install.')).toBeTruthy();
+    });
+
+    it('opens the failed hint immediately in a compact title bar', () => {
+        reportAvailable({ version: '1.2.3' });
+        beginDownload();
+        reportDownloaded({ version: '1.2.3' });
+        reportInstallError('installer failed');
+        render(<UpdateChip compact />);
+
+        fireEvent.mouseEnter(screen.getByRole('button', { name: /install failed/i }));
+
+        expect(screen.getByText(/Install failed: installer failed · Click to retry/)).toBeTruthy();
     });
 
     it('says the download is finishing before the downloaded event', () => {

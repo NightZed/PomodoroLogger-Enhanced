@@ -1049,7 +1049,6 @@ export const zh: CatalogShape<typeof en> = {
             chip: {
                 update: '更新',
                 restart: '重启更新',
-                restartCompact: '重启',
                 retry: '重试',
                 downloading: '下载中',
                 finishing: '正在完成…',
@@ -1085,6 +1084,8 @@ export const zh: CatalogShape<typeof en> = {
                     `发现新版本 v${version}，查看更新说明。`,
                 ariaDownloaded: (version: string): string =>
                     `更新 v${version} 已下载，重启并安装。`,
+                ariaDownloading: (version: string, progress: string): string =>
+                    `更新 v${version} 下载中：${progress}。`,
                 ariaError: (version: string): string => `更新 v${version} 下载失败，点击重试。`,
                 ariaInstallError: (version: string): string =>
                     `更新 v${version} 安装失败，点击重试。`,

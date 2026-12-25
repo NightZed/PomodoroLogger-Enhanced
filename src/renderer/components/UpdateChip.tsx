@@ -23,17 +23,16 @@ const formatBytes = (bytes: number | undefined): string | undefined => {
     return `${Math.max(0, Math.round(bytes / 1_000))} KB`;
 };
 
-const formatSpeed = (bytesPerSecond: number, compact: boolean): string => {
+const formatSpeed = (bytesPerSecond: number): string => {
     if (!Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) {
         return '—';
     }
 
-    const unit = compact ? 'M/s' : ' MB/s';
     if (bytesPerSecond >= 1_000_000) {
-        return `${(bytesPerSecond / 1_000_000).toFixed(1)}${unit}`;
+        return `${(bytesPerSecond / 1_000_000).toFixed(1)} MB/s`;
     }
 
-    return `${Math.max(1, Math.round(bytesPerSecond / 1_000))}${compact ? 'K/s' : ' KB/s'}`;
+    return `${Math.max(1, Math.round(bytesPerSecond / 1_000))} KB/s`;
 };
 
 const RING_RADIUS = 6;
@@ -68,11 +67,14 @@ const Chip = styled.button<{ $compact: boolean; $error?: boolean }>`
     -webkit-app-region: no-drag;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    justify-content: ${({ $compact }) => ($compact ? 'center' : 'flex-start')};
+    gap: ${({ $compact }) => ($compact ? '0' : '4px')};
     flex-shrink: 0;
+    box-sizing: border-box;
+    width: ${({ $compact }) => ($compact ? '28px' : 'auto')};
     height: 22px;
     margin-right: 6px;
-    padding: 0 8px;
+    padding: ${({ $compact }) => ($compact ? '0' : '0 8px')};
     border: 0;
     border-radius: 999px;
     background-color: ${({ $error }) =>
@@ -85,7 +87,7 @@ const Chip = styled.button<{ $compact: boolean; $error?: boolean }>`
                 ? 'color-mix(in srgb, #ff4d4f 35%, transparent)'
                 : 'color-mix(in srgb, var(--pl-primary) 35%, transparent)'};
     color: ${({ $error }) => ($error ? '#ff4d4f' : 'var(--pl-primary)')};
-    font-size: ${({ $compact }) => ($compact ? '10.5px' : '11.5px')};
+    font-size: 11.5px;
     font-weight: 560;
     line-height: 1;
     white-space: nowrap;
@@ -126,18 +128,19 @@ const LiveStatus = styled.span`
 const DownloadChip = styled.div<{ $compact: boolean }>`
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    justify-content: ${({ $compact }) => ($compact ? 'center' : 'flex-start')};
+    gap: ${({ $compact }) => ($compact ? '0' : '4px')};
     flex-shrink: 0;
     box-sizing: border-box;
-    width: ${({ $compact }) => ($compact ? '104px' : '126px')};
+    width: ${({ $compact }) => ($compact ? '28px' : '126px')};
     height: 22px;
     margin-right: 6px;
-    padding: 0 8px;
+    padding: ${({ $compact }) => ($compact ? '0' : '0 8px')};
     border-radius: 999px;
     background-color: color-mix(in srgb, var(--pl-primary) 12%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pl-primary) 35%, transparent);
     color: var(--pl-primary);
-    font-size: ${({ $compact }) => ($compact ? '10.5px' : '11.5px')};
+    font-size: 11.5px;
     font-weight: 560;
     line-height: 1;
     white-space: nowrap;
@@ -171,7 +174,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
             <>
                 <Hint
                     label={chip.hintAvailable(status.info.version, formatBytes(status.info.size))}
-                    kind="static"
+                    kind="live"
                 >
                     <Chip
                         type="button"
@@ -180,7 +183,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
                         onClick={openUpdateDialog}
                     >
                         <Icon type="cloud-download" />
-                        <span>{chip.update}</span>
+                        {!compact ? <span>{chip.update}</span> : null}
                     </Chip>
                 </Hint>
                 {/* The dialog announces itself while it is open; when it closes,
@@ -195,7 +198,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
     if (status.phase === 'downloaded') {
         return (
             <>
-                <Hint label={chip.hintDownloaded} kind="static">
+                <Hint label={chip.hintDownloaded} kind="live">
                     <Chip
                         type="button"
                         $compact={compact}
@@ -203,7 +206,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
                         onClick={openInstallConfirm}
                     >
                         <Icon type="check" />
-                        <span>{compact ? chip.restartCompact : chip.restart}</span>
+                        {!compact ? <span>{chip.restart}</span> : null}
                     </Chip>
                 </Hint>
                 <LiveStatus role="status">{chip.ariaDownloaded(status.info.version)}</LiveStatus>
@@ -222,7 +225,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
                         ? chip.hintInstallError(status.message)
                         : chip.hintError(status.message)
                 }
-                kind="static"
+                kind="live"
                 maxWidth={280}
             >
                 <Chip
@@ -237,7 +240,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
                     onClick={retry}
                 >
                     <Icon type="warning" />
-                    <span>{chip.retry}</span>
+                    {!compact ? <span>{chip.retry}</span> : null}
                 </Chip>
             </Hint>
         );
@@ -256,7 +259,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
               )
             : 0;
         const finishing = percentKnown && progress.percent >= 100;
-        const speed = formatSpeed(progress.bytesPerSecond, compact);
+        const speed = formatSpeed(progress.bytesPerSecond);
         const visible = finishing
             ? chip.finishing
             : percentKnown
@@ -264,7 +267,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
               : `${chip.downloading} · ${speed}`;
         const transferredText = formatBytes(progress.transferred) ?? '—';
         const totalText = percentKnown ? formatBytes(progress.total) : undefined;
-        const speedText = formatSpeed(progress.bytesPerSecond, false);
+        const speedText = formatSpeed(progress.bytesPerSecond);
         const etaText =
             percentKnown && progress.bytesPerSecond > 0
                 ? chip.eta((progress.total - progress.transferred) / progress.bytesPerSecond)
@@ -303,9 +306,14 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
                 kind="live"
                 maxWidth={280}
             >
-                <DownloadChip $compact={compact} role="status" aria-live="off">
+                <DownloadChip
+                    $compact={compact}
+                    role="status"
+                    aria-live="off"
+                    aria-label={chip.ariaDownloading(info.version, visible)}
+                >
                     <ProgressRing percent={finishing ? 100 : percent} />
-                    <span>{visible}</span>
+                    {!compact ? <span>{visible}</span> : null}
                 </DownloadChip>
             </Hint>
         );

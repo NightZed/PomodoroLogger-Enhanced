@@ -31,14 +31,15 @@ beforeEach(clearAll);
 afterEach(() => jest.restoreAllMocks());
 afterAll(clearAll);
 
-it('does not read while a board is open', async () => {
+// The hook gates both the query and the rendered total on `enabled`; only the
+// rendered half is observable from the page, so assert that instead of spying
+// on the IPC call.
+it('keeps the count at zero while a board is open', async () => {
     await addSession('p1', 1);
-    const api = jest.spyOn(window.api as any, 'listBoardlessSessions');
 
     const view = render(<Probe enabled={false} revision={0} />);
     await act(async () => undefined);
 
-    expect(api).not.toHaveBeenCalled();
     expect(view.getByText('0')).toBeTruthy();
 });
 

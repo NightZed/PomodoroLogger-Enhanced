@@ -337,7 +337,6 @@ describe('History (month filter)', () => {
         expect(lastCall().periodRange).toBeUndefined();
         expect(lastCall().yearQuery.startTime).toBeUndefined();
         expect(pickers(container)[1].disabled).toBe(true);
-        expect(pickers(container)[1].className).toBe('history-month-filter');
         expect(calendarProps.highlightMonth).toBeUndefined();
     });
 

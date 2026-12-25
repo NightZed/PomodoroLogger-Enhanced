@@ -9,9 +9,13 @@
 
 ## 已清理
 
+- `src/renderer/components/History/History.test.tsx`（2026-12-25）：`drops the month filter and greys the picker out under All time` 删除 `className` 断言，禁用状态由已有的 `disabled` 断言覆盖。
+- `src/renderer/components/Kanban/Board/useBoardlessSessions.test.tsx`（2026-12-25）：`keeps the count at zero while a board is open` 删除 `window.api.listBoardlessSessions` spy 与调用断言，改为有未归属会话时断言禁用态界面计数为 0；读取门控本身没有用户可见副作用，不再用 mock 调用次数断言。
+- `src/renderer/components/Visualization/BoardTrend.test.tsx`（2026-12-25）：删除 `../../workers` 的模块 mock 与调用次数/参数断言，改为真实内存 SQLite（`main/db` 的 `DBs.sessionDB`）写入会话并断言渲染出的 sparkline 路径：窗口外与未来记录不改变图形、重挂载直接复用缓存、并发挂载都显示结果、`sessionCount` 变化后刷新、跨午夜重新分桶。
+
 - `src/main/ipc/ipc.test.ts`（2026-12-17）：`setTrayMenu` 用例删除——handler 只是把校验过的条目转交给主进程的 `setMenuItems`，mock 内部模块并断言它被调用是代理断言；payload 校验由 `validate.test.ts` 的 `assertTrayMenuItems` 覆盖，条目的生成与下发分别由 `Timer/sessionState.test.ts` 的 `trayMenuItems` 和 `Timer.test.tsx` 覆盖。
 - `src/renderer/components/History/SessionDayEditor.test.tsx`（2026-12-13）：`feedback` 与 `PomodoroNumView` 两个内部 mock 删除，改挂 `AntdApp` + `FeedbackContextBridge`；桑基图用例点真实的 `role="img"` 圆点（按开始时间命名），保存与丢弃都点真实弹窗的按钮并断言可见文案，失败提示断言 alert 弹窗（标题带错误详情）。`window.api` 在用例里替换后按原对象还原。
-- `src/renderer/components/Setting/DataRepairDialog.test.tsx`（2026-12-13）：`feedback`、`RestoreCardsDialog` 两个内部 mock 删除，改挂真实反馈层与带 `thunk` 的 store；确认弹窗点真实「Apply」按钮，成功 toast 与失败 alert 断言可见文案；「恢复单张卡片」改为在真实看板/列表选择器里走到 `moveCardToBoard`，断言被移动的卡片 id。`window.api` 同样按原对象还原。
+- `src/renderer/components/Setting/DataRepairDialog.test.tsx`（2026-12-13）：`feedback`、`RestoreCardsDialog` 两个内部 mock 删除，改挂真实反馈层与带 `thunk` 的 store；确认弹窗点真实「Apply」按钮，成功 toast 与失败 alert 断言可见文案；「恢复单张卡片」改为在真实看板/列表选择器里走到 `moveCardToBoard`，断言被移动的卡片 id。`window.api` 同样按原对象还原。（2026-12-25：删除两处 `getAllByRole('separator')` 数量断言，分组可见性由已有的标题与空状态断言覆盖。）
 - `src/renderer/components/Kanban/BoardEditor.test.tsx`、`Kanban.form.test.tsx`、`Kanban.overview.test.tsx`、`Kanban.shortcuts.test.tsx`（2026-12-13）：四处 `antd/lib/input/TextArea` 的 `default: () => null` 替身删除，描述文本域改真实渲染。根因是 jsdom 把 CSS-in-JS 规则里的 `padding` / `border-width` 简写报告为空长属性，rc-component 的自适应高度把它们解析成 `NaN`；`test/jsdom-compat.js` 为 `<textarea>` 的计算样式补上 0 兜底，不再需要整组件的替身；表单补一条描述输入后落进 `editBoard` 的断言。（2026-12-13 续：`BoardEditor.test.tsx` 的 `../feedback` mock 也删除，删除确认改点真实弹窗的 OK 并断言标题与正文。）
 
 - `src/renderer/components/Kanban/Card/LabelEditor.test.tsx`（2026-12-04）：编辑面板、建议下拉、选项与「Add」按钮改按 role 与可访问名称查询；「选项列表落在 chip 云 CSS 容器里」一条是 antd 内部类名断言，已删除（CSS 选择器的原因留在 `LabelSuggestDropdownStyle` 的注释里）。为让输入框有可访问名称，两个名字输入补了 `aria-label`。

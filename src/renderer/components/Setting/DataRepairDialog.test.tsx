@@ -154,8 +154,6 @@ describe('DataRepairDialog', () => {
         expect(screen.getByText(/15 pomodoros have app hours/)).toBeTruthy();
         expect(screen.queryByText('Nothing to fix')).toBeNull();
         expect(screen.queryByText(/Pick what to fix/)).toBeNull();
-        // No summary or intro above the checklist, so only the five group dividers remain.
-        expect(screen.getAllByRole('separator')).toHaveLength(5);
         fireEvent.click(screen.getByRole('button', { name: 'Calibrate app hours' }));
         expect(onOpenAppHours).toHaveBeenCalledTimes(1);
     });
@@ -444,7 +442,6 @@ describe('DataRepairDialog', () => {
         expect(screen.queryByRole('checkbox')).toBeNull();
         expect(screen.queryByRole('button', { name: /Restore selected/ })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Calibrate app hours' })).toBeNull();
-        expect(screen.getAllByRole('separator')).toHaveLength(6);
     });
 
     // The scan cannot be cancelled from the page, so closing the dialog while

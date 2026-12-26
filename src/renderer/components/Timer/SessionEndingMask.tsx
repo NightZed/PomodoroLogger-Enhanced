@@ -69,15 +69,16 @@ const MaskInnerContainer = styled.div<{ $compact: boolean }>`
 
 const BoardName = styled.h1<{ $compact: boolean }>`
     font-size: ${({ $compact }) => ($compact ? '2em' : '4em')};
-    transition: color 0.4s;
-    color: black;
+    /* Fixed white like every other label on the mask; !important is needed
+       because the global dark-theme heading rule paints h1 with --pl-text. */
+    color: white !important;
     cursor: pointer;
     line-height: 1em;
     margin: 0;
     width: 100%;
     text-align: center;
     &:hover {
-        color: white;
+        opacity: 0.8;
     }
 `;
 

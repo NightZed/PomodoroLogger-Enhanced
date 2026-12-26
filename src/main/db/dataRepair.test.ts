@@ -78,7 +78,8 @@ describe('data check', () => {
         const report = await scanDataIssues();
 
         expect(report.detachedCards.map((card) => card._id).sort()).toStrictEqual(['c2', 'c3']);
-        expect(report.detachedCards.every((card) => card.listTitle === 'l2')).toBe(true);
+        expect(report.detachedCards.map((card) => card.listTitle)).toStrictEqual(['l2', 'l2']);
+        expect(report.detachedCards.map((card) => card.listId)).toStrictEqual(['l2', 'l2']);
         expect(report.orphanCards.map((card) => card._id)).toStrictEqual(['c4']);
         expect(report.lists.map((entry) => entry._id)).toStrictEqual(['l2']);
         // c2 is worth 1h, so it sorts before c3 (no time recorded).

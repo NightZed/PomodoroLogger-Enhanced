@@ -193,11 +193,11 @@ export async function scanDataIssues(): Promise<DataIssuesReport> {
         }
     }
 
-    const orphanListOf = new Map<string, string>();
+    const orphanListOf = new Map<string, { _id: string; title: string }>();
     for (const list of orphanLists) {
         for (const cardId of list.cards ?? []) {
             if (!orphanListOf.has(cardId)) {
-                orphanListOf.set(cardId, list.title);
+                orphanListOf.set(cardId, { _id: list._id, title: list.title });
             }
         }
     }
@@ -208,11 +208,11 @@ export async function scanDataIssues(): Promise<DataIssuesReport> {
         if (liveCardIds.has(card._id)) {
             continue;
         }
-        const listTitle = orphanListOf.get(card._id);
-        if (listTitle === undefined) {
+        const list = orphanListOf.get(card._id);
+        if (list === undefined) {
             orphanCards.push(toIssue(card));
         } else {
-            detachedCards.push({ ...toIssue(card), listTitle });
+            detachedCards.push({ ...toIssue(card), listTitle: list.title, listId: list._id });
         }
     }
     detachedCards.sort(byHoursThenTitle);

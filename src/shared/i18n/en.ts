@@ -562,7 +562,9 @@ export const en = {
             'nothing is deleted by restoring.',
         empty: 'Nothing to fix',
         loading: 'Checking data…',
-        cards: 'Cards',
+        cards: (count: number): string => `Cards (${count})`,
+        cardWithId: (title: string, id: string): string => `${title} · (card id: ${id})`,
+        listWithId: (title: string, id: string): string => `${title} · (list id: ${id})`,
         detachedGroup: (count: number): string => `From deleted boards / lists (${count})`,
         orphanGroup: (count: number): string => `Not in any list (${count})`,
         lists: (count: number): string => `Lists (${count})`,
@@ -575,12 +577,18 @@ export const en = {
         dangling: (count: number): string => `Dangling references (${count})`,
         danglingNote:
             'Repairing removes only the references; no card, list or pomodoro is deleted.',
-        danglingBoardLists: (owner: string, count: number): string =>
-            `Board "${owner}" references ${count} missing ${plural(count, 'list', 'lists')}`,
-        danglingListCards: (owner: string, count: number): string =>
-            `List "${owner}" references ${count} missing ${plural(count, 'card', 'cards')}`,
-        danglingCardSessions: (owner: string, count: number): string =>
-            `Card "${owner}" references ${count} deleted ${plural(count, 'pomodoro', 'pomodoros')}`,
+        danglingBoardLists: (owner: string, ownerId: string, count: number): string =>
+            `${owner} · (board id: ${ownerId}) · ${count} invalid list ` +
+            plural(count, 'reference', 'references'),
+        danglingListCards: (owner: string, ownerId: string, count: number): string =>
+            `${owner} · (list id: ${ownerId}) · ${count} invalid card ` +
+            plural(count, 'reference', 'references'),
+        danglingCardSessions: (owner: string, ownerId: string, count: number): string =>
+            `${owner} · (card id: ${ownerId}) · ${count} invalid pomodoro ` +
+            plural(count, 'reference', 'references'),
+        danglingCardId: (id: string): string => `(card id: ${id})`,
+        danglingListId: (id: string): string => `(list id: ${id})`,
+        danglingPomodoroId: (id: string): string => `(pomodoro id: ${id})`,
         invalidBoardSessions: (count: number): string =>
             `Pomodoros with an invalid board (${count})`,
         invalidBoardFixable: (count: number): string => `Can be fixed automatically (${count})`,
@@ -594,10 +602,9 @@ export const en = {
             time: string,
             boardName: string,
             boardId: string
-        ): string => `${id} ${time} → ${boardName} ${boardId}`,
+        ): string => `(pomodoro id: ${id}) ${time} → ${boardName} (board id: ${boardId})`,
         invalidBoardBlockedRow: (id: string, time: string, cards: string, reason: string): string =>
-            `${id} ${time} → ${cards} (${reason})`,
-        invalidBoardCard: (title: string, id: string): string => `Card "${title}" ${id}`,
+            `(pomodoro id: ${id}) ${time} → ${cards} · ${reason}`,
         invalidBoardCardJoin: ', ',
         invalidBoardReasonDetached: 'from deleted boards / lists',
         invalidBoardReasonOrphan: 'not in any list',

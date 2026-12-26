@@ -15,7 +15,14 @@ import type {
 
 const report: DataIssuesReport = {
     detachedCards: [
-        { _id: 'c1', title: '调研', spentHours: 1.5, sessionCount: 2, listTitle: '待办' },
+        {
+            _id: 'c1',
+            title: '调研',
+            spentHours: 1.5,
+            sessionCount: 2,
+            listTitle: '待办',
+            listId: 'l1',
+        },
     ],
     orphanCards: [{ _id: 'c2', title: '旧草稿', spentHours: 0, sessionCount: 0 }],
     lists: [{ _id: 'l1', title: '待办' }],
@@ -168,18 +175,27 @@ describe('DataRepairDialog', () => {
             appHours: { over: 0, under: 0 },
         });
 
-        expect(screen.getByText('Cards')).toBeTruthy();
+        expect(screen.getByText('Cards (1)')).toBeTruthy();
         expect(screen.getByText('From deleted boards / lists (0)')).toBeTruthy();
         expect(screen.getByText('Not in any list (1)')).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Restore selected (0)' })).toBeTruthy();
         expect(screen.getAllByRole('checkbox', { name: 'Select all' })).toHaveLength(1);
         expect(screen.queryByText('Nothing to fix')).toBeNull();
+        // No list names the card, so there is no list line with a list id.
+        expect(screen.queryByText(/\(list id:/)).toBeNull();
     });
 
     it('lists empty groups as titles only while other groups need attention', () => {
         renderDialog({
             detachedCards: [
-                { _id: 'c1', title: 'Card', spentHours: 0, sessionCount: 0, listTitle: 'Old' },
+                {
+                    _id: 'c1',
+                    title: 'Card',
+                    spentHours: 0,
+                    sessionCount: 0,
+                    listTitle: 'Old',
+                    listId: 'l-old',
+                },
             ],
             orphanCards: [],
             lists: [],
@@ -288,15 +304,18 @@ describe('DataRepairDialog', () => {
             ],
         });
 
-        // The owner id is the only stable handle: the title can be edited.
-        expect(screen.getByText('c1')).toBeTruthy();
-        expect(screen.getByText('dead-0')).toBeTruthy();
-        expect(screen.getByText('dead-4')).toBeTruthy();
-        expect(screen.queryByText('dead-5')).toBeNull();
+        // The owner row keeps the owner title, its id and the count together;
+        // the id is the only stable handle because the title can be edited.
+        expect(
+            screen.getByText('调研 · (card id: c1) · 7 invalid pomodoro references')
+        ).toBeTruthy();
+        expect(screen.getByText('(pomodoro id: dead-0)')).toBeTruthy();
+        expect(screen.getByText('(pomodoro id: dead-4)')).toBeTruthy();
+        expect(screen.queryByText('(pomodoro id: dead-5)')).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: /Show more/ }));
 
-        expect(screen.getByText('dead-6')).toBeTruthy();
+        expect(screen.getByText('(pomodoro id: dead-6)')).toBeTruthy();
         expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull();
     });
 
@@ -317,7 +336,7 @@ describe('DataRepairDialog', () => {
             ],
         });
 
-        expect(screen.getByText('goneSession ×3')).toBeTruthy();
+        expect(screen.getByText('(pomodoro id: goneSession) ×3')).toBeTruthy();
     });
 
     it('restores a single card from its row without deleting anything', async () => {
@@ -387,7 +406,7 @@ describe('DataRepairDialog', () => {
         renderDialog();
 
         expect(screen.getByText(/Repairing removes only the references/i)).toBeTruthy();
-        expect(screen.getByText(/List "进行中" references 1 missing card/i)).toBeTruthy();
+        expect(screen.getByText('进行中 · (list id: l2) · 1 invalid card reference')).toBeTruthy();
     });
 
     // Regression: a rescan re-applied the default selection, so a row the user
@@ -428,7 +447,7 @@ describe('DataRepairDialog', () => {
         expect(screen.getByText('Nothing to fix')).toBeTruthy();
         for (const title of [
             'App hours mismatch (0)',
-            'Cards',
+            'Cards (0)',
             'From deleted boards / lists (0)',
             'Not in any list (0)',
             'Lists (0)',
@@ -524,18 +543,20 @@ describe('DataRepairDialog', () => {
         expect(screen.getByText('Pomodoros with an invalid board (2)')).toBeTruthy();
         expect(screen.getByText('Can be fixed automatically (1)')).toBeTruthy();
         expect(screen.getByText('Handle their cards first (1)')).toBeTruthy();
-        expect(screen.getByText('s1 2026-01-02 10:00 → Work b1')).toBeTruthy();
+        expect(
+            screen.getByText('(pomodoro id: s1) 2026-01-02 10:00 → Work (board id: b1)')
+        ).toBeTruthy();
         expect(
             screen.getByText(
-                's4 2026-01-04 08:00 → Card "Old task" c1 (from deleted boards / lists)'
+                '(pomodoro id: s4) 2026-01-04 08:00 → Old task · (card id: c1) · from deleted boards / lists'
             )
         ).toBeTruthy();
         const checkbox = screen.getByRole('checkbox', {
-            name: 's1 2026-01-02 10:00 → Work b1',
+            name: '(pomodoro id: s1) 2026-01-02 10:00 → Work (board id: b1)',
         }) as HTMLInputElement;
         expect(checkbox.checked).toBe(true);
         // Only the fixable row has a checkbox; the blocked row is read-only.
-        expect(screen.queryByRole('checkbox', { name: /^s4 / })).toBeNull();
+        expect(screen.queryByRole('checkbox', { name: /^\(pomodoro id: s4\)/ })).toBeNull();
     });
 
     it('sends the selected invalid-board pomodoros and announces how many were fixed', async () => {
@@ -583,7 +604,7 @@ describe('DataRepairDialog', () => {
 
         // Both fixable pomodoros start checked; the blocked one has no checkbox.
         expect(screen.getByText('2 selected')).toBeTruthy();
-        fireEvent.click(screen.getByRole('checkbox', { name: /^s2 / }));
+        fireEvent.click(screen.getByRole('checkbox', { name: /^\(pomodoro id: s2\)/ }));
         expect(screen.getByText('1 selected')).toBeTruthy();
 
         fireEvent.click(applyButton());
@@ -620,7 +641,9 @@ describe('DataRepairDialog', () => {
         expect(screen.getByText('Pomodoros with an invalid board (1)')).toBeTruthy();
         expect(screen.getByText('Can be fixed automatically (0)')).toBeTruthy();
         expect(screen.getByText('Handle their cards first (1)')).toBeTruthy();
-        expect(screen.getByText(/s4 2026-01-04 08:00 .*cards on different boards/)).toBeTruthy();
+        expect(
+            screen.getByText(/\(pomodoro id: s4\) 2026-01-04 08:00 .*cards on different boards/)
+        ).toBeTruthy();
         expect(screen.queryByRole('checkbox')).toBeNull();
     });
 
@@ -664,5 +687,83 @@ describe('DataRepairDialog', () => {
         expect(screen.getByText('Pomodoros with an invalid board (0)')).toBeTruthy();
         expect(screen.queryByText(/Can be fixed automatically/)).toBeNull();
         expect(screen.queryByText(/Handle their cards first/)).toBeNull();
+    });
+
+    // Regression: every row used to present its id in a different shape (bare
+    // suffix, separate line, arrow text), so two ids in one row were unlabelled.
+    it('shows the card id beside its title and the orphan list with its id on its own line', () => {
+        renderDialog({
+            detachedCards: [
+                {
+                    _id: 'c1',
+                    title: '调研',
+                    spentHours: 1.5,
+                    sessionCount: 2,
+                    listTitle: '旧清单',
+                    listId: 'l9',
+                },
+            ],
+            orphanCards: [{ _id: 'c2', title: '旧草稿', spentHours: 0, sessionCount: 0 }],
+            lists: [],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [],
+            appHours: { over: 0, under: 0 },
+        });
+
+        expect(screen.getByText('Cards (2)')).toBeTruthy();
+        expect(screen.getByText('调研 · (card id: c1)')).toBeTruthy();
+        expect(screen.getByText('旧清单 · (list id: l9)')).toBeTruthy();
+        expect(screen.getByText('1.5h · 2 pomodoros')).toBeTruthy();
+        expect(screen.getByText('旧草稿 · (card id: c2)')).toBeTruthy();
+        expect(screen.getByText('No time recorded')).toBeTruthy();
+    });
+
+    it('labels a list row with its own id', () => {
+        renderDialog({
+            detachedCards: [],
+            orphanCards: [],
+            lists: [{ _id: 'l1', title: '待办' }],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [],
+            appHours: { over: 0, under: 0 },
+        });
+
+        expect(screen.getByText('待办 · (list id: l1)')).toBeTruthy();
+        expect(screen.getByRole('checkbox', { name: '待办 · (list id: l1)' })).toBeTruthy();
+    });
+
+    it('labels each dangling owner and dead id with its kind', () => {
+        renderDialog({
+            detachedCards: [],
+            orphanCards: [],
+            lists: [],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [
+                {
+                    kind: 'boardLists',
+                    ownerId: 'b1',
+                    ownerTitle: '工作',
+                    count: 3,
+                    ids: [
+                        { id: 'goneList', times: 1 },
+                        { id: 'goneList2', times: 2 },
+                    ],
+                },
+                {
+                    kind: 'listCards',
+                    ownerId: 'l2',
+                    ownerTitle: '进行中',
+                    count: 1,
+                    ids: [{ id: 'goneCard', times: 1 }],
+                },
+            ],
+            appHours: { over: 0, under: 0 },
+        });
+
+        expect(screen.getByText('工作 · (board id: b1) · 3 invalid list references')).toBeTruthy();
+        expect(screen.getByText('(list id: goneList)')).toBeTruthy();
+        expect(screen.getByText('(list id: goneList2) ×2')).toBeTruthy();
+        expect(screen.getByText('进行中 · (list id: l2) · 1 invalid card reference')).toBeTruthy();
+        expect(screen.getByText('(card id: goneCard)')).toBeTruthy();
     });
 });

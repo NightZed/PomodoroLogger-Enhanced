@@ -131,31 +131,15 @@ const ReadOnlyBody = styled(RowBody)`
 
 const RowTitle = styled.div`
     font-size: 13px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-`;
-
-const RowMeta = styled.div`
-    font-size: 11px;
-    color: var(--pl-text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-`;
-
-/** A dangling row's heading: long enough that it wraps instead of truncating. */
-const RefTitle = styled.div`
-    font-size: 13px;
     line-height: 1.5;
     word-break: break-word;
 `;
 
-const OwnerId = styled.span`
-    margin-left: 6px;
-    font-family: monospace;
+const RowMeta = styled.div`
     font-size: 11px;
+    line-height: 1.5;
     color: var(--pl-text-secondary);
+    word-break: break-word;
 `;
 
 /** One id per line: the only handle a dead reference still has. */
@@ -239,10 +223,18 @@ const reportKeys = (report: DataIssuesReport): string[] => {
 /** The one-line sentence that names the owner and how many entries go. */
 const refText = (issue: DanglingRefIssue, t: TranslateFn): string =>
     issue.kind === 'boardLists'
-        ? t('dataRepair.danglingBoardLists', issue.ownerTitle, issue.count)
+        ? t('dataRepair.danglingBoardLists', issue.ownerTitle, issue.ownerId, issue.count)
         : issue.kind === 'listCards'
-          ? t('dataRepair.danglingListCards', issue.ownerTitle, issue.count)
-          : t('dataRepair.danglingCardSessions', issue.ownerTitle, issue.count);
+          ? t('dataRepair.danglingListCards', issue.ownerTitle, issue.ownerId, issue.count)
+          : t('dataRepair.danglingCardSessions', issue.ownerTitle, issue.ownerId, issue.count);
+
+/** The type an owner array names, so a dead id is labelled with what it was. */
+const deadIdText = (kind: DanglingRefIssue['kind'], id: string, t: TranslateFn): string =>
+    kind === 'boardLists'
+        ? t('dataRepair.danglingListId', id)
+        : kind === 'listCards'
+          ? t('dataRepair.danglingCardId', id)
+          : t('dataRepair.danglingPomodoroId', id);
 
 const cardMeta = (issue: CardIssue, t: TranslateFn): string => {
     const parts: string[] = [];
@@ -255,11 +247,7 @@ const cardMeta = (issue: CardIssue, t: TranslateFn): string => {
     if (parts.length === 0) {
         parts.push(t('dataRepair.noRecord'));
     }
-    // The id is the only stable handle a user can quote in a bug report, and
-    // titles are editable (two "调研" cards are otherwise indistinguishable).
-    parts.push(issue._id);
-    const meta = parts.join(' · ');
-    return issue.listTitle === undefined ? meta : `${issue.listTitle} · ${meta}`;
+    return parts.join(' · ');
 };
 
 const invalidBoardReasonText = (
@@ -274,9 +262,7 @@ const invalidBoardReasonText = (
 
 const blockedSessionRowText = (session: BlockedInvalidBoardSession, t: TranslateFn): string => {
     const cards = session.cards
-        .map((card) =>
-            t('dataRepair.invalidBoardCard', card.title || t('dataRepair.untitled'), card._id)
-        )
+        .map((card) => t('dataRepair.cardWithId', card.title || t('dataRepair.untitled'), card._id))
         .join(t('dataRepair.invalidBoardCardJoin'));
     return t(
         'dataRepair.invalidBoardBlockedRow',
@@ -408,6 +394,24 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
         );
     };
 
+    /** Subgroup heading with its select-all box on the right. */
+    const subHeader = (title: string, keys: string[]): React.ReactNode => {
+        const checked = keys.length > 0 && keys.every((key) => selected.has(key));
+        const some = keys.some((key) => selected.has(key));
+        return (
+            <SubHeader>
+                <SubTitle>{title}</SubTitle>
+                <Checkbox
+                    checked={checked}
+                    indeterminate={!checked && some}
+                    onChange={(event) => toggleAll(keys, event.target.checked)}
+                >
+                    {t('dataRepair.selectAll')}
+                </Checkbox>
+            </SubHeader>
+        );
+    };
+
     /** Rows a group shows before "show all" is clicked. */
     const visibleRows = <T,>(group: string, rows: T[]): T[] =>
         expanded.has(group) ? rows : rows.slice(0, MAX_ROWS);
@@ -439,7 +443,7 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                 <IdList>
                     {shown.map((entry) => (
                         <IdLine key={entry.id}>
-                            {entry.id}
+                            {deadIdText(issue.kind, entry.id, t)}
                             {entry.times > 1 ? ` ×${entry.times}` : ''}
                         </IdLine>
                     ))}
@@ -467,7 +471,18 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                         onChange={() => toggle(cardKey(card._id))}
                     />
                     <RowBody>
-                        <RowTitle>{card.title || t('dataRepair.untitled')}</RowTitle>
+                        <RowTitle>
+                            {t(
+                                'dataRepair.cardWithId',
+                                card.title || t('dataRepair.untitled'),
+                                card._id
+                            )}
+                        </RowTitle>
+                        {card.listTitle === undefined ? undefined : (
+                            <RowMeta>
+                                {t('dataRepair.listWithId', card.listTitle, card.listId)}
+                            </RowMeta>
+                        )}
                         <RowMeta>{cardMeta(card, t)}</RowMeta>
                     </RowBody>
                     <Button size="small" onClick={() => setRestoreIds([card._id])}>
@@ -687,7 +702,12 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                     <SectionDivider />
 
                     <GroupHeader>
-                        <GroupTitle>{t('dataRepair.cards')}</GroupTitle>
+                        <GroupTitle>
+                            {t(
+                                'dataRepair.cards',
+                                report.detachedCards.length + report.orphanCards.length
+                            )}
+                        </GroupTitle>
                         {report.detachedCards.length > 0 || report.orphanCards.length > 0 ? (
                             <Button
                                 size="small"
@@ -700,35 +720,21 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                     </GroupHeader>
                     {report.detachedCards.length > 0 ? (
                         <>
-                            {groupHeader(
+                            {subHeader(
                                 t('dataRepair.detachedGroup', report.detachedCards.length),
                                 detachedKeys
                             )}
                             {cardRows('detached', report.detachedCards)}
                         </>
                     ) : (
-                        <GroupHeader>
-                            <GroupTitle>{t('dataRepair.detachedGroup', 0)}</GroupTitle>
-                        </GroupHeader>
+                        <SubTitle>{t('dataRepair.detachedGroup', 0)}</SubTitle>
                     )}
                     {report.orphanCards.length > 0 ? (
                         <>
-                            <SubTitle>
-                                {t('dataRepair.orphanGroup', report.orphanCards.length)}
-                            </SubTitle>
-                            <Checkbox
-                                checked={
-                                    orphanKeys.length > 0 &&
-                                    orphanKeys.every((key) => selected.has(key))
-                                }
-                                indeterminate={
-                                    orphanKeys.some((key) => selected.has(key)) &&
-                                    !orphanKeys.every((key) => selected.has(key))
-                                }
-                                onChange={(event) => toggleAll(orphanKeys, event.target.checked)}
-                            >
-                                {t('dataRepair.selectAll')}
-                            </Checkbox>
+                            {subHeader(
+                                t('dataRepair.orphanGroup', report.orphanCards.length),
+                                orphanKeys
+                            )}
                             {cardRows('orphan', report.orphanCards)}
                         </>
                     ) : (
@@ -741,18 +747,21 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                         <>
                             {groupHeader(t('dataRepair.lists', report.lists.length), listKeys)}
                             <Note>{t('dataRepair.listNote')}</Note>
-                            {visibleRows('lists', report.lists).map((list) => (
-                                <Row key={list._id}>
-                                    <Checkbox
-                                        checked={selected.has(`list:${list._id}`)}
-                                        onChange={() => toggle(`list:${list._id}`)}
-                                    />
-                                    <RowBody>
-                                        <RowTitle>{list.title}</RowTitle>
-                                        <RowMeta>{list._id}</RowMeta>
-                                    </RowBody>
-                                </Row>
-                            ))}
+                            {visibleRows('lists', report.lists).map((list) => {
+                                const rowText = t('dataRepair.listWithId', list.title, list._id);
+                                return (
+                                    <Row key={list._id}>
+                                        <Checkbox
+                                            aria-label={rowText}
+                                            checked={selected.has(`list:${list._id}`)}
+                                            onChange={() => toggle(`list:${list._id}`)}
+                                        />
+                                        <RowBody>
+                                            <RowTitle>{rowText}</RowTitle>
+                                        </RowBody>
+                                    </Row>
+                                );
+                            })}
                             {showAllButton('lists', report.lists.length)}
                         </>
                     ) : (
@@ -790,10 +799,7 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                                         onChange={() => toggle(refKey(issue))}
                                     />
                                     <RowBody>
-                                        <RefTitle>
-                                            {refText(issue, t)}
-                                            <OwnerId>{issue.ownerId}</OwnerId>
-                                        </RefTitle>
+                                        <RowTitle>{refText(issue, t)}</RowTitle>
                                         {refIdRows(issue)}
                                     </RowBody>
                                 </Row>
@@ -817,29 +823,13 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                         <>
                             {fixableBoardSessions.length > 0 ? (
                                 <>
-                                    <SubHeader>
-                                        <SubTitle>
-                                            {t(
-                                                'dataRepair.invalidBoardFixable',
-                                                fixableBoardSessions.length
-                                            )}
-                                        </SubTitle>
-                                        <Checkbox
-                                            checked={
-                                                boardSessionKeys.length > 0 &&
-                                                boardSessionKeys.every((key) => selected.has(key))
-                                            }
-                                            indeterminate={
-                                                boardSessionKeys.some((key) => selected.has(key)) &&
-                                                !boardSessionKeys.every((key) => selected.has(key))
-                                            }
-                                            onChange={(event) =>
-                                                toggleAll(boardSessionKeys, event.target.checked)
-                                            }
-                                        >
-                                            {t('dataRepair.selectAll')}
-                                        </Checkbox>
-                                    </SubHeader>
+                                    {subHeader(
+                                        t(
+                                            'dataRepair.invalidBoardFixable',
+                                            fixableBoardSessions.length
+                                        ),
+                                        boardSessionKeys
+                                    )}
                                     {visibleRows('invalidBoardFixable', fixableBoardSessions).map(
                                         (session) => {
                                             const rowText = fixableSessionRowText(session, t);

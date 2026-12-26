@@ -529,7 +529,9 @@ export const zh: CatalogShape<typeof en> = {
         intro: '选择要处理的问题。恢复只会把卡片放回你选的列表，不会删除任何东西。',
         empty: '没有需要处理的问题',
         loading: '正在检查数据…',
-        cards: '卡片',
+        cards: (count: number): string => `卡片（${count}）`,
+        cardWithId: (title: string, id: string): string => `${title} · (卡片 id: ${id})`,
+        listWithId: (title: string, id: string): string => `${title} · (列表 id: ${id})`,
         detachedGroup: (count: number): string => `来自已删除的看板 / 列表（${count}）`,
         orphanGroup: (count: number): string => `不属于任何列表（${count}）`,
         lists: (count: number): string => `列表（${count}）`,
@@ -538,12 +540,15 @@ export const zh: CatalogShape<typeof en> = {
         movesNote: (count: number): string => `涉及 ${count} 张卡片，起点或终点已不存在。`,
         dangling: (count: number): string => `悬空引用（${count}）`,
         danglingNote: '修复只移除指向不存在数据的引用，不会删除任何卡片、列表或番茄。',
-        danglingBoardLists: (owner: string, count: number): string =>
-            `看板「${owner}」有 ${count} 处无效的列表引用`,
-        danglingListCards: (owner: string, count: number): string =>
-            `列表「${owner}」有 ${count} 处无效的卡片引用`,
-        danglingCardSessions: (owner: string, count: number): string =>
-            `卡片「${owner}」有 ${count} 处无效的番茄引用`,
+        danglingBoardLists: (owner: string, ownerId: string, count: number): string =>
+            `${owner} · (看板 id: ${ownerId}) · ${count} 处无效的列表引用`,
+        danglingListCards: (owner: string, ownerId: string, count: number): string =>
+            `${owner} · (列表 id: ${ownerId}) · ${count} 处无效的卡片引用`,
+        danglingCardSessions: (owner: string, ownerId: string, count: number): string =>
+            `${owner} · (卡片 id: ${ownerId}) · ${count} 处无效的番茄引用`,
+        danglingCardId: (id: string): string => `(卡片 id: ${id})`,
+        danglingListId: (id: string): string => `(列表 id: ${id})`,
+        danglingPomodoroId: (id: string): string => `(番茄 id: ${id})`,
         invalidBoardSessions: (count: number): string => `看板无效的番茄（${count}）`,
         invalidBoardFixable: (count: number): string => `可自动修复（${count}）`,
         invalidBoardBlocked: (count: number): string => `需先处理卡片（${count}）`,
@@ -554,10 +559,9 @@ export const zh: CatalogShape<typeof en> = {
             time: string,
             boardName: string,
             boardId: string
-        ): string => `${id} ${time} → ${boardName} ${boardId}`,
+        ): string => `(番茄 id: ${id}) ${time} → ${boardName} (看板 id: ${boardId})`,
         invalidBoardBlockedRow: (id: string, time: string, cards: string, reason: string): string =>
-            `${id} ${time} → ${cards}（${reason}）`,
-        invalidBoardCard: (title: string, id: string): string => `卡片「${title}」${id}`,
+            `(番茄 id: ${id}) ${time} → ${cards} · ${reason}`,
         invalidBoardCardJoin: '、',
         invalidBoardReasonDetached: '来自已删除的看板 / 列表',
         invalidBoardReasonOrphan: '不属于任何列表',

@@ -8,14 +8,23 @@ import type { Card, KanbanBoard, List } from '../renderer/components/Kanban/type
  * it the card is not named by any list at all, which is what a crash in the
  * middle of a cross-list drag, or a hand-edited import, leaves behind.
  */
-export interface CardIssue {
+export type CardIssue = {
     _id: string;
     title: string;
     spentHours: number;
     sessionCount: number;
-    /** Only for cards still named by a list that no board owns. */
-    listTitle?: string;
-}
+} & (
+    | {
+          /** No list names the card (crash mid-drag, import, hand-edited file). */
+          listTitle?: undefined;
+          listId?: undefined;
+      }
+    | {
+          /** The orphan list that still names the card (old board/list deletions). */
+          listTitle: string;
+          listId: string;
+      }
+);
 
 /** A list no `board.lists` names. Its board name is gone, not recoverable. */
 export interface ListIssue {

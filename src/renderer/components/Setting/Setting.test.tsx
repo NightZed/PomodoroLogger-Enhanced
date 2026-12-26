@@ -42,12 +42,6 @@ jest.mock('../feedback', () => {
     };
 });
 
-// The repair dialog's restore flow reads boards from the store and has its own
-// tests; this file pins the page's orchestration (scan → open → result).
-jest.mock('../Kanban/RestoreCardsDialog', () => ({
-    RestoreCardsDialog: () => null,
-}));
-
 const mockReloadData = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
 
 // The three slider tests care about the values Setting hands to antd, not the
@@ -75,10 +69,15 @@ jest.mock('antd', () => {
 });
 
 import { App as AntdApp } from 'antd';
+import { Provider } from 'react-redux';
+import { applyMiddleware, createStore } from 'redux';
+import { thunk } from 'redux-thunk';
 import { Setting } from './Setting';
 import { FeedbackContextBridge } from '../feedback/Feedback';
+import { dialogTitled } from '../SessionEditor/SessionEditor.testSupport';
 import type { ExportResult, ImportResult, PreviewMergeResult } from '../../../main/ipc/type';
 import type { ImportSummary } from '../../../shared/dataTransfer/importSummary';
+import type { CardMoveResult, MoveCardPayload } from '../../../shared/cardMove';
 
 const exportData = jest.fn<Promise<ExportResult>, []>();
 const openDataDir = jest.fn<Promise<void>, []>();
@@ -88,6 +87,7 @@ const clearUserFiles = jest.fn<Promise<void>, []>();
 const scanDataIssues = jest.fn();
 const repairData = jest.fn();
 const applyRepair = jest.fn();
+const moveCardToBoard = jest.fn<Promise<CardMoveResult>, [MoveCardPayload]>();
 const props = (): any => ({
     applyRepair,
     reloadDataStore: mockReloadData,
@@ -171,6 +171,33 @@ const props = (): any => ({
 const button = (label: string) => screen.getByRole('button', { name: new RegExp(label) });
 
 /**
+ * The repair dialog's card-restore picker is a connected subtree. Give it a
+ * board with one list so a restore can actually be answered here.
+ */
+const store = createStore(
+    (value: any) => value,
+    {
+        kanban: {
+            boards: {
+                b1: {
+                    _id: 'b1',
+                    name: 'Alpha',
+                    description: '',
+                    lists: ['l1'],
+                    focusedList: 'l1',
+                    doneList: 'l1',
+                    relatedSessions: [],
+                    spentHours: 0,
+                },
+            },
+            lists: { l1: { _id: 'l1', title: 'Todo', cards: [] } },
+            cards: {},
+        },
+    } as any,
+    applyMiddleware(thunk) as any
+);
+
+/**
  * Accessible names of one sound row's controls.
  *
  * `SoundOption` builds them as `${row label} ${action}` (see `Setting.tsx`).
@@ -187,7 +214,9 @@ const mount = async () => {
     render(
         <AntdApp>
             <FeedbackContextBridge />
-            <Setting {...props()} />
+            <Provider store={store}>
+                <Setting {...props()} />
+            </Provider>
         </AntdApp>
     );
     // The page starts on the timer section; the data buttons live in `system`.
@@ -250,6 +279,8 @@ beforeEach(() => {
     scanDataIssues.mockReset();
     repairData.mockReset();
     applyRepair.mockClear();
+    moveCardToBoard.mockReset();
+    moveCardToBoard.mockResolvedValue({ updatedCards: {}, updatedLists: {}, updatedBoards: {} });
     // Keep what `test/dbBridge.ts` installed (dbRequest/dbReady and the
     // main-process transactions behind them) and override only the IPC calls
     // this page makes. Replacing the object wholesale used to drop the bridge,
@@ -266,6 +297,7 @@ beforeEach(() => {
         clearUserFiles,
         scanDataIssues,
         repairData,
+        moveCardToBoard,
         checkUpdate: jest.fn(),
         onUpdateAvailable: jest.fn(() => jest.fn()),
         onUpdateNotAvailable: jest.fn(() => jest.fn()),
@@ -1329,6 +1361,47 @@ describe('Setting data check', () => {
         // payload have their own tests.
         expect(applyRepair).toHaveBeenCalledWith(expect.objectContaining({ removedCards: ['c1'] }));
         expect(scanDataIssues).toHaveBeenCalledTimes(2);
+    });
+
+    // Regression: the picker was replaced by a null stand-in in this file, so
+    // a restore that dropped the page's rescan wiring (onRestored -> rescan) or
+    // sent the wrong target list would not fail any page-level test.
+    it('restores a checked card into a board and rescans the data', async () => {
+        scanDataIssues
+            .mockResolvedValueOnce({
+                ...emptyReport,
+                detachedCards: [
+                    {
+                        _id: 'c1',
+                        title: '调研',
+                        spentHours: 1,
+                        sessionCount: 1,
+                        listTitle: '待办',
+                        listId: 'l1',
+                    },
+                ],
+            })
+            .mockResolvedValue(emptyReport);
+        await mount();
+
+        fireEvent.click(button('Check & Repair Data'));
+        await act(async () => {
+            await Promise.resolve();
+        });
+
+        const dialog = screen.getByRole('dialog', { name: 'Check & Repair Data' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Restore selected (1)' }));
+        fireEvent.click(screen.getByRole('option', { name: 'Alpha' }));
+        const picker = dialogTitled('Move to · Alpha');
+        await act(async () => {
+            fireEvent.click(within(picker).getByRole('button', { name: 'Restore' }));
+            await Promise.resolve();
+        });
+
+        expect(moveCardToBoard).toHaveBeenCalledWith({ cardId: 'c1', targetListId: 'l1' });
+        // The page asks for a fresh scan once the picker reports success, so
+        // the issue list the user is looking at clears the restored card.
+        await waitFor(() => expect(screen.getByText('Nothing to fix')).toBeTruthy());
     });
 
     it('reloads the data store when a repair aligned pomodoros to their card board', async () => {

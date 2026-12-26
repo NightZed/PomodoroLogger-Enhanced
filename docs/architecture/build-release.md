@@ -43,6 +43,16 @@ macOS 的 `zip` 与 Linux 的 `AppImage` 各自在对应一节说明；`deb` / `
 
 arm64 的 `get-windows` 没有上游预编译，`@electron/rebuild` 会走 node-gyp 从源码编译，依赖 runner 的 VS ARM64 工具集（windows-2022 镜像带 `Microsoft.VisualStudio.Component.VC.Tools.ARM64`）。
 
+### 开发运行时任务栏显示 Electron 图标
+
+用 `pnpm start` + `npx electron .` 跑 dev 时，如果开始菜单里有指向本仓库 `node_modules/electron/dist/electron.exe` 的 `Electron.lnk`（`%APPDATA%\Microsoft\Windows\Start Menu\Programs` 下），任务栏按钮会显示 Electron 图标而不是应用图标。**这不是应用 bug，是 Windows 的任务栏图标解析行为**：
+
+- Windows 按 AppUserModelID 分组任务栏按钮，并从开始菜单里具有同一 ID 的快捷方式取图标和「属性」目标。dev 下 `init.ts` 设的 AMID 是 `com.github.nightzed.pomodoro-logger-enhanced.dev`（`build.appId` 加 `.dev` 后缀），开始菜单里没有这个 ID 的快捷方式，Windows 于是回退到目标为当前 exe 的快捷方式（`Electron.lnk` 正好指向 dev 的 electron.exe），任务栏按钮改用它的图标，右键属性也指向 electron.exe。
+- 窗口自己的 `icon`（`dist/icon_sm.png`，由 webpack 输出在 `dist/`）加载正常，只是快捷方式的图标优先于窗口图标。
+- 安装版不受影响：NSIS 写入的 `Pomodoro Logger Enhanced.lnk` 的 AMID 就是 `build.appId`、指向应用自己的 exe，与 `app.isPackaged` 分支匹配。
+- 本地消除：删掉 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Electron.lnk`；或建一个指向 dev electron.exe、AMID 为 `com.github.nightzed.pomodoro-logger-enhanced.dev`、图标为应用图标的快捷方式，让 dev 窗口匹配到自己。
+- **不要为了消掉这个现象把 AMID 改回旧值**（如 `com.electron.time-logger`）：安装版会借此认领被 dev 注册的 ID，任务栏又变回 electron 图标和路径——这正是 dev 加 `.dev` 后缀的原因（见 `init.ts`）。
+
 ## macOS
 
 `artifactName` 写死成 `Pomodoro-Logger-Enhanced-`，不要用 `${productName}`：它展开后带空格，上传时 zip 与 blockmap 会分别被改成 `-` 和 `.`（`Pomodoro-Logger-Enhanced-*.zip` 对不上 `Pomodoro.Logger.Enhanced-*.zip.blockmap`），而 updater 拼的是 `<zip>.blockmap`，404 后差分退化成全量下载。

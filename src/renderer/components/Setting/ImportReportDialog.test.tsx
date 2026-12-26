@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ImportReportDialog } from './ImportReportDialog';
 import type { ImportSummary } from '../../../shared/dataTransfer/importSummary';
 
@@ -86,6 +86,8 @@ describe('ImportReportDialog', () => {
             'Loose pomodoros — manage them on the Kanban page',
             'Pomodoros without a board: 6',
             'Unassigned pomodoros:',
+            'Work: 2',
+            'Study: 3',
         ];
         let previous = -1;
         for (const text of ordered) {
@@ -94,12 +96,6 @@ describe('ImportReportDialog', () => {
             previous = index;
         }
 
-        const boardList = screen.getByRole('list');
-        expect(
-            within(boardList)
-                .getAllByRole('listitem')
-                .map((item) => item.textContent)
-        ).toEqual(['Work: 2', 'Study: 3']);
         expect(screen.getByText('Cards put back automatically: 7')).toBeTruthy();
         expect(content.slice(content.indexOf('Other status'))).not.toContain('invalid board');
     });

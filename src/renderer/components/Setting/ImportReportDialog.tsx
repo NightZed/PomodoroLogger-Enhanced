@@ -34,18 +34,7 @@ const Item = styled.div`
     line-height: 1.7;
 `;
 
-const BoardList = styled.ul`
-    margin: 0;
-    padding-left: 22px;
-    list-style: disc outside;
-`;
-
-const BoardItem = styled.li`
-    font-size: 13px;
-    line-height: 1.7;
-`;
-
-/** A subgroup of the check-and-repair tree, indented under its parent row. */
+/** Rows indented under a parent row, shared by the repair tree and the board list. */
 const SubGroup = styled.div`
     padding-left: 22px;
 `;
@@ -126,13 +115,13 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => 
                         <Item>{copy.boardless(counts.boardless)}</Item>
                         <Item>{copy.unassigned(counts.unassigned)}</Item>
                         {counts.unassigned > 0 ? (
-                            <BoardList>
+                            <SubGroup>
                                 {(props.summary?.unassignedBoards ?? []).map((entry) => (
-                                    <BoardItem key={entry.boardId}>
+                                    <Item key={entry.boardId}>
                                         {copy.unassignedBoard(entry.boardName, entry.count)}
-                                    </BoardItem>
+                                    </Item>
                                 ))}
-                            </BoardList>
+                            </SubGroup>
                         ) : undefined}
                     </Group>
 

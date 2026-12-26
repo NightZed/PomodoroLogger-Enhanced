@@ -3,16 +3,11 @@ import type { SqliteRepository } from './repository';
 import { scanSessionHours } from './sessionHours';
 import { roundHours } from '../../shared/hours';
 import type { Card, KanbanBoard, List, MoveInfo } from '../../renderer/components/Kanban/type';
+import { analyzeDataIssues, boardsOfCards, liveBoardsByCard } from '../../shared/dataIssues';
 import type {
-    BlockedInvalidBoardSession,
-    CardIssue,
-    DanglingRefId,
-    DanglingRefIssue,
     DataIssuesReport,
     DataRepairPayload,
     DataRepairResult,
-    FixableInvalidBoardSession,
-    InvalidBoardSessionsReport,
 } from '../../shared/dataRepair';
 
 const loadRepos = async () => {
@@ -45,104 +40,15 @@ type SessionBoardRow = {
     startTime?: number;
 };
 
-const toIssue = (card: CardRow): CardIssue => ({
-    _id: card._id,
-    title: card.title,
-    spentHours: card.spentTimeInHour?.actual ?? 0,
-    sessionCount: new Set(card.sessionIds ?? []).size,
-});
+const byHoursThenTitle = (
+    a: { spentHours: number; title: string },
+    b: { spentHours: number; title: string }
+): number => b.spentHours - a.spentHours || a.title.localeCompare(b.title);
 
-interface InvalidEntries {
-    /** Entries that would be dropped. */
-    count: number;
-    /** Distinct ids that lose at least one entry, in first-seen order. */
-    ids: DanglingRefId[];
-}
-
-/**
- * Entries a repair would drop: ids that do not exist, and repeated ids.
- *
- * A dead id is listed once with its total occurrence count, so `id ×3` means
- * the array names it three times while `count` counts all three entries. A
- * live id that appears twice is listed too (the second copy is what gets
- * dropped) with `times: 2`.
- */
-const collectInvalid = (
-    ids: string[] | undefined,
-    exists: (id: string) => boolean
-): InvalidEntries => {
-    const occurrences = new Map<string, number>();
-    const broken = new Set<string>();
-    const seen = new Set<string>();
-    let count = 0;
-
-    for (const id of ids ?? []) {
-        occurrences.set(id, (occurrences.get(id) ?? 0) + 1);
-        if (!exists(id)) {
-            count += 1;
-            broken.add(id);
-        } else if (seen.has(id)) {
-            count += 1;
-            broken.add(id);
-        }
-        seen.add(id);
-    }
-
-    return {
-        count,
-        ids: [...occurrences]
-            .filter(([id]) => broken.has(id))
-            .map(([id, times]) => ({ id, times })),
-    };
-};
-
-const byHoursThenTitle = (a: CardIssue, b: CardIssue): number =>
-    b.spentHours - a.spentHours || a.title.localeCompare(b.title);
-
-/**
- * Which live board each card sits on, through `board -> lists -> cards`. A card
- * named by no list, or only by an orphan list, has no entry.
- */
-const liveBoardsByCard = (
-    boards: { _id: string; lists?: string[] }[],
-    lists: { _id: string; cards?: string[] }[]
-): Map<string, Set<string>> => {
-    const boardOfList = new Map<string, string>();
-    for (const board of boards) {
-        for (const listId of board.lists ?? []) {
-            if (!boardOfList.has(listId)) {
-                boardOfList.set(listId, board._id);
-            }
-        }
-    }
-    const byCard = new Map<string, Set<string>>();
-    for (const list of lists) {
-        const boardId = boardOfList.get(list._id);
-        if (boardId === undefined) {
-            continue;
-        }
-        for (const cardId of list.cards ?? []) {
-            const set = byCard.get(cardId) ?? new Set<string>();
-            set.add(boardId);
-            byCard.set(cardId, set);
-        }
-    }
-    return byCard;
-};
-
-/** Every live board whose list holds one of `cardIds`. */
-const boardsOfCards = (
-    cardIds: Iterable<string>,
-    liveBoardsOfCard: Map<string, Set<string>>
-): Set<string> => {
-    const boards = new Set<string>();
-    for (const cardId of cardIds) {
-        for (const boardId of liveBoardsOfCard.get(cardId) ?? []) {
-            boards.add(boardId);
-        }
-    }
-    return boards;
-};
+const byStart = (
+    a: { _id: string; startTime: number },
+    b: { _id: string; startTime: number }
+): number => a.startTime - b.startTime || (a._id < b._id ? -1 : a._id > b._id ? 1 : 0);
 
 /**
  * Everything the "Check & Repair Data" dialog shows.
@@ -168,201 +74,30 @@ export async function scanDataIssues(): Promise<DataIssuesReport> {
     const lists = repos.lists.findFieldsSync<ListRow>({}, ['title', 'cards']);
     const boards = repos.boards.findFieldsSync<BoardRow>({}, ['name', 'lists']);
     const moves = repos.moves.findFieldsSync<MoveRefs>({}, ['cardId', 'fromListId', 'toListId']);
-    // The scan only needs to know which sessions exist. Reading the rows would
-    // parse every app/title breakdown in the history to build one id set.
-    const sessionIds = new Set(repos.sessions.idsSync());
+    const sessions = repos.sessions.findFieldsSync<SessionBoardRow>({}, ['boardId', 'startTime']);
 
-    const referencedLists = new Set<string>();
-    for (const board of boards) {
-        for (const listId of board.lists ?? []) {
-            referencedLists.add(listId);
-        }
-    }
-
-    const orphanLists = lists.filter((list) => !referencedLists.has(list._id));
-    const orphanListIds = new Set(orphanLists.map((list) => list._id));
-    const liveLists = lists.filter((list) => !orphanListIds.has(list._id));
-
-    // Only lists a board still owns count as references. A card named by an
-    // orphan list already lost its home; treating that list as alive would make
-    // the card look fine and leave it behind after the list is removed.
-    const liveCardIds = new Set<string>();
-    for (const list of liveLists) {
-        for (const cardId of list.cards ?? []) {
-            liveCardIds.add(cardId);
-        }
-    }
-
-    const orphanListOf = new Map<string, { _id: string; title: string }>();
-    for (const list of orphanLists) {
-        for (const cardId of list.cards ?? []) {
-            if (!orphanListOf.has(cardId)) {
-                orphanListOf.set(cardId, { _id: list._id, title: list.title });
-            }
-        }
-    }
-
-    const detachedCards: CardIssue[] = [];
-    const orphanCards: CardIssue[] = [];
-    for (const card of cards) {
-        if (liveCardIds.has(card._id)) {
-            continue;
-        }
-        const list = orphanListOf.get(card._id);
-        if (list === undefined) {
-            orphanCards.push(toIssue(card));
-        } else {
-            detachedCards.push({ ...toIssue(card), listTitle: list.title, listId: list._id });
-        }
-    }
-    detachedCards.sort(byHoursThenTitle);
-    orphanCards.sort(byHoursThenTitle);
-
-    const cardById = new Set(cards.map((card) => card._id));
-    const listById = new Set(lists.map((list) => list._id));
-
-    const deadMoves = moves.filter(
-        (move) =>
-            !cardById.has(move.cardId) ||
-            !listById.has(move.fromListId) ||
-            !listById.has(move.toListId)
-    );
-
-    const dangling: DanglingRefIssue[] = [];
-    for (const board of boards) {
-        const invalid = collectInvalid(board.lists, (id) => listById.has(id));
-        if (invalid.count > 0) {
-            dangling.push({
-                kind: 'boardLists',
-                ownerId: board._id,
-                ownerTitle: board.name,
-                count: invalid.count,
-                ids: invalid.ids,
-            });
-        }
-    }
-    // Orphan lists are left out: they are either deleted as a whole or never
-    // rendered, so repairing their arrays would be work nobody sees.
-    for (const list of liveLists) {
-        const invalid = collectInvalid(list.cards, (id) => cardById.has(id));
-        if (invalid.count > 0) {
-            dangling.push({
-                kind: 'listCards',
-                ownerId: list._id,
-                ownerTitle: list.title,
-                count: invalid.count,
-                ids: invalid.ids,
-            });
-        }
-    }
-    for (const card of cards) {
-        if (!liveCardIds.has(card._id)) {
-            continue;
-        }
-        const invalid = collectInvalid(card.sessionIds, (id) => sessionIds.has(id));
-        if (invalid.count > 0) {
-            dangling.push({
-                kind: 'cardSessions',
-                ownerId: card._id,
-                ownerTitle: card.title,
-                count: invalid.count,
-                ids: invalid.ids,
-            });
-        }
-    }
+    const issues = analyzeDataIssues<SessionBoardRow>({ boards, lists, cards, moves, sessions });
+    issues.detachedCards.sort(byHoursThenTitle);
+    issues.orphanCards.sort(byHoursThenTitle);
+    issues.invalidBoardSessions.fixable.sort(byStart);
+    issues.invalidBoardSessions.blocked.sort(byStart);
 
     // The calibration is a second, cheaper sweep (paged json_each, a few
     // hundred rows at a time). It is folded in here so the dialog can point at
     // it without a second click.
     const hours = await scanSessionHours();
 
-    // Sessions whose `boardId` is missing or names a dead board. The card tree
-    // is the only thing that can say where they belong: a card in a live list
-    // points at its board, and every candidate must agree on one board.
-    const boardIds = new Set(boards.map((board) => board._id));
-    const boardNameById = new Map(boards.map((board) => [board._id, board.name]));
-    const liveBoardsOfCard = liveBoardsByCard(boards, liveLists);
-    const sessionRows = repos.sessions.findFieldsSync<SessionBoardRow>({}, [
-        'boardId',
-        'startTime',
-    ]);
-    const invalidBoardIds = new Set<string>();
-    for (const row of sessionRows) {
-        if (!row.boardId || !boardIds.has(row.boardId)) {
-            invalidBoardIds.add(row._id);
-        }
-    }
-    const cardsBySession = new Map<string, Map<string, CardRow>>();
-    if (invalidBoardIds.size > 0) {
-        for (const card of cards) {
-            for (const sessionId of card.sessionIds ?? []) {
-                if (!invalidBoardIds.has(sessionId)) {
-                    continue;
-                }
-                const owners = cardsBySession.get(sessionId) ?? new Map<string, CardRow>();
-                owners.set(card._id, card);
-                cardsBySession.set(sessionId, owners);
-            }
-        }
-    }
-    const fixable: FixableInvalidBoardSession[] = [];
-    const blocked: BlockedInvalidBoardSession[] = [];
-    for (const row of sessionRows) {
-        if (!invalidBoardIds.has(row._id)) {
-            continue;
-        }
-        const owners = cardsBySession.get(row._id);
-        if (owners === undefined || owners.size === 0) {
-            // A pomodoro without a card is the boardless list's business.
-            continue;
-        }
-        const owningCards = [...owners.values()];
-        const candidates = boardsOfCards(owners.keys(), liveBoardsOfCard);
-        const startTime = row.startTime ?? 0;
-        if (candidates.size === 1) {
-            const boardId = [...candidates][0];
-            fixable.push({
-                _id: row._id,
-                startTime,
-                boardId,
-                boardName: boardNameById.get(boardId) ?? boardId,
-            });
-            continue;
-        }
-        const reason: BlockedInvalidBoardSession['reason'] =
-            candidates.size > 1
-                ? 'ambiguous'
-                : owningCards.some((card) => orphanListOf.has(card._id))
-                  ? 'detached'
-                  : 'orphan';
-        blocked.push({
-            _id: row._id,
-            startTime,
-            cards: owningCards
-                .map((card) => ({ _id: card._id, title: card.title }))
-                .sort((a, b) => (a._id < b._id ? -1 : a._id > b._id ? 1 : 0)),
-            reason,
-        });
-    }
-    const byStart = (
-        a: { _id: string; startTime: number },
-        b: { _id: string; startTime: number }
-    ): number => a.startTime - b.startTime || (a._id < b._id ? -1 : a._id > b._id ? 1 : 0);
-    fixable.sort(byStart);
-    blocked.sort(byStart);
-    const invalidBoardSessions: InvalidBoardSessionsReport = { fixable, blocked };
-
     return {
-        detachedCards,
-        orphanCards,
-        lists: orphanLists.map((list) => ({ _id: list._id, title: list.title })),
+        detachedCards: issues.detachedCards,
+        orphanCards: issues.orphanCards,
+        lists: issues.orphanLists,
         moves: {
-            total: deadMoves.length,
-            cardCount: new Set(deadMoves.map((move) => move.cardId)).size,
+            total: issues.deadMoves.length,
+            cardCount: new Set(issues.deadMoves.map((move) => move.cardId)).size,
         },
-        dangling,
+        dangling: issues.dangling,
         appHours: { over: hours.over.total, under: hours.under.total },
-        invalidBoardSessions,
+        invalidBoardSessions: issues.invalidBoardSessions,
     };
 }
 

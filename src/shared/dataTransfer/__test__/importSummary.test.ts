@@ -75,38 +75,69 @@ describe('import summary', () => {
 
         expect(summary.counts).toEqual({
             // c2 and c4 are only named by the orphan list l2; c3 is in none.
-            cardsOutsideLists: 3,
+            detachedCards: 2,
+            orphanCards: 1,
+            orphanLists: 1,
             deadMoves: 2,
             // Only c1 is inside a live list; the orphan cards are handled when
             // they are restored or deleted.
-            danglingSessions: 1,
+            danglingBoardLists: 0,
+            danglingListCards: 0,
+            danglingCardSessions: 1,
             // s5 has a live board and no card; s2/s3 are card-less and
             // boardless; s4 is on a card but its board is gone.
             boardless: 2,
             unassigned: 1,
-            invalidBoard: 1,
+            invalidBoardFixable: 1,
+            invalidBoardBlocked: 0,
+            appHoursMismatch: 0,
             rehomed: 1,
         });
         expect(summary.unassignedBoards).toEqual([{ boardId: 'b1', boardName: 'b1', count: 1 }]);
     });
 
+    it('counts every dangling owner kind by entries, including repeated ids', () => {
+        const data: SourceData = {
+            boards: { b1: board('b1', ['l1', 'goneList', 'l1']) },
+            lists: { l1: list('l1', ['c1', 'goneCard', 'c1']) },
+            cards: { c1: card('c1', ['s1', 'goneSession', 'goneSession']) },
+            move: [],
+            records: [record('s1')],
+        };
+
+        const summary = analyzeImport(data, []);
+
+        expect({
+            boardLists: summary.counts.danglingBoardLists,
+            listCards: summary.counts.danglingListCards,
+            cardSessions: summary.counts.danglingCardSessions,
+        }).toEqual({ boardLists: 2, listCards: 2, cardSessions: 2 });
+    });
+
     it('writes one group per kind, with only fields that exist', () => {
         const groups = buildImportLogGroups(seed(), [{ cardId: 'c3', listId: 'l1' }], formatTime);
         expect(groups.map((group) => group.title)).toEqual([
-            'cards outside every live list (cardsOutsideLists=3)',
+            'cards from deleted boards or lists (detachedCards=2)',
+            'cards outside every list (orphanCards=1)',
+            'lists not referenced by any board (orphanLists=1)',
             'move records naming missing cards or lists (deadMoves=2)',
-            'cards naming pomodoros that do not exist (danglingSessions=1)',
+            'cards naming missing pomodoros (danglingCardSessions=1)',
             'pomodoros without a card or a valid board (boardless=2)',
             'pomodoros on a valid board but not on any card (unassigned=1)',
-            'pomodoros on a card whose board is missing or deleted (invalidBoard=1)',
+            'pomodoros on a card with an invalid board, fixable automatically (invalidBoardFixable=1)',
             'cards put back into a list by move records (rehomed=1)',
         ]);
         const byTitle = new Map(groups.map((group) => [group.title, group]));
 
-        expect(byTitle.get('cards outside every live list (cardsOutsideLists=3)')?.lines).toEqual([
-            'card=c2 title="c2" spent=0.00h sessions=1 state=detached list="l2"',
-            'card=c3 title="c3" spent=0.00h sessions=0 state=orphan',
-            'card=c4 title="c4" spent=0.00h sessions=0 state=detached list="l2"',
+        expect(byTitle.get('cards from deleted boards or lists (detachedCards=2)')?.lines).toEqual([
+            'card=c2 title="c2" spent=0.00h sessions=1 list=l2 listTitle="l2"',
+            'card=c4 title="c4" spent=0.00h sessions=0 list=l2 listTitle="l2"',
+        ]);
+        expect(byTitle.get('cards outside every list (orphanCards=1)')?.lines).toEqual([
+            'card=c3 title="c3" spent=0.00h sessions=0',
+        ]);
+        expect(byTitle.get('lists not referenced by any board (orphanLists=1)')?.lines).toEqual([
+            'list=l2 title="l2"',
         ]);
 
         expect(
@@ -119,7 +150,7 @@ describe('import summary', () => {
         // A dangling session has no row left, so no start time, duration or app
         // count can be printed for it.
         expect(
-            byTitle.get('cards naming pomodoros that do not exist (danglingSessions=1)')?.lines
+            byTitle.get('cards naming missing pomodoros (danglingCardSessions=1)')?.lines
         ).toEqual(['card=c1 title="c1" session=goneSession']);
 
         expect(
@@ -132,12 +163,76 @@ describe('import summary', () => {
             byTitle.get('pomodoros on a valid board but not on any card (unassigned=1)')?.lines
         ).toEqual(['session=s5 board=b1 start=T1700000000000 spent=0.25h apps=1']);
         expect(
-            byTitle.get('pomodoros on a card whose board is missing or deleted (invalidBoard=1)')
-                ?.lines
-        ).toEqual(['session=s4 board=goneBoard start=T1700000000000 spent=0.25h apps=1']);
+            byTitle.get(
+                'pomodoros on a card with an invalid board, fixable automatically (invalidBoardFixable=1)'
+            )?.lines
+        ).toEqual([
+            'session=s4 board=goneBoard start=T1700000000000 spent=0.25h apps=1 target=b1 name="b1"',
+        ]);
         expect(
             byTitle.get('cards put back into a list by move records (rehomed=1)')?.lines
         ).toEqual(['card=c3 title="c3" list=l1 by=move']);
+    });
+
+    it('writes every dangling kind, blocked invalid-board pomodoros and app-hour mismatches', () => {
+        const app = (spentTimeInHour: number) => ({
+            Chrome: { appName: 'Chrome', spentTimeInHour, titleSpentTime: {} },
+        });
+        const data: SourceData = {
+            boards: { b1: board('b1', ['l1', 'goneList', 'l1']) },
+            lists: { l1: list('l1', ['c1', 'goneCard', 'c1']), l2: list('l2', ['c2']) },
+            cards: { c1: card('c1', ['s1', 'goneSession', 'goneSession']), c2: card('c2', ['s2']) },
+            move: [],
+            records: [
+                record('s1', { spentTimeInHour: 0.25, apps: app(0.5) }),
+                record('s2', { boardId: 'goneBoard' }),
+                record('s3', { spentTimeInHour: 0.5, apps: app(0.25) }),
+            ],
+        };
+
+        const summary = analyzeImport(data, []);
+        expect(summary.counts).toMatchObject({
+            detachedCards: 1,
+            orphanCards: 0,
+            orphanLists: 1,
+            danglingBoardLists: 2,
+            danglingListCards: 2,
+            danglingCardSessions: 2,
+            boardless: 0,
+            unassigned: 1,
+            invalidBoardFixable: 0,
+            invalidBoardBlocked: 1,
+            appHoursMismatch: 2,
+        });
+
+        const groups = buildImportLogGroups(data, [], formatTime);
+        const byTitle = new Map(groups.map((group) => [group.title, group]));
+
+        expect(byTitle.get('boards naming missing lists (danglingBoardLists=2)')?.lines).toEqual([
+            'board=b1 name="b1" list=l1 times=2',
+            'board=b1 name="b1" list=goneList',
+        ]);
+        expect(byTitle.get('lists naming missing cards (danglingListCards=2)')?.lines).toEqual([
+            'list=l1 title="l1" card=c1 times=2',
+            'list=l1 title="l1" card=goneCard',
+        ]);
+        expect(
+            byTitle.get('cards naming missing pomodoros (danglingCardSessions=2)')?.lines
+        ).toEqual(['card=c1 title="c1" session=goneSession times=2']);
+        expect(
+            byTitle.get(
+                'pomodoros on a card with an invalid board, blocked by their cards (invalidBoardBlocked=1)'
+            )?.lines
+        ).toEqual([
+            'session=s2 board=goneBoard start=T1700000000000 spent=0.25h apps=1 cards=c2 reason=detached',
+        ]);
+        expect(
+            byTitle.get('pomodoros whose app hours do not match their total (appHoursMismatch=2)')
+                ?.lines
+        ).toEqual([
+            'session=s1 board=b1 start=T1700000000000 spent=0.25h apps=1 appHours=0.50h state=over',
+            'session=s3 board=b1 start=T1700000000000 spent=0.50h apps=1 appHours=0.25h state=under',
+        ]);
     });
 
     it('folds each long group and reports the remainder', () => {
@@ -177,7 +272,8 @@ describe('import summary', () => {
 
         const summary = analyzeImport(data, []);
 
-        expect(summary.counts.invalidBoard).toBe(1);
+        expect(summary.counts.invalidBoardFixable).toBe(0);
+        expect(summary.counts.invalidBoardBlocked).toBe(1);
         expect(summary.counts.boardless).toBe(0);
         expect(summary.counts.unassigned).toBe(0);
         expect(summary.unassignedBoards).toEqual([]);

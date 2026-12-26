@@ -59,7 +59,7 @@ $env:POMODORO_LOG_LEVEL = 'debug'; pnpm start:prod
     ...
 ```
 
-导入成功时写一行结果计数（`records=`、`move=`、`cards=`、`lists=`、`boards=`、`cardsOutsideLists=`、`deadMoves=`、`danglingSessions=`、`boardless=`、`unassigned=`、`invalidBoard=`、`rehomed=`），后面跟非空类别的明细分组；分组标题是英文说明加括号里的 `field=count`（例如 `pomodoros without a card or a valid board (boardless=13)`，超过 500 条时写 `boardless=总数, showing 500`）。
+导入成功时写一行结果计数（`records=`、`move=`、`cards=`、`lists=`、`boards=`、`detachedCards=`、`orphanCards=`、`orphanLists=`、`deadMoves=`、`danglingBoardLists=`、`danglingListCards=`、`danglingCardSessions=`、`boardless=`、`unassigned=`、`invalidBoardFixable=`、`invalidBoardBlocked=`、`appHoursMismatch=`、`rehomed=`），后面跟非空类别的明细分组；分组标题是英文说明加括号里的 `field=count`（例如 `pomodoros without a card or a valid board (boardless=13)`，超过 500 条时写 `boardless=总数, showing 500`）。
 
 ## 向用户索要日志
 

@@ -635,12 +635,18 @@ describe('main/ipc', () => {
                 status: 'imported',
                 summary: {
                     counts: {
-                        cardsOutsideLists: 0,
+                        detachedCards: 0,
+                        orphanCards: 0,
+                        orphanLists: 0,
                         deadMoves: 0,
-                        danglingSessions: 0,
+                        danglingBoardLists: 0,
+                        danglingListCards: 0,
+                        danglingCardSessions: 0,
                         boardless: 1,
                         unassigned: 0,
-                        invalidBoard: 0,
+                        invalidBoardFixable: 0,
+                        invalidBoardBlocked: 0,
+                        appHoursMismatch: 0,
                         rehomed: 0,
                     },
                     unassignedBoards: [],
@@ -654,7 +660,9 @@ describe('main/ipc', () => {
             expect(call?.[1]).toBe('info');
             expect(call?.[2]).toContain('import completed');
             expect(call?.[2]).toContain(
-                'cardsOutsideLists=0 deadMoves=0 danglingSessions=0 boardless=1 unassigned=0 invalidBoard=0 rehomed=0'
+                'detachedCards=0 orphanCards=0 orphanLists=0 deadMoves=0 danglingBoardLists=0 ' +
+                    'danglingListCards=0 danglingCardSessions=0 boardless=1 unassigned=0 ' +
+                    'invalidBoardFixable=0 invalidBoardBlocked=0 appHoursMismatch=0 rehomed=0'
             );
         });
 
@@ -719,7 +727,9 @@ describe('main/ipc', () => {
             );
             expect(call).toBeDefined();
             expect(call?.[2]).toContain(
-                'cardsOutsideLists=0 deadMoves=0 danglingSessions=0 boardless=0 unassigned=0 invalidBoard=0 rehomed=0'
+                'detachedCards=0 orphanCards=0 orphanLists=0 deadMoves=0 danglingBoardLists=0 ' +
+                    'danglingListCards=0 danglingCardSessions=0 boardless=0 unassigned=0 ' +
+                    'invalidBoardFixable=0 invalidBoardBlocked=0 appHoursMismatch=0 rehomed=0'
             );
 
             const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -810,16 +820,18 @@ describe('main/ipc', () => {
             }
             expect(result.summary.counts.boardless).toBe(2);
             expect(result.summary.counts.unassigned).toBe(0);
-            expect(result.summary.counts.invalidBoard).toBe(0);
+            expect(result.summary.counts.invalidBoardFixable).toBe(0);
+            expect(result.summary.counts.invalidBoardBlocked).toBe(0);
 
             const calls = (log as jest.Mock).mock.calls.filter(([scope]) => scope === 'data');
             const headline = calls.find(([, , message]) =>
                 String(message).includes('import completed')
             );
-            expect(headline?.[2]).toContain('cardsOutsideLists=0');
+            expect(headline?.[2]).toContain('detachedCards=0');
             expect(headline?.[2]).toContain('boardless=2');
             expect(headline?.[2]).toContain('unassigned=0');
-            expect(headline?.[2]).toContain('invalidBoard=0');
+            expect(headline?.[2]).toContain('invalidBoardFixable=0');
+            expect(headline?.[2]).toContain('invalidBoardBlocked=0');
             expect(headline?.[2]).not.toContain('unknownBoard=');
             expect(headline?.[2]).not.toContain('noBoard=');
 

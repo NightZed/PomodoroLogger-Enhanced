@@ -1149,10 +1149,13 @@ export const en = {
                 titleMerge: 'Merge complete',
                 needsChecking: 'Needs check and repair',
                 cardsOutsideLists: (count: number): string => `Cards not in any list: ${count}`,
+                detachedCards: (count: number): string => `From deleted boards / lists: ${count}`,
+                orphanCards: (count: number): string => `Not in any list: ${count}`,
+                orphanLists: (count: number): string =>
+                    `Lists not referenced by any board: ${count}`,
                 deadMoves: (count: number): string =>
-                    `Move records pointing to missing cards: ${count}`,
-                danglingSessions: (count: number): string =>
-                    `Cards referencing missing pomodoros: ${count}`,
+                    `Move records pointing to missing cards or lists: ${count}`,
+                danglingRefs: (count: number): string => `Invalid or repeated references: ${count}`,
                 scattered: 'Loose pomodoros — manage them on the Kanban page',
                 boardless: (count: number): string => `Pomodoros without a board: ${count}`,
                 unassigned: (count: number): string =>
@@ -1162,6 +1165,12 @@ export const en = {
                 other: 'Other status',
                 invalidBoard: (count: number): string =>
                     `Pomodoros on a card with an invalid board: ${count}`,
+                invalidBoardFixable: (count: number): string =>
+                    `Can be fixed automatically: ${count}`,
+                invalidBoardBlocked: (count: number): string =>
+                    `Handle their cards first: ${count}`,
+                appHoursMismatch: (count: number): string =>
+                    `Pomodoros whose app hours do not match their total: ${count}`,
                 rehomedCards: (count: number): string => `Cards put back automatically: ${count}`,
                 logHint: 'The full list with ids, titles and times is in data.log.',
                 openLog: 'Open Log Folder',

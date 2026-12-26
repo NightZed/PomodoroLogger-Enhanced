@@ -766,4 +766,44 @@ describe('DataRepairDialog', () => {
         expect(screen.getByText('进行中 · (list id: l2) · 1 invalid card reference')).toBeTruthy();
         expect(screen.getByText('(card id: goneCard)')).toBeTruthy();
     });
+
+    // Regression: the group heading and confirmation counted owner rows while
+    // the repair result (and toast) counted the entries actually dropped.
+    it('counts dangling references by entries in the heading and confirmation', () => {
+        renderDialog({
+            detachedCards: [],
+            orphanCards: [],
+            lists: [],
+            moves: { total: 0, cardCount: 0 },
+            dangling: [
+                {
+                    kind: 'cardSessions',
+                    ownerId: 'c1',
+                    ownerTitle: '调研',
+                    count: 3,
+                    ids: [{ id: 'goneA', times: 3 }],
+                },
+                {
+                    kind: 'cardSessions',
+                    ownerId: 'c2',
+                    ownerTitle: '复盘',
+                    count: 5,
+                    ids: [{ id: 'goneB', times: 5 }],
+                },
+            ],
+            appHours: { over: 0, under: 0 },
+        });
+
+        expect(screen.getByText('Dangling references (8)')).toBeTruthy();
+        // Leave only the first owner selected: the confirmation counts its
+        // entries (3), not its row (1) and not the other owner's entries.
+        fireEvent.click(
+            screen.getByRole('checkbox', {
+                name: '复盘 · (card id: c2) · 5 invalid pomodoro references',
+            })
+        );
+        fireEvent.click(applyButton());
+        expect(confirmText()).toContain('3 references');
+        expect(confirmText()).not.toContain('5 references');
+    });
 });

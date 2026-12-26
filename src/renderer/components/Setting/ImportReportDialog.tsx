@@ -45,6 +45,11 @@ const BoardItem = styled.li`
     line-height: 1.7;
 `;
 
+/** A subgroup of the check-and-repair tree, indented under its parent row. */
+const SubGroup = styled.div`
+    padding-left: 22px;
+`;
+
 const Hint = styled.p`
     margin: 10px 0 0;
     font-size: 12px;
@@ -67,6 +72,13 @@ const Footer = styled.div`
 export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => {
     const copy = FEEDBACK_MESSAGES.setting.importReport;
     const counts = props.summary?.counts;
+    const cardsOutsideLists = counts === undefined ? 0 : counts.detachedCards + counts.orphanCards;
+    const danglingRefs =
+        counts === undefined
+            ? 0
+            : counts.danglingBoardLists + counts.danglingListCards + counts.danglingCardSessions;
+    const invalidBoard =
+        counts === undefined ? 0 : counts.invalidBoardFixable + counts.invalidBoardBlocked;
 
     return (
         <AppModal
@@ -89,10 +101,24 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => 
                 <>
                     <Group>
                         <GroupTitle>{copy.needsChecking}</GroupTitle>
-                        <Item>{copy.cardsOutsideLists(counts.cardsOutsideLists)}</Item>
+                        <Item>{copy.cardsOutsideLists(cardsOutsideLists)}</Item>
+                        {cardsOutsideLists > 0 ? (
+                            <SubGroup>
+                                <Item>{copy.detachedCards(counts.detachedCards)}</Item>
+                                <Item>{copy.orphanCards(counts.orphanCards)}</Item>
+                            </SubGroup>
+                        ) : undefined}
+                        <Item>{copy.orphanLists(counts.orphanLists)}</Item>
                         <Item>{copy.deadMoves(counts.deadMoves)}</Item>
-                        <Item>{copy.danglingSessions(counts.danglingSessions)}</Item>
-                        <Item>{copy.invalidBoard(counts.invalidBoard)}</Item>
+                        <Item>{copy.danglingRefs(danglingRefs)}</Item>
+                        <Item>{copy.invalidBoard(invalidBoard)}</Item>
+                        {invalidBoard > 0 ? (
+                            <SubGroup>
+                                <Item>{copy.invalidBoardFixable(counts.invalidBoardFixable)}</Item>
+                                <Item>{copy.invalidBoardBlocked(counts.invalidBoardBlocked)}</Item>
+                            </SubGroup>
+                        ) : undefined}
+                        <Item>{copy.appHoursMismatch(counts.appHoursMismatch)}</Item>
                     </Group>
 
                     <Group>

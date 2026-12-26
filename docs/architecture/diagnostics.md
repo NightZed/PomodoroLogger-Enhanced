@@ -27,7 +27,7 @@
 - `ImportData`（替换）写完库后记录 `import completed ...` 与问题分组；
 - `PreviewMergeData` 只读校验并计算冲突，不写库；`ApplyMergeData` 按用户选择写库后记录 `merge completed ...` 与问题分组；`CancelMergeData` 清掉待应用预览。
 - 两条成功路径共享 `data.log` 的统计格式。JSON 解析报错、文件被拒时记录 `import refused` / `merge refused`，校验器最多 500 条发现按 8 KiB 以下分块。
-- 文件被接受后，`importSummary.ts` 在最终写入的数据上统计：卡片不在任何列表（`cardsOutsideLists`）、死 move（`deadMoves`）、悬空会话引用（`danglingSessions`），以及按四态拆分的无看板（`boardless`）、未挂卡（`unassigned`）、已挂卡但看板无效（`invalidBoard`）与自动放回（`rehomed`）。先写一行汇总（数据集规模 + 全部计数），再为每个非空类别写一个分组块：标题是英文说明加括号里的 `field=count`（如 `pomodoros without a card or a valid board (boardless=13)`），4 空格缩进明细，每类上限 500 条，超出写 `showing 500` 与 `N more not shown`。
+- 文件被接受后，`importSummary.ts` 在最终写入的数据上统计：卡片拆成「来自已删除的看板 / 列表」（`detachedCards`）与「不属于任何列表」（`orphanCards`）、无看板引用的列表（`orphanLists`）、死 move（`deadMoves`）、三类悬空引用（`danglingBoardLists` / `danglingListCards` / `danglingCardSessions`，按引用条目数计，含重复 id）、无看板（`boardless`）、未挂卡（`unassigned`）、已挂卡但看板无效的番茄（拆成 `invalidBoardFixable` / `invalidBoardBlocked`）、应用时长不一致（`appHoursMismatch`，over + under，不含无应用明细）与自动放回（`rehomed`）。分类与计数规则与数据检查、应用时长校准共用 `src/shared/dataIssues.ts` / `src/shared/sessionHours.ts`。先写一行汇总（数据集规模 + 全部计数），再为每个非空类别写一个分组块：标题是英文说明加括号里的 `field=count`（如 `pomodoros without a card or a valid board (boardless=13)`），4 空格缩进明细，每类上限 500 条，超出写 `showing 500` 与 `N more not shown`。
 
 **明细按 8 KiB 分块，不要一行一条**：logger 每秒最多 20 行，逐行会被丢弃。
 
@@ -42,7 +42,7 @@
 | 卡片引用不存在的会话 | 原样保留                               | 检查修复：移除引用           |
 | 看板不存在的会话     | 原样保留                               | 历史页按天管理：重新分配看板 |
 
-弹窗（`ImportReportDialog`）固定显示三组、七行结果（需要检查并修复数据 / 零散番茄，可前往看板页面管理 / 其它状态），计数为 0 也显示；「需要检查并修复数据」依次为卡片不在任何列表、移动记录指向不存在的卡片、卡片引用了不存在的番茄、已挂卡但看板无效的番茄；「其它状态」只保留已自动放回的卡片。其余六项使用 `<现状>：<数量>`，未挂卡的番茄在 0 时为 `未挂卡的番茄：0`，大于 0 时显示 `未挂卡的番茄：` 并在下面用无序列表逐行列出 `<看板名>：<数量>`。只有七项计数任一 > 0 才打开，全部为 0 时只弹成功 toast，标题按导入/合并区分。明细看 `data.log`，按钮可打开日志或直接进入数据检查。新合并流程不再自动放回卡片，`rehomed` 保留字段只为兼容旧报告结构，弹窗仍固定显示「已自动放回的卡片」。
+弹窗（`ImportReportDialog`）固定显示三组（需要检查并修复数据 / 零散番茄，可前往看板页面管理 / 其它状态），计数为 0 也显示顶层条目；「需要检查并修复数据」是树状分组，计数格式统一为 `<标题>：<数量>`（英文 `label: n`）：卡片不在任何列表（大于 0 时展开子项「来自已删除的看板 / 列表」「不属于任何列表」）、没有看板引用的列表、移动记录指向不存在的卡片或列表、无效或重复的引用（三类悬空引用条目数合计）、已挂卡但看板无效的番茄（大于 0 时展开子项「可自动修复」「需先处理卡片」）、应用时长与总时长不一致的番茄。未挂卡的番茄在 0 时为 `未挂卡的番茄：0`，大于 0 时显示 `未挂卡的番茄：` 并在下面用无序列表逐行列出 `<看板名>：<数量>`。任一项计数（含新增的列表、悬空引用三类、看板无效两子项、应用时长）大于 0 才打开，全部为 0 时只弹成功 toast，标题按导入/合并区分。明细看 `data.log`，按钮可打开日志或直接进入数据检查。新合并流程不再自动放回卡片，`rehomed` 保留字段只为兼容旧报告结构，弹窗仍固定显示「已自动放回的卡片」。
 
 拒绝路径的对话框只展示前 20 条（`ValidationResult.issues`），并提供一个 **Open Log Folder** 按钮。
 

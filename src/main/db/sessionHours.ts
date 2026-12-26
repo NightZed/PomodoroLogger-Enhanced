@@ -1,29 +1,19 @@
 import { DBs, loadDBs, runInTransaction } from './index';
 import type { SqliteRepository } from './repository';
 import { normalizeAppHours } from '../../shared/normalizeAppHours';
-import type {
-    RecalibrateSessionHoursOptions,
-    RecalibrateSessionHoursResult,
-    SessionHourEntry,
-    SessionHourGroup,
-    SessionHoursReport,
+import {
+    classifyAppHours,
+    type RecalibrateSessionHoursOptions,
+    type RecalibrateSessionHoursResult,
+    type SessionHourEntry,
+    type SessionHourGroup,
+    type SessionHoursReport,
 } from '../../shared/sessionHours';
 import type { PomodoroRecord } from '../../renderer/monitor/type';
 import { log } from '../log';
 
 /** Entries each group previews. The dialog is a preview, not a table. */
 const PREVIEW_LIMIT = 10;
-
-/**
- * The smallest difference worth reporting, in hours.
- *
- * This has to be at least one `roundHours` grid step (1e-6 h = 3.6 ms),
- * because the calibration writes every value back through `roundHours`:
- * after a rewrite each session can still be off by half a step, and a
- * tighter threshold would count all of them again -- the "calibrate, reopen,
- * still 3,313 sessions and four seconds" loop.
- */
-const EPSILON_HOURS = 1e-6;
 
 /**
  * Rows read per page.
@@ -79,10 +69,8 @@ async function collectGroups(): Promise<Grouped> {
         for (const row of DBs.sessionDB.appHoursSync(SCAN_BATCH, offset)) {
             const sessionHours = row.spentTimeInHour ?? 0;
             const appHours = row.appHours ?? 0;
-            if (!Number.isFinite(sessionHours) || sessionHours <= 0) {
-                continue;
-            }
-            if (!Number.isFinite(appHours)) {
+            const state = classifyAppHours(sessionHours, appHours);
+            if (state === 'ok') {
                 continue;
             }
 
@@ -91,16 +79,17 @@ async function collectGroups(): Promise<Grouped> {
                 startTime: row.startTime ?? 0,
                 sessionHours,
                 appHours,
-                deltaSeconds: (appHours - sessionHours) * 3600,
+                deltaSeconds:
+                    state === 'missing' ? sessionHours * 3600 : (appHours - sessionHours) * 3600,
             };
 
-            if (appHours <= EPSILON_HOURS) {
+            if (state === 'missing') {
                 // No breakdown at all: report the whole session as unattributed
                 // instead of a negative difference with nothing to compare.
-                groups.missing.push({ ...entry, deltaSeconds: sessionHours * 3600 });
-            } else if (entry.deltaSeconds > EPSILON_HOURS * 3600) {
+                groups.missing.push(entry);
+            } else if (state === 'over') {
                 groups.over.push(entry);
-            } else if (entry.deltaSeconds < -EPSILON_HOURS * 3600) {
+            } else {
                 groups.under.push(entry);
             }
         }

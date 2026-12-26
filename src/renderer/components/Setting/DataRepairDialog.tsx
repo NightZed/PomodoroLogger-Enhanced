@@ -201,6 +201,8 @@ const SelectedCount = styled.span`
 
 const cardKey = (id: string): string => `card:${id}`;
 const refKey = (issue: DanglingRefIssue): string => `ref:${issue.kind}:${issue.ownerId}`;
+const danglingEntryCount = (issues: readonly DanglingRefIssue[]): number =>
+    issues.reduce((total, issue) => total + issue.count, 0);
 const boardSessionKey = (id: string): string => `boardSession:${id}`;
 const MOVES_KEY = 'moves';
 
@@ -515,7 +517,9 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
         report.dangling
             .filter((issue) => issue.kind === kind && selected.has(refKey(issue)))
             .map((issue) => issue.ownerId);
-    const selectedRefCount = danglingKeys.filter((key) => selected.has(key)).length;
+    const selectedRefCount = danglingEntryCount(
+        report.dangling.filter((issue) => selected.has(refKey(issue)))
+    );
     const selectedBoardSessionIds = boardSessionKeys
         .filter((key) => selected.has(key))
         .map((key) => key.slice('boardSession:'.length));
@@ -788,13 +792,14 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                     {report.dangling.length > 0 ? (
                         <>
                             {groupHeader(
-                                t('dataRepair.dangling', report.dangling.length),
+                                t('dataRepair.dangling', danglingEntryCount(report.dangling)),
                                 danglingKeys
                             )}
                             <Note>{t('dataRepair.danglingNote')}</Note>
                             {visibleRows('dangling', report.dangling).map((issue) => (
                                 <Row key={refKey(issue)}>
                                     <Checkbox
+                                        aria-label={refText(issue, t)}
                                         checked={selected.has(refKey(issue))}
                                         onChange={() => toggle(refKey(issue))}
                                     />

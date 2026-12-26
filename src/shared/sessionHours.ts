@@ -63,3 +63,53 @@ export interface RecalibrateSessionHoursResult {
     /** Sessions that matched but had nothing to scale (already equal). */
     skipped: number;
 }
+
+/**
+ * The smallest difference worth reporting, in hours.
+ *
+ * This has to be at least one `roundHours` grid step (1e-6 h = 3.6 ms),
+ * because the calibration writes every value back through `roundHours`:
+ * after a rewrite each session can still be off by half a step, and a
+ * tighter threshold would count all of them again.
+ */
+export const APP_HOURS_EPSILON = 1e-6;
+
+export type AppHoursState = 'ok' | 'over' | 'under' | 'missing';
+
+/** Sum of a session's per-app hours; missing or non-numeric entries count as zero. */
+export function sumAppHours(
+    apps: { [appName: string]: { spentTimeInHour?: number } } | undefined
+): number {
+    let total = 0;
+    for (const app of Object.values(apps ?? {})) {
+        const value = app.spentTimeInHour;
+        if (typeof value === 'number' && Number.isFinite(value)) {
+            total += value;
+        }
+    }
+    return total;
+}
+
+/**
+ * Places one session in the calibration buckets, shared by the calibration
+ * scan and the import report so both agree on what counts as a mismatch.
+ */
+export function classifyAppHours(sessionHours: number, appHours: number): AppHoursState {
+    if (!Number.isFinite(sessionHours) || sessionHours <= 0) {
+        return 'ok';
+    }
+    if (!Number.isFinite(appHours)) {
+        return 'ok';
+    }
+    if (appHours <= APP_HOURS_EPSILON) {
+        return 'missing';
+    }
+    const deltaSeconds = (appHours - sessionHours) * 3600;
+    if (deltaSeconds > APP_HOURS_EPSILON * 3600) {
+        return 'over';
+    }
+    if (deltaSeconds < -APP_HOURS_EPSILON * 3600) {
+        return 'under';
+    }
+    return 'ok';
+}

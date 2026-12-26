@@ -1,6 +1,9 @@
-import type { Card, KanbanBoard, MoveInfo } from '../../renderer/components/Kanban/type';
+import type { CardIssue, DanglingRefIssue } from '../dataRepair';
+import type { DetachedCardIssue } from '../dataIssues';
+import { analyzeDataIssues } from '../dataIssues';
 import type { PomodoroRecord } from '../../renderer/monitor/type';
 import type { SourceData } from '../dataMerger/dataMerger';
+import { classifyAppHours, sumAppHours } from '../sessionHours';
 import { MAX_RECORDED_ISSUES } from './validate';
 
 /**
@@ -11,19 +14,29 @@ import { MAX_RECORDED_ISSUES } from './validate';
  * endpoint is gone and a card naming a dead session all reach the database
  * unchanged. This module reports them; the data check cleans them up. Counting
  * here, on the merge result, is what makes the numbers agree with what the
- * check will find a minute later.
+ * check will find a minute later -- both sides call `analyzeDataIssues`.
  */
 export interface ImportSummaryCounts {
-    /** Cards no live list names, including those an orphan list still names. */
-    cardsOutsideLists: number;
+    /** Cards an orphan list still names (deleted boards / lists). */
+    detachedCards: number;
+    /** Cards no live list names at all. */
+    orphanCards: number;
+    /** Lists no board references. */
+    orphanLists: number;
     deadMoves: number;
-    danglingSessions: number;
+    /** Entries (dead ids plus duplicates) dropped from each owner array kind. */
+    danglingBoardLists: number;
+    danglingListCards: number;
+    danglingCardSessions: number;
     /** Sessions without a card whose `boardId` is missing or names a dead board. */
     boardless: number;
     /** Sessions without a card whose `boardId` names a live board. */
     unassigned: number;
-    /** Sessions a card still counts, but whose `boardId` is missing or dead. */
-    invalidBoard: number;
+    /** Sessions a card still counts whose `boardId` is missing or dead. */
+    invalidBoardFixable: number;
+    invalidBoardBlocked: number;
+    /** Sessions whose app-hours breakdown no longer matches their own total. */
+    appHoursMismatch: number;
     /** Cards the merge put back into a list based on a move record. */
     rehomed: number;
 }
@@ -51,143 +64,56 @@ export interface ImportLogGroup {
 /** Lets the main process format times with the logger's local-offset format. */
 export type FormatImportTime = (time: number) => string;
 
-interface CardOutsideList {
-    card: Card;
-    state: 'orphan' | 'detached';
-    listTitle?: string;
-}
-
-interface DanglingSession {
-    card: Card;
-    sessionId: string;
+interface AppHoursIssue {
+    record: PomodoroRecord;
+    appHours: number;
+    state: 'over' | 'under';
 }
 
 interface ImportDetails {
-    cardsOutsideLists: CardOutsideList[];
-    deadMoves: MoveInfo[];
-    danglingSessions: DanglingSession[];
-    boardless: PomodoroRecord[];
-    unassigned: PomodoroRecord[];
-    invalidBoard: PomodoroRecord[];
+    issues: ReturnType<typeof analyzeDataIssues<PomodoroRecord>>;
+    appHours: AppHoursIssue[];
 }
 
-const listIdsOf = (boards: KanbanBoard[]): Set<string> => {
-    const referenced = new Set<string>();
-    for (const board of boards) {
-        for (const listId of board.lists ?? []) {
-            referenced.add(listId);
-        }
-    }
-    return referenced;
-};
-
-/**
- * The same rules the data check uses:
- * - "live list" means some board names it; a card only an orphan list names is
- *   already outside the visible board tree, so it counts as outside a list.
- * - a dangling session is only reported for cards that are inside a live list;
- *   the same dead id on an orphan card is handled when that card is restored
- *   or deleted.
- */
-const collect = (merged: SourceData): ImportDetails => {
-    const cards = Object.values(merged.cards ?? {});
-    const lists = Object.values(merged.lists ?? {});
-    const boards = Object.values(merged.boards ?? {});
-    const records = merged.records ?? [];
-    const moves = merged.move ?? [];
-
-    const referencedListIds = listIdsOf(boards);
-    const liveLists = lists.filter((list) => referencedListIds.has(list._id));
-    const orphanLists = lists.filter((list) => !referencedListIds.has(list._id));
-
-    const liveCardIds = new Set<string>();
-    for (const list of liveLists) {
-        for (const cardId of list.cards ?? []) {
-            liveCardIds.add(cardId);
-        }
-    }
-
-    const orphanListOf = new Map<string, string>();
-    for (const list of orphanLists) {
-        for (const cardId of list.cards ?? []) {
-            if (!orphanListOf.has(cardId)) {
-                orphanListOf.set(cardId, list.title);
-            }
-        }
-    }
-
-    const cardsOutsideLists: CardOutsideList[] = cards
-        .filter((card) => !liveCardIds.has(card._id))
-        .map((card) => {
-            const listTitle = orphanListOf.get(card._id);
-            return listTitle === undefined
-                ? { card, state: 'orphan' as const }
-                : { card, state: 'detached' as const, listTitle };
-        });
-
-    const cardIds = new Set(cards.map((card) => card._id));
-    const listIds = new Set(lists.map((list) => list._id));
-    const deadMoves = moves.filter(
-        (move) =>
-            !cardIds.has(move.cardId) ||
-            !listIds.has(move.fromListId) ||
-            !listIds.has(move.toListId)
-    );
-
-    const recordIds = new Set(records.map((record) => record._id));
-    const danglingSessions: DanglingSession[] = [];
-    for (const card of cards) {
-        if (!liveCardIds.has(card._id)) {
-            continue;
-        }
-        for (const sessionId of card.sessionIds ?? []) {
-            if (!recordIds.has(sessionId)) {
-                danglingSessions.push({ card, sessionId });
-            }
-        }
-    }
-
-    // Same test as `aggPomodoro`: an empty `boardId` is falsy and lands in the
-    // sentinel bucket; a board id that exists but has no name is not Unknown board.
-    const boardless: PomodoroRecord[] = [];
-    const unassigned: PomodoroRecord[] = [];
-    const invalidBoard: PomodoroRecord[] = [];
-    const assignedSessions = new Set<string>();
-    for (const card of cards) {
-        for (const sessionId of card.sessionIds ?? []) {
-            assignedSessions.add(sessionId);
-        }
-    }
+const collectAppHours = (records: readonly PomodoroRecord[]): AppHoursIssue[] => {
+    const issues: AppHoursIssue[] = [];
     for (const record of records) {
-        const assigned = assignedSessions.has(record._id);
-        if (!record.boardId || merged.boards?.[record.boardId] === undefined) {
-            if (assigned) {
-                invalidBoard.push(record);
-            } else {
-                boardless.push(record);
-            }
-        } else if (!assigned) {
-            unassigned.push(record);
+        const appHours = sumAppHours(record.apps);
+        const state = classifyAppHours(record.spentTimeInHour, appHours);
+        if (state === 'over' || state === 'under') {
+            issues.push({ record, appHours, state });
         }
     }
-
-    return {
-        cardsOutsideLists,
-        deadMoves,
-        danglingSessions,
-        boardless,
-        unassigned,
-        invalidBoard,
-    };
+    return issues;
 };
+
+const collect = (merged: SourceData): ImportDetails => {
+    const records = merged.records ?? [];
+    const issues = analyzeDataIssues<PomodoroRecord>({
+        boards: Object.values(merged.boards ?? {}),
+        lists: Object.values(merged.lists ?? {}),
+        cards: Object.values(merged.cards ?? {}),
+        moves: merged.move ?? [],
+        sessions: records,
+    });
+    return { issues, appHours: collectAppHours(records) };
+};
+
+const danglingEntries = (
+    dangling: readonly DanglingRefIssue[],
+    kind: DanglingRefIssue['kind']
+): number =>
+    dangling
+        .filter((issue) => issue.kind === kind)
+        .reduce((total, issue) => total + issue.count, 0);
 
 export function analyzeImport(
     merged: SourceData,
     rehomed: { cardId: string; listId: string }[]
 ): ImportSummary {
-    const details = collect(merged);
+    const { issues, appHours } = collect(merged);
     const byBoard = new Map<string, number>();
-    for (const record of details.unassigned) {
+    for (const record of issues.unassigned) {
         if (record.boardId) {
             byBoard.set(record.boardId, (byBoard.get(record.boardId) ?? 0) + 1);
         }
@@ -208,12 +134,18 @@ export function analyzeImport(
         });
     return {
         counts: {
-            cardsOutsideLists: details.cardsOutsideLists.length,
-            deadMoves: details.deadMoves.length,
-            danglingSessions: details.danglingSessions.length,
-            boardless: details.boardless.length,
-            unassigned: details.unassigned.length,
-            invalidBoard: details.invalidBoard.length,
+            detachedCards: issues.detachedCards.length,
+            orphanCards: issues.orphanCards.length,
+            orphanLists: issues.orphanLists.length,
+            deadMoves: issues.deadMoves.length,
+            danglingBoardLists: danglingEntries(issues.dangling, 'boardLists'),
+            danglingListCards: danglingEntries(issues.dangling, 'listCards'),
+            danglingCardSessions: danglingEntries(issues.dangling, 'cardSessions'),
+            boardless: issues.boardless.length,
+            unassigned: issues.unassigned.length,
+            invalidBoardFixable: issues.invalidBoardSessions.fixable.length,
+            invalidBoardBlocked: issues.invalidBoardSessions.blocked.length,
+            appHoursMismatch: appHours.length,
             rehomed: rehomed.length,
         },
         unassignedBoards,
@@ -221,7 +153,7 @@ export function analyzeImport(
 }
 
 const hours = (value: number | undefined): string => `${(value ?? 0).toFixed(2)}h`;
-const titleOf = (card: Card | undefined): string => `title=${JSON.stringify(card?.title ?? '')}`;
+const titleOf = (title: string | undefined): string => `title=${JSON.stringify(title ?? '')}`;
 const appCount = (record: PomodoroRecord): number => Object.keys(record.apps ?? {}).length;
 
 const cap = <T>(items: T[]): { shown: T[]; more: number } => ({
@@ -240,136 +172,190 @@ const sessionLine = (record: PomodoroRecord, formatTime: FormatImportTime): stri
     ` start=${formatTime(record.startTime)} ` +
     `spent=${hours(record.spentTimeInHour)} apps=${appCount(record)}`;
 
-const pushSessionGroup = (
+const pushGroup = <T>(
     groups: ImportLogGroup[],
     label: string,
     field: string,
-    records: PomodoroRecord[],
-    formatTime: FormatImportTime
+    items: readonly T[],
+    lineOf: (item: T) => string
 ): void => {
-    if (records.length === 0) {
+    if (items.length === 0) {
         return;
     }
-    const capped = cap(records);
+    const capped = cap([...items]);
     groups.push({
-        title: heading(label, field, records.length, capped.shown.length),
-        lines: capped.shown.map((record) => sessionLine(record, formatTime)),
+        title: heading(label, field, items.length, capped.shown.length),
+        lines: capped.shown.map(lineOf),
         more: capped.more,
     });
 };
 
+const cardLine = (card: CardIssue): string =>
+    `card=${card._id} ${titleOf(card.title)} ` +
+    `spent=${hours(card.spentHours)} sessions=${card.sessionCount}`;
+
+const detachedCardLine = (card: DetachedCardIssue): string =>
+    `${cardLine(card)} list=${card.listId} listTitle=${JSON.stringify(card.listTitle)}`;
+
+const danglingLine = (
+    issue: DanglingRefIssue,
+    id: string,
+    times: number,
+    target: string
+): string => {
+    const owner =
+        issue.kind === 'boardLists'
+            ? `board=${issue.ownerId} name=${JSON.stringify(issue.ownerTitle)}`
+            : issue.kind === 'listCards'
+              ? `list=${issue.ownerId} title=${JSON.stringify(issue.ownerTitle)}`
+              : `card=${issue.ownerId} title=${JSON.stringify(issue.ownerTitle)}`;
+    return `${owner} ${target}=${id}${times > 1 ? ` times=${times}` : ''}`;
+};
+
 /**
- * The detail blocks written to `data.log` after a merge.
+ * The detail blocks written to `data.log` after an import.
  *
- * Every line carries only fields that exist: a dangling session has no row
- * left, so it has no start time or duration to print -- only the card it was
- * credited to and the id that no longer resolves.
+ * Every line carries only fields that exist: a dangling id has no row left, so
+ * it has no start time or duration to print -- only the owner it was found on
+ * and the id that no longer resolves.
  */
 export function buildImportLogGroups(
     merged: SourceData,
     rehomed: { cardId: string; listId: string }[],
     formatTime: FormatImportTime
 ): ImportLogGroup[] {
-    const details = collect(merged);
+    const { issues, appHours } = collect(merged);
     const groups: ImportLogGroup[] = [];
+    const records = merged.records ?? [];
+    const recordById = new Map(records.map((record) => [record._id, record]));
 
-    const outside = cap(details.cardsOutsideLists);
-    if (details.cardsOutsideLists.length > 0) {
-        groups.push({
-            title: heading(
-                'cards outside every live list',
-                'cardsOutsideLists',
-                details.cardsOutsideLists.length,
-                outside.shown.length
-            ),
-            lines: outside.shown.map(({ card, state, listTitle }) => {
-                const sessions = new Set(card.sessionIds ?? []).size;
-                return (
-                    `card=${card._id} ${titleOf(card)} ` +
-                    `spent=${hours(card.spentTimeInHour?.actual)} sessions=${sessions} ` +
-                    `state=${state}` +
-                    (listTitle === undefined ? '' : ` list=${JSON.stringify(listTitle)}`)
-                );
-            }),
-            more: outside.more,
-        });
-    }
+    pushGroup(
+        groups,
+        'cards from deleted boards or lists',
+        'detachedCards',
+        issues.detachedCards,
+        detachedCardLine
+    );
+    pushGroup(groups, 'cards outside every list', 'orphanCards', issues.orphanCards, cardLine);
+    pushGroup(
+        groups,
+        'lists not referenced by any board',
+        'orphanLists',
+        issues.orphanLists,
+        (list) => `list=${list._id} title=${JSON.stringify(list.title)}`
+    );
+    pushGroup(
+        groups,
+        'move records naming missing cards or lists',
+        'deadMoves',
+        issues.deadMoves,
+        (move) => {
+            const card = merged.cards?.[move.cardId];
+            return (
+                `card=${move.cardId}` +
+                (card === undefined ? '' : ` ${titleOf(card.title)}`) +
+                ` from=${move.fromListId} to=${move.toListId} time=${formatTime(move.time ?? 0)}`
+            );
+        }
+    );
 
-    const moves = cap(details.deadMoves);
-    if (details.deadMoves.length > 0) {
-        groups.push({
-            title: heading(
-                'move records naming missing cards or lists',
-                'deadMoves',
-                details.deadMoves.length,
-                moves.shown.length
-            ),
-            lines: moves.shown.map((move) => {
-                const card = merged.cards?.[move.cardId];
-                return (
-                    `card=${move.cardId}` +
-                    (card === undefined ? '' : ` ${titleOf(card)}`) +
-                    ` from=${move.fromListId} to=${move.toListId} time=${formatTime(move.time)}`
-                );
-            }),
-            more: moves.more,
-        });
-    }
+    const pushDangling = (
+        kind: DanglingRefIssue['kind'],
+        label: string,
+        field: string,
+        target: string
+    ): void => {
+        const ownerIssues = issues.dangling.filter((issue) => issue.kind === kind);
+        const entries = ownerIssues.reduce((total, issue) => total + issue.count, 0);
+        if (entries === 0) {
+            return;
+        }
+        const lines = ownerIssues.flatMap((issue) =>
+            issue.ids.map((entry) => danglingLine(issue, entry.id, entry.times, target))
+        );
+        const capped = cap(lines);
+        const title =
+            lines.length > capped.shown.length
+                ? `${label} (${field}=${entries}, showing ${capped.shown.length})`
+                : `${label} (${field}=${entries})`;
+        groups.push({ title, lines: capped.shown, more: capped.more });
+    };
+    pushDangling('boardLists', 'boards naming missing lists', 'danglingBoardLists', 'list');
+    pushDangling('listCards', 'lists naming missing cards', 'danglingListCards', 'card');
+    pushDangling(
+        'cardSessions',
+        'cards naming missing pomodoros',
+        'danglingCardSessions',
+        'session'
+    );
 
-    const dangling = cap(details.danglingSessions);
-    if (details.danglingSessions.length > 0) {
-        groups.push({
-            title: heading(
-                'cards naming pomodoros that do not exist',
-                'danglingSessions',
-                details.danglingSessions.length,
-                dangling.shown.length
-            ),
-            lines: dangling.shown.map(
-                ({ card, sessionId }) => `card=${card._id} ${titleOf(card)} session=${sessionId}`
-            ),
-            more: dangling.more,
-        });
-    }
-
-    pushSessionGroup(
+    pushGroup(
         groups,
         'pomodoros without a card or a valid board',
         'boardless',
-        details.boardless,
-        formatTime
+        issues.boardless,
+        (record) => sessionLine(record, formatTime)
     );
-    pushSessionGroup(
+    pushGroup(
         groups,
         'pomodoros on a valid board but not on any card',
         'unassigned',
-        details.unassigned,
-        formatTime
-    );
-    pushSessionGroup(
-        groups,
-        'pomodoros on a card whose board is missing or deleted',
-        'invalidBoard',
-        details.invalidBoard,
-        formatTime
+        issues.unassigned,
+        (record) => sessionLine(record, formatTime)
     );
 
-    const rehomedGroup = cap(rehomed);
-    if (rehomed.length > 0) {
-        groups.push({
-            title: heading(
-                'cards put back into a list by move records',
-                'rehomed',
-                rehomed.length,
-                rehomedGroup.shown.length
-            ),
-            lines: rehomedGroup.shown.map(({ cardId, listId }) => {
-                const card = merged.cards?.[cardId];
-                return `card=${cardId} ${titleOf(card)} list=${listId} by=move`;
-            }),
-            more: rehomedGroup.more,
-        });
-    }
+    const sessionByIdLine = (sessionId: string, startTime: number, suffix: string): string => {
+        const record = recordById.get(sessionId);
+        return record === undefined
+            ? `session=${sessionId} start=${formatTime(startTime)} ${suffix}`
+            : `${sessionLine(record, formatTime)} ${suffix}`;
+    };
+
+    const { fixable, blocked } = issues.invalidBoardSessions;
+    pushGroup(
+        groups,
+        'pomodoros on a card with an invalid board, fixable automatically',
+        'invalidBoardFixable',
+        fixable,
+        (session) =>
+            sessionByIdLine(
+                session._id,
+                session.startTime,
+                `target=${session.boardId} name=${JSON.stringify(session.boardName)}`
+            )
+    );
+    pushGroup(
+        groups,
+        'pomodoros on a card with an invalid board, blocked by their cards',
+        'invalidBoardBlocked',
+        blocked,
+        (session) =>
+            sessionByIdLine(
+                session._id,
+                session.startTime,
+                `cards=${session.cards.map((card) => card._id).join(',')} reason=${session.reason}`
+            )
+    );
+
+    pushGroup(
+        groups,
+        'pomodoros whose app hours do not match their total',
+        'appHoursMismatch',
+        appHours,
+        (entry) =>
+            `${sessionLine(entry.record, formatTime)} appHours=${hours(entry.appHours)} state=${entry.state}`
+    );
+
+    pushGroup(
+        groups,
+        'cards put back into a list by move records',
+        'rehomed',
+        rehomed,
+        ({ cardId, listId }) => {
+            const card = merged.cards?.[cardId];
+            return `card=${cardId} ${titleOf(card?.title)} list=${listId} by=move`;
+        }
+    );
 
     return groups;
 }

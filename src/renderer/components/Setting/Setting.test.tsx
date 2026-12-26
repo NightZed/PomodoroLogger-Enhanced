@@ -78,6 +78,7 @@ import { App as AntdApp } from 'antd';
 import { Setting } from './Setting';
 import { FeedbackContextBridge } from '../feedback/Feedback';
 import type { ExportResult, ImportResult, PreviewMergeResult } from '../../../main/ipc/type';
+import type { ImportSummary } from '../../../shared/dataTransfer/importSummary';
 
 const exportData = jest.fn<Promise<ExportResult>, []>();
 const openDataDir = jest.fn<Promise<void>, []>();
@@ -620,16 +621,22 @@ describe('import of a file that cannot be used', () => {
 
 describe('import of a usable file', () => {
     const summary = (
-        over: Partial<Record<string, number>> = {},
-        unassignedBoards: { boardId: string; boardName: string; count: number }[] = []
-    ) => ({
+        over: Partial<ImportSummary['counts']> = {},
+        unassignedBoards: ImportSummary['unassignedBoards'] = []
+    ): ImportSummary => ({
         counts: {
-            cardsOutsideLists: 0,
+            detachedCards: 0,
+            orphanCards: 0,
+            orphanLists: 0,
             deadMoves: 0,
-            danglingSessions: 0,
+            danglingBoardLists: 0,
+            danglingListCards: 0,
+            danglingCardSessions: 0,
             unassigned: 0,
             boardless: 0,
-            invalidBoard: 0,
+            invalidBoardFixable: 0,
+            invalidBoardBlocked: 0,
+            appHoursMismatch: 0,
             rehomed: 0,
             ...over,
         },
@@ -655,7 +662,7 @@ describe('import of a usable file', () => {
     it('opens the report when the merge left something behind', async () => {
         importData.mockResolvedValue({
             status: 'imported',
-            summary: summary({ cardsOutsideLists: 12 }),
+            summary: summary({ detachedCards: 12 }),
             meta: {},
         });
         await mount();
@@ -679,9 +686,44 @@ describe('import of a usable file', () => {
             expected: ['Pomodoros without a board: 2'],
         },
         {
-            over: { invalidBoard: 2 },
+            over: { orphanCards: 1 },
+            boards: [],
+            expected: ['Cards not in any list: 1', 'Not in any list: 1'],
+        },
+        {
+            over: { orphanLists: 1 },
+            boards: [],
+            expected: ['Lists not referenced by any board: 1'],
+        },
+        {
+            over: { danglingBoardLists: 1 },
+            boards: [],
+            expected: ['Invalid or repeated references: 1'],
+        },
+        {
+            over: { danglingListCards: 1 },
+            boards: [],
+            expected: ['Invalid or repeated references: 1'],
+        },
+        {
+            over: { danglingCardSessions: 1 },
+            boards: [],
+            expected: ['Invalid or repeated references: 1'],
+        },
+        {
+            over: { invalidBoardBlocked: 2 },
             boards: [],
             expected: ['Pomodoros on a card with an invalid board: 2'],
+        },
+        {
+            over: { invalidBoardFixable: 1 },
+            boards: [],
+            expected: ['Pomodoros on a card with an invalid board: 1'],
+        },
+        {
+            over: { appHoursMismatch: 1 },
+            boards: [],
+            expected: ['Pomodoros whose app hours do not match their total: 1'],
         },
         {
             over: { rehomed: 2 },
@@ -742,16 +784,22 @@ describe('import of a usable file', () => {
 
 describe('replace import and guided merge', () => {
     const summary = (
-        over: Partial<Record<string, number>> = {},
-        unassignedBoards: { boardId: string; boardName: string; count: number }[] = []
-    ) => ({
+        over: Partial<ImportSummary['counts']> = {},
+        unassignedBoards: ImportSummary['unassignedBoards'] = []
+    ): ImportSummary => ({
         counts: {
-            cardsOutsideLists: 0,
+            detachedCards: 0,
+            orphanCards: 0,
+            orphanLists: 0,
             deadMoves: 0,
-            danglingSessions: 0,
+            danglingBoardLists: 0,
+            danglingListCards: 0,
+            danglingCardSessions: 0,
             unassigned: 0,
             boardless: 0,
-            invalidBoard: 0,
+            invalidBoardFixable: 0,
+            invalidBoardBlocked: 0,
+            appHoursMismatch: 0,
             rehomed: 0,
             ...over,
         },

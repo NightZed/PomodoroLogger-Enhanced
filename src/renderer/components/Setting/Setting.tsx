@@ -1297,12 +1297,18 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                 await reloadDataStore();
                 const { counts } = result.summary;
                 const hasResult =
-                    counts.cardsOutsideLists +
+                    counts.detachedCards +
+                        counts.orphanCards +
+                        counts.orphanLists +
                         counts.deadMoves +
-                        counts.danglingSessions +
+                        counts.danglingBoardLists +
+                        counts.danglingListCards +
+                        counts.danglingCardSessions +
                         counts.boardless +
                         counts.unassigned +
-                        counts.invalidBoard +
+                        counts.invalidBoardFixable +
+                        counts.invalidBoardBlocked +
+                        counts.appHoursMismatch +
                         counts.rehomed >
                     0;
                 if (hasResult) {

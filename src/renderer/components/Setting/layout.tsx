@@ -283,6 +283,7 @@ const LinkBody = styled.button`
     &:focus-visible {
         outline: 2px solid var(--pl-primary);
         outline-offset: -2px;
+        border-radius: 6px;
     }
 `;
 

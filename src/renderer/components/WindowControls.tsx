@@ -43,6 +43,12 @@ const Controls = styled.div<{ $compact: boolean }>`
             background-color: var(--pl-bg-hover);
             color: var(--pl-text);
         }
+
+        /* The caption buttons sit on the window edges, where an outside ring
+           would be clipped by Main; draw the global ring inside the button. */
+        &[data-pressable]:focus-visible {
+            outline-offset: -2px;
+        }
     }
 
     button.win-close.is-hovered {
@@ -88,6 +94,7 @@ const WindowControls: FC<Props> = ({
         className:
             [extra, hovered === key ? 'is-hovered' : undefined].filter(Boolean).join(' ') ||
             undefined,
+        'data-pressable': true,
         onMouseEnter: () => setHovered(key),
         onMouseLeave: () => setHovered((current) => (current === key ? null : current)),
         // Restoring the window does not send mouseenter for the button the

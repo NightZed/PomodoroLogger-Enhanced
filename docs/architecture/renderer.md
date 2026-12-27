@@ -62,7 +62,9 @@
 
 标题栏里的页名是界面文字，不是正文：`TitleBar` 对 `.ant-tabs-nav` 关了 `user-select`，按住拖动不会选中页名。
 
-整页 tabpanel 也不画 antd 的焦点环（`AppTitleBar.tsx` 里的 `&& .ant-tabs-content:focus-visible { outline: none }`）。rc-tabs 把活动面板设成 `tabindex=0`，点页面空白就会聚焦这个从标题栏下方开始的满窗盒子，antd 的 3px 焦点环因此显示为横贯窗口的一条蓝带。面板本身不可操作、也不滚动（滚动都在各页面自己的容器里），环只指向一个非控件；页面内部的可聚焦元素照旧由 `GlobalStyle` 画环，所以这是「焦点必须可见」的唯一例外，不要再给这里补回 outline。
+整页 tabpanel 也不画 antd 的焦点环（`AppTitleBar.tsx` 里的 `&& .ant-tabs-content:focus-visible { outline: none }`），并且它不占 Tab 顺序：rc-tabs 默认给当前面板 `tabIndex=0`，`AppTitleBar` 在每次切页后把 `role="tabpanel"` 的 `tabIndex` 改回 `-1`，所以顺序 Tab 不会停在这个不可操作的盒子上；点页面空白仍会聚焦它，此时 `:focus-visible` 不匹配。面板本身不可操作、也不滚动（滚动都在各页面自己的容器里），环只指向一个非控件；页面内部的可聚焦元素照旧由 `GlobalStyle` 画环，所以这是「焦点必须可见」的唯一例外，不要再给这里补回 outline。
+
+标题栏的页签、窗口控制按钮和更新 chip 也必须显示焦点环：antd 页签的默认 outline 画在按钮外侧，会被 `.ant-tabs-nav-wrap` 的 `overflow: hidden` 裁掉，所以 `TitleBar` 改成内缩 2px 画在 `.ant-tabs-tab-btn` 上；原生 `<button>`（窗口控制、更新 chip）挂 `data-pressable` 走 `GlobalStyle` 的统一焦点环，窗口控制再把 `outline-offset` 改成 `-2px`，避免贴着窗口边缘被 `Main` 裁掉。
 
 ## 共享组件库
 
@@ -151,7 +153,7 @@ antd v6 会给 Modal 自动分配 `zIndexPopupBase + 100`，从另一个 Modal �
 
 输入控件的名称来自 `aria-label` 或关联的 `label`，`placeholder` 不算（输入后它就不见了）。不移动焦点的结果变化要让屏幕阅读器感知：空结果、加载完成用 `role="status"`，失败走 `alert`。
 
-焦点环由 `GlobalStyle` 统一提供（`data-pressable` 是它的挂点，`outline: 2px solid var(--pl-primary)`）。不要在组件里写 `outline: none` 而不留替代：为了去掉原生边框而关掉它时，用 `:focus-visible` 或 `:focus-within` 给一个可见替代，且颜色走主题变量——主题切换后焦点必须仍然看得见。
+焦点环由 `GlobalStyle` 统一提供（`data-pressable` 是它的挂点，`outline: 2px solid var(--pl-primary)`、`outline-offset: 2px`）；antd 按钮自带的 4px 浅色 outline 被 `GlobalStyle` 里同色同宽同偏移的规则覆盖，tabs 的页签环也改成同色同宽的内缩环。没有自身圆角的焦点控件通过零特异性的 `:where([data-pressable]:focus-visible)` 拿 4px 默认圆角，已有圆角的控件（胶囊、卡片、antd 按钮等）保持自己的圆角。不要在组件里写 `outline: none` 而不留替代：为了去掉原生边框而关掉它时，用 `:focus-visible` 或 `:focus-within` 给一个可见替代，且颜色走主题变量——主题切换后焦点必须仍然看得见。
 
 已知限制：`disabled` 元素不派发鼠标事件，`Hint` 不会出现，而原生 `title` 会。未分配面板里的链接按钮属于这种情况；按钮本身有可见文字，可以接受。
 

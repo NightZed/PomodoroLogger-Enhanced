@@ -655,6 +655,18 @@ export const GlobalStyle = createGlobalStyle`
         outline: 2px solid var(--pl-primary);
         outline-offset: 2px;
     }
+    /* Focusable controls without a radius of their own get a rounded ring.
+       Zero specificity so a component's own border-radius still wins. */
+    :where([data-pressable]:focus-visible) {
+        border-radius: 4px;
+    }
+    /* antd's Button draws its own 4px light outline; align it with the
+       pressable ring so every button shares one focus style. The button's
+       border-radius still shapes the ring. */
+    html[data-theme] .ant-btn.ant-btn:not(:disabled):focus-visible {
+        outline: 2px solid var(--pl-primary);
+        outline-offset: 2px;
+    }
 
     /* ---------- tooltip ---------- */
     /* Same surface as the treemap's tooltip (--pl-bg-elevated / --pl-text /

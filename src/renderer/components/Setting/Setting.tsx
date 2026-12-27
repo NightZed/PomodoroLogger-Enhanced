@@ -123,6 +123,11 @@ const ColorSwatch = styled.button<{ $color: string }>`
     background-color: ${(props) => props.$color};
     background-image: none;
     cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--pl-primary);
+        outline-offset: 2px;
+    }
 `;
 
 /**

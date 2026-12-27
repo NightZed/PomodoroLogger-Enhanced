@@ -9,7 +9,7 @@
  * `Tabs` element through react-test-renderer.
  */
 import * as React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { APP_TABS, nextTabKey } from '../appTabs';
 import { tabType } from '../Timer/action';
 import { t } from '../../i18n';
@@ -20,29 +20,30 @@ import { reportAvailable, resetUpdateStatus } from '../updateStatus';
 // `window.api`.
 (window as any).api = { windowAction: jest.fn(), windowDrag: jest.fn() };
 
-const build = (
+const titleBar = (
     currentTab: tabType,
     onTabChange: (tab: tabType) => void,
     sessionEnding = false,
     maximized = false,
     compact = false
-) =>
-    render(
-        <AppTitleBar
-            currentTab={currentTab}
-            minimize={false}
-            compact={compact}
-            maximized={maximized}
-            sessionEnding={sessionEnding}
-            onTabChange={onTabChange}
-            timer={<div>timer page</div>}
-            kanban={<div>kanban page</div>}
-            history={<div>history page</div>}
-            setting={<div>setting page</div>}
-            alwaysOnTop={false}
-            onToggleAlwaysOnTop={() => undefined}
-        />
-    );
+) => (
+    <AppTitleBar
+        currentTab={currentTab}
+        minimize={false}
+        compact={compact}
+        maximized={maximized}
+        sessionEnding={sessionEnding}
+        onTabChange={onTabChange}
+        timer={<div>timer page</div>}
+        kanban={<div>kanban page</div>}
+        history={<div>history page</div>}
+        setting={<div>setting page</div>}
+        alwaysOnTop={false}
+        onToggleAlwaysOnTop={() => undefined}
+    />
+);
+
+const build = (...args: Parameters<typeof titleBar>) => render(titleBar(...args));
 
 const tabNodes = (container: HTMLElement) =>
     Array.from(container.querySelectorAll('[data-node-key]')) as HTMLElement[];
@@ -209,5 +210,17 @@ describe('AppTitleBar', () => {
 
         pointerUp(bar);
         expect(windowDrag).toHaveBeenLastCalledWith('end');
+    });
+
+    // Regression: rc-tabs gave the active panel tabIndex=0 while AppTitleBar
+    // suppressed its focus ring, so Tab stopped on an invisible box between
+    // the title bar and the page.
+    it('keeps the page panel out of the Tab order', async () => {
+        const view = build('timer', () => undefined);
+        const panels = () => view.getAllByRole('tabpanel', { hidden: true });
+        expect(panels().map((panel) => panel.tabIndex)).toEqual([-1]);
+
+        view.rerender(titleBar('kanban', () => undefined));
+        await waitFor(() => expect(panels().map((panel) => panel.tabIndex)).toEqual([-1, -1]));
     });
 });

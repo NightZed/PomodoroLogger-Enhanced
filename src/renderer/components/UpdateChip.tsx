@@ -171,6 +171,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
                 >
                     <Chip
                         type="button"
+                        data-pressable
                         $compact={compact}
                         aria-label={chip.ariaAvailable(status.info.version)}
                         onClick={openUpdateDialog}
@@ -194,6 +195,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
                 <Hint label={chip.hintDownloaded} kind="live">
                     <Chip
                         type="button"
+                        data-pressable
                         $compact={compact}
                         aria-label={chip.ariaDownloaded(status.info.version)}
                         onClick={openInstallConfirm}
@@ -223,6 +225,7 @@ export const UpdateChip: React.FC<UpdateChipProps> = ({ compact }) => {
             >
                 <Chip
                     type="button"
+                    data-pressable
                     $compact={compact}
                     $error
                     aria-label={

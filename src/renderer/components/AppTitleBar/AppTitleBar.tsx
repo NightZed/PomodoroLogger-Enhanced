@@ -54,15 +54,26 @@ const TitleBar = styled.div<{
     }
 
     /* The active tab panel is the whole page and starts right under the title
-       bar. rc-tabs makes it focusable (tabindex=0), so a click on any blank
-       spot focuses that box, and antd then paints its 3px focus ring around
-       it -- which reads as a blue band across the window under the title bar.
-       The panel is not an operable control and does not scroll (each page
-       scrolls its own surfaces), so the ring points at nothing; every control
-       inside the page keeps the focus ring from GlobalStyle. Doubling the
-       class (&&) outranks antd's generated :focus-visible rule. */
+       bar. Clicking a blank spot focuses that box, and antd then paints its
+       3px focus ring around it -- which reads as a blue band across the window
+       under the title bar. The panel is not an operable control and does not
+       scroll (each page scrolls its own surfaces), so the ring points at
+       nothing; the effect below also takes it out of the Tab order. Every
+       control inside the page keeps the focus ring from GlobalStyle. Doubling
+       the class (&&) outranks antd's generated :focus-visible rule. */
     && .ant-tabs-content:focus-visible {
         outline: none;
+    }
+
+    /* The page tab fills the title bar height, so antd's focus outline (drawn
+       outside the tab button) is clipped by the scrolling nav wrap. Draw the
+       same ring inside the tab button instead. Target the tab role directly:
+       rc-tabs only adds its focus class after keyboard focus, and its mouse
+       state can stick after a press released outside the tab. */
+    && .ant-tabs-nav .ant-tabs-tab [role='tab']:focus-visible {
+        outline: 2px solid var(--pl-primary);
+        outline-offset: -2px;
+        border-radius: 4px;
     }
 
     /* The bar paints no surface of its own. The window background layer draws
@@ -242,6 +253,37 @@ const AppTitleBar: React.FC<Props> = ({
     onToggleAlwaysOnTop,
 }) => {
     const { t } = useI18n();
+    const rootRef = React.useRef<HTMLDivElement>(null);
+
+    React.useEffect(() => {
+        const root = rootRef.current;
+        if (!root) {
+            return;
+        }
+        // rc-tabs makes the active tab panel `tabIndex=0`. It is not an
+        // operable control (its focus ring is suppressed above), so leaving it
+        // in the sequential order made Tab stop on an invisible box between
+        // the title bar and the page. `-1` keeps click-to-focus but drops the
+        // Tab stop. Observe the subtree because rc-tabs applies the active
+        // pane a render after the prop change, and every page switch re-applies
+        // it to the newly active pane.
+        const dropTabStops = () => {
+            root.querySelectorAll<HTMLElement>('[role="tabpanel"]').forEach((panel) => {
+                if (panel.tabIndex !== -1) {
+                    panel.tabIndex = -1;
+                }
+            });
+        };
+        dropTabStops();
+        const observer = new MutationObserver(dropTabStops);
+        observer.observe(root, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['tabindex'],
+        });
+        return () => observer.disconnect();
+    }, []);
     /**
      * Pointer that started a drag on the bar, or null while none is running.
      * Only a press the native region did not take gets here (maximized window,
@@ -335,6 +377,7 @@ const AppTitleBar: React.FC<Props> = ({
 
     return (
         <TitleBar
+            ref={rootRef}
             $compact={compact}
             $maximized={maximized}
             $sessionEnding={sessionEnding}

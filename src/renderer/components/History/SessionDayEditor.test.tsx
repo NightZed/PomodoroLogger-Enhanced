@@ -146,7 +146,7 @@ describe('SessionDayEditor', () => {
         const view = renderEditor(records);
 
         // The dot is the clickable element, named by the session start time.
-        fireEvent.click(view.getByRole('img', { name: '09:00' }));
+        fireEvent.click(view.getByRole('button', { name: '09:00' }));
 
         expect(view.store.getState().chosenRecord).toBe(records[0]);
     });

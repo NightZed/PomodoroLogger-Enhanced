@@ -252,7 +252,7 @@ describe('UnassignedPanel', () => {
         const view = renderPanel(undefined, 2, { loadRecord });
 
         await act(async () => {
-            fireEvent.click(view.getByRole('img', { name: /^2026-11-11 09:00/ }));
+            fireEvent.click(view.getByRole('button', { name: /^2026-11-11 09:00/ }));
         });
 
         // The list row is only a summary, so the record has to be read back.

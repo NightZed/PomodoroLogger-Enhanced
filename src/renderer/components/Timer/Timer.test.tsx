@@ -331,6 +331,14 @@ const sessionFinds = () =>
         ([name, operation]) => name === 'sessionDB' && operation === 'find'
     ).length;
 
+/** The accessible name of a dot for a session starting at `startTime`. */
+const dotName = (startTime: number) => {
+    const date = new Date(startTime);
+    return [date.getHours(), date.getMinutes()]
+        .map((part) => String(part).padStart(2, '0'))
+        .join(':');
+};
+
 /** Lets the confirmation debounce run and flushes its awaits. */
 const confirmFromMiniStrip = async (button: HTMLElement) => {
     await act(async () => {
@@ -1105,39 +1113,51 @@ describe('Timer page', () => {
     });
 
     it('re-reads today sessions when the data reload token changes', async () => {
-        await insertSession();
+        const base = Date.now();
+        const first = base + 60_000;
+        const second = base + 120_000;
+        await insertSession({ startTime: first });
         const view = await renderTimer();
-        expect(view.getAllByRole('img', { name: /^\d{2}:\d{2}$/ })).toHaveLength(1);
+        expect(view.getByRole('button', { name: dotName(first) })).toBeTruthy();
 
         // Import and "delete all" bump the token instead of restarting; the
         // page is permanently mounted, so this is the only signal it gets.
-        await insertSession({ startTime: Date.now() + 1000 });
+        await insertSession({ startTime: second });
         const next = {
             ...view.props,
             timer: { ...view.props.timer, sessionReloadToken: 1 },
         };
         await rerenderTimer(view, next);
 
-        expect(view.getAllByRole('img', { name: /^\d{2}:\d{2}$/ })).toHaveLength(2);
+        expect(view.getByRole('button', { name: dotName(first) })).toBeTruthy();
+        expect(view.getByRole('button', { name: dotName(second) })).toBeTruthy();
     });
 
     it('draws one dot per pomodoro of the day', async () => {
-        await insertSession({ startTime: Date.now() + 1000 });
-        await insertSession({ startTime: Date.now() + 2000 });
+        const base = Date.now();
+        const first = base + 60_000;
+        const second = base + 120_000;
+        await insertSession({ startTime: first });
+        await insertSession({ startTime: second });
 
         const view = await renderTimer();
 
-        // The dot row is the page's only `img` per session; each dot's hint
-        // label is the session's start time.
-        expect(view.getAllByRole('img', { name: /^\d{2}:\d{2}$/ })).toHaveLength(2);
+        // Each dot's accessible name is its session's start time; getByRole
+        // also fails if a name matches more than one dot.
+        expect(view.getByRole('button', { name: dotName(first) })).toBeTruthy();
+        expect(view.getByRole('button', { name: dotName(second) })).toBeTruthy();
     });
 
     it('reloads the day list when the first session after midnight starts', async () => {
-        await insertSession({ startTime: Date.now() + 1000 });
-        await insertSession({ startTime: Date.now() + 2000 });
+        const base = Date.now();
+        const first = base + 60_000;
+        const second = base + 120_000;
+        await insertSession({ startTime: first });
+        await insertSession({ startTime: second });
 
         const view = await renderTimer();
-        expect(view.getAllByRole('img', { name: /^\d{2}:\d{2}$/ })).toHaveLength(2);
+        expect(view.getByRole('button', { name: dotName(first) })).toBeTruthy();
+        expect(view.getByRole('button', { name: dotName(second) })).toBeTruthy();
 
         // Cross midnight. The new day's range excludes yesterday's rows, so
         // the reload comes back empty and their dots must not survive it.
@@ -1147,24 +1167,26 @@ describe('Timer page', () => {
             view.ref.current!.onStart();
         });
 
-        expect(view.queryAllByRole('img', { name: /^\d{2}:\d{2}$/ })).toHaveLength(0);
+        expect(view.queryByRole('button', { name: dotName(first) })).toBeNull();
+        expect(view.queryByRole('button', { name: dotName(second) })).toBeNull();
     });
 
     it('keeps the loaded day list when a session starts on the same day', async () => {
-        await insertSession();
+        const startTime = Date.now() + 60_000;
+        await insertSession({ startTime });
 
         const view = await renderTimer();
-        expect(view.getAllByRole('img', { name: /^\d{2}:\d{2}$/ })).toHaveLength(1);
+        expect(view.getByRole('button', { name: dotName(startTime) })).toBeTruthy();
         const readsBefore = sessionFinds();
 
         await act(async () => {
             view.ref.current!.onStart();
         });
 
-        // The same rows would come back anyway, so the dot count alone cannot
-        // tell a skipped query from a repeated one. The bridge is the only
-        // place that can: no read was issued within the same day.
-        expect(view.getAllByRole('img', { name: /^\d{2}:\d{2}$/ })).toHaveLength(1);
+        // The same rows would come back anyway, so the dot alone cannot tell a
+        // skipped query from a repeated one. The bridge is the only place
+        // that can: no read was issued within the same day.
+        expect(view.getByRole('button', { name: dotName(startTime) })).toBeTruthy();
         expect(sessionFinds()).toBe(readsBefore);
     });
 
@@ -1173,11 +1195,15 @@ describe('Timer page', () => {
         const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
             const runStart = Date.now();
-            await insertSession({ startTime: runStart + 1000 });
-            await insertSession({ startTime: runStart + 2000 });
+            const first = runStart + 60_000;
+            const second = runStart + 120_000;
+            const third = runStart + 3600_000;
+            await insertSession({ startTime: first });
+            await insertSession({ startTime: second });
 
             const view = await renderTimer();
-            expect(view.getAllByRole('img', { name: /^\d{2}:\d{2}$/ })).toHaveLength(2);
+            expect(view.getByRole('button', { name: dotName(first) })).toBeTruthy();
+            expect(view.getByRole('button', { name: dotName(second) })).toBeTruthy();
 
             // Cross midnight; this reload fails, so the list stays yesterday's.
             jest.setSystemTime(new Date('2026-01-02T00:00:30Z'));
@@ -1185,18 +1211,21 @@ describe('Timer page', () => {
             await act(async () => {
                 view.ref.current!.onStart();
             });
-            expect(view.getAllByRole('img', { name: /^\d{2}:\d{2}$/ })).toHaveLength(2);
+            expect(view.getByRole('button', { name: dotName(first) })).toBeTruthy();
+            expect(view.getByRole('button', { name: dotName(second) })).toBeTruthy();
 
             // Back to the day the cached list came from. A failed load must
             // not mark that day as loaded, or this start skips the retry and
-            // keeps showing yesterday's two dots.
+            // keeps showing yesterday's dots.
             jest.setSystemTime(new Date(runStart + 3600_000));
-            await insertSession({ startTime: runStart + 3600_000 });
+            await insertSession({ startTime: third });
             await act(async () => {
                 view.ref.current!.onStart();
             });
 
-            expect(view.getAllByRole('img', { name: /^\d{2}:\d{2}$/ })).toHaveLength(3);
+            expect(view.getByRole('button', { name: dotName(first) })).toBeTruthy();
+            expect(view.getByRole('button', { name: dotName(second) })).toBeTruthy();
+            expect(view.getByRole('button', { name: dotName(third) })).toBeTruthy();
         } finally {
             consoleError.mockRestore();
         }

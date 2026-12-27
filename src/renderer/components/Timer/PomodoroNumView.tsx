@@ -5,12 +5,20 @@ import styled, { keyframes } from 'styled-components';
 import { to2digits } from '../../utils';
 import { uid } from '../../../utils/uid';
 import { Hint } from '../../../components/common/Hint/Hint';
+import { pressable } from '../../../components/common/pressable';
 
 const SvgDot = styled.svg`
     transition: transform 0.1s cubic-bezier(0.17, 0.67, 0.96, 0.59);
     &:hover {
         transform: scale(1.2);
     }
+`;
+
+const PressableDot = styled.span`
+    display: inline-flex;
+    align-items: center;
+    margin: 0 0.1rem;
+    cursor: pointer;
 `;
 
 const Div = styled.div``;
@@ -165,63 +173,68 @@ const Dot = React.memo(function Dot(props: DotProps) {
         startTimeLabel,
     } = props;
     const Svg: React.ComponentType<any> = chase ? ChaseDot : isNew ? AnimeSvgDot : SvgDot;
+    const interactive = chooseRecord !== undefined;
     const chooseThis = chooseRecord ? () => chooseRecord(v) : undefined;
     const label =
         (isNew ? '[New]' : startTimeLabel(v.startTime)) +
         (v.efficiency != null ? ` Efficiency: ${Math.round(v.efficiency * 100)}%` : '');
-    return (
-        <Hint kind="live" label={label} zIndex={hintZIndex}>
-            <Svg
-                $active={active}
-                width="1em"
-                height="1em"
-                fill="currentColor"
-                focusable="false"
-                role="img"
-                aria-label={label}
-                viewBox="0 0 100 100"
-                /* On the root, not the circle: the circle fills the viewBox,
-                   and the element carrying the accessible name has to be the
-                   one that reacts to a click. */
-                onClick={chooseThis}
-                style={{
-                    margin: '0 0.1rem',
-                    // Transform only: the chase swaps `opacity` once a second,
-                    // and a 0.15 s opacity transition there is a frame every
-                    // few milliseconds for the whole window. The window is
-                    // transparent and the app renders in software by default
-                    // (see renderer.md), so each of those frames costs CPU
-                    // proportional to the window area -- 9.2% vs 2.3% on a
-                    // 1440x960 window. The step is instant without it.
-                    transition: 'transform 0.2s',
-                    transitionTimingFunction: 'ease',
-                    cursor: 'pointer',
-                    transform:
-                        isRunning && transform
-                            ? `translate(${transform.x}px, ${transform.y}px)`
-                            : undefined,
-                }}
-            >
-                <defs>
-                    <circle
-                        r={v.efficiency != null ? (1 - v.efficiency) * 48 : 0}
-                        cx={50}
-                        cy={50}
-                        id={`dmusk${idPrefix + v._id}`}
-                    />
-                </defs>
-                <mask id={`musk${idPrefix + v._id}`}>
-                    <rect id="bg" x="0" y="0" width="100%" height="100%" fill="white" />
-                    <use xlinkHref={`#dmusk${idPrefix + v._id}`} fill="Black" />
-                </mask>
+    const svg = (
+        <Svg
+            $active={active}
+            width="1em"
+            height="1em"
+            fill="currentColor"
+            focusable="false"
+            {...(interactive ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })}
+            viewBox="0 0 100 100"
+            style={{
+                // The interactive wrapper owns the margin so the gap between
+                // dots stays outside the click target, as it was on the svg.
+                margin: interactive ? undefined : '0 0.1rem',
+                // Transform only: the chase swaps `opacity` once a second,
+                // and a 0.15 s opacity transition there is a frame every
+                // few milliseconds for the whole window. The window is
+                // transparent and the app renders in software by default
+                // (see renderer.md), so each of those frames costs CPU
+                // proportional to the window area -- 9.2% vs 2.3% on a
+                // 1440x960 window. The step is instant without it.
+                transition: 'transform 0.2s',
+                transitionTimingFunction: 'ease',
+                cursor: 'pointer',
+                transform:
+                    isRunning && transform
+                        ? `translate(${transform.x}px, ${transform.y}px)`
+                        : undefined,
+            }}
+        >
+            <defs>
                 <circle
-                    r={50}
+                    r={v.efficiency != null ? (1 - v.efficiency) * 48 : 0}
                     cx={50}
                     cy={50}
-                    color={color}
-                    mask={`url(#musk${idPrefix + v._id})`}
+                    id={`dmusk${idPrefix + v._id}`}
                 />
-            </Svg>
+            </defs>
+            <mask id={`musk${idPrefix + v._id}`}>
+                <rect id="bg" x="0" y="0" width="100%" height="100%" fill="white" />
+                <use xlinkHref={`#dmusk${idPrefix + v._id}`} fill="Black" />
+            </mask>
+            <circle r={50} cx={50} cy={50} color={color} mask={`url(#musk${idPrefix + v._id})`} />
+        </Svg>
+    );
+    return (
+        <Hint kind="live" label={label} zIndex={hintZIndex}>
+            {interactive ? (
+                /* The clickable dot is a span, not the <svg>: `pressable()`
+                   forwards Enter/Space through `currentTarget.click()`, which
+                   SVG elements do not have. The button carries the name; the
+                   drawing itself is decoration. */
+                <PressableDot {...pressable()} aria-label={label} onClick={chooseThis}>
+                    {svg}
+                </PressableDot>
+            ) : (
+                svg
+            )}
         </Hint>
     );
 });

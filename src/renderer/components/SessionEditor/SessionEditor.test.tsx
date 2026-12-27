@@ -78,14 +78,14 @@ it('keeps the draft when another page is appended', () => {
 // be edited or deleted.
 it('drops the previous rows when the list is replaced', () => {
     const view = renderEditor([session('s1', 9)], { listKey: 'card-a' });
-    expect(view.getByRole('img', { name: '09:00' })).toBeTruthy();
+    expect(view.getByRole('button', { name: '09:00' })).toBeTruthy();
 
     view.rerender(
         <SessionEditor {...view.props} sessions={[session('s2', 10)]} listKey="card-b" />
     );
 
-    expect(view.queryByRole('img', { name: '09:00' })).toBeNull();
-    expect(view.getByRole('img', { name: '10:00' })).toBeTruthy();
+    expect(view.queryByRole('button', { name: '09:00' })).toBeNull();
+    expect(view.getByRole('button', { name: '10:00' })).toBeTruthy();
 });
 
 it('hides the filter switch when the list is already scoped to one card', () => {
@@ -124,7 +124,7 @@ it('reads a full record when a row opens the Sankey overlay', async () => {
     const chooseRecord = jest.fn();
     const view = renderEditor([session('s1', 9)], { loadRecord, chooseRecord });
 
-    fireEvent.click(view.getByRole('img', { name: '09:00' }));
+    fireEvent.click(view.getByRole('button', { name: '09:00' }));
 
     await waitFor(() =>
         expect(chooseRecord).toHaveBeenCalledWith(expect.objectContaining({ _id: 's1' }))
@@ -139,7 +139,7 @@ it('reports a record that cannot be loaded', async () => {
     const chooseRecord = jest.fn();
     const view = renderEditor([session('s1', 9)], { loadRecord, chooseRecord });
 
-    fireEvent.click(view.getByRole('img', { name: '09:00' }));
+    fireEvent.click(view.getByRole('button', { name: '09:00' }));
 
     // A lost record is persistent news (the row keeps naming it), so it is a
     // notice rather than a receipt that disappears in two seconds.

@@ -190,14 +190,6 @@ export const GlobalStyle = createGlobalStyle`
         .ant-btn-link {
             color: var(--pl-primary);
         }
-        /* Elements that act as buttons without being <button> (see
-           components/common/pressable.ts) now take focus. Their native
-           outline is invisible on several of them (zero-size icon, clipped
-           overflow), so the ring is drawn explicitly. */
-        [data-pressable]:focus-visible {
-            outline: 2px solid var(--pl-primary);
-            outline-offset: 2px;
-        }
 
         /* ---------- cards ---------- */
         .ant-card {
@@ -652,6 +644,16 @@ export const GlobalStyle = createGlobalStyle`
         .ant-notification-notice-close:hover {
             color: var(--pl-text);
         }
+    }
+
+    /* Elements that act as buttons without being <button> (see
+       components/common/pressable.ts) now take focus. Their native outline
+       is invisible on several of them (zero-size icon, clipped overflow), so
+       the ring is drawn explicitly. Outside the theme blocks: the variables
+       already follow the active theme. */
+    [data-pressable]:focus-visible {
+        outline: 2px solid var(--pl-primary);
+        outline-offset: 2px;
     }
 
     /* ---------- tooltip ---------- */

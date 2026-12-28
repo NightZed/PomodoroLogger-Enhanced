@@ -617,7 +617,7 @@ export const en = {
         restoreFailedDetail: (restored: number, detail: string): string =>
             `${restored} ${plural(restored, 'card', 'cards')} were restored before the failure: ` +
             detail,
-        applySelected: (count: number): string => `Apply to selected (${count})`,
+        applySelected: (): string => `Apply`,
         selected: (count: number): string => `${count} selected`,
         sessions: (count: number): string => `${count} ${plural(count, 'pomodoro', 'pomodoros')}`,
         noRecord: 'No time recorded',
@@ -682,6 +682,9 @@ export const en = {
         missingSummary: (count: number): string =>
             `App time adds up, but ${count} ${plural(count, 'pomodoro', 'pomodoros')} ` +
             `${count === 1 ? 'has' : 'have'} no app breakdown`,
+        sessionWithId: (id: string, time: string): string => `(pomodoro id: ${id}) ${time}`,
+        moreInLog: (count: number): string =>
+            `${count} more ${plural(count, 'entry', 'entries')} — see the log for all entries`,
         sessionTotal: 'Total',
         appTotal: 'Apps',
         deltaMore: 'more',
@@ -695,7 +698,7 @@ export const en = {
         selectGroup: 'Select',
         selected: (count: number): string =>
             `${count} ${plural(count, 'pomodoro', 'pomodoros')} selected`,
-        apply: (count: number): string => `Calibrate ${count}`,
+        apply: (): string => `Calibrate`,
         confirmTitle: 'Calibrate these pomodoros?',
         confirmOver: (count: number): string =>
             `${count} ${plural(count, 'pomodoro', 'pomodoros')} will have their app time scaled down.`,

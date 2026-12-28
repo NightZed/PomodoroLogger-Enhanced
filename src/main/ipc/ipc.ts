@@ -54,6 +54,16 @@ import {
 } from '../../shared/dataTransfer/payload';
 import { validateSourceData } from '../../shared/dataTransfer/validate';
 import { analyzeImport, buildImportLogGroups } from '../../shared/dataTransfer/importSummary';
+import {
+    buildAppHoursLogGroups,
+    buildIssueLogGroups,
+    countAppHoursStates,
+    countDanglingEntries,
+    pushLogGroup,
+    type AppHoursLogEntry,
+    type IssueLogContext,
+    type LogGroup,
+} from '../../shared/dataLog';
 import type { ExportMeta } from '../../shared/dataTransfer/payload';
 import type { SourceData } from '../../shared/dataMerger/dataMerger';
 import { initializeDbIpc } from '../db/ipc';
@@ -93,8 +103,18 @@ import type { Validator } from './validate';
 import { deleteKanbanItems } from '../db/kanbanDeletion';
 import { moveCardToBoard } from '../db/cardMove';
 import { moveCardInBoard } from '../db/cardDrag';
-import { repairData, scanDataIssues } from '../db/dataRepair';
-import { recalibrateSessionHours, scanSessionHours } from '../db/sessionHours';
+import {
+    repairDataWithLog,
+    scanDataIssues,
+    scanDataIssuesWithLog,
+    type DataIssuesScanLogData,
+    type RepairDataLogDetails,
+} from '../db/dataRepair';
+import {
+    recalibrateSessionHours,
+    scanSessionHours,
+    scanSessionHoursWithEntries,
+} from '../db/sessionHours';
 import { recordFinishedSession } from '../db/finishedSession';
 import {
     applySessionEdits,
@@ -105,7 +125,7 @@ import {
 import type { DeleteKanbanItemsPayload } from '../../shared/kanbanDeletion';
 import type { MoveCardPayload } from '../../shared/cardMove';
 import type { MoveCardInBoardPayload } from '../../shared/cardDrag';
-import type { DataRepairPayload } from '../../shared/dataRepair';
+import type { DataRepairPayload, DataRepairResult } from '../../shared/dataRepair';
 import type { RecalibrateSessionHoursOptions } from '../../shared/sessionHours';
 import type { FinishedSessionPayload } from '../../shared/finishedSession';
 import type {
@@ -196,6 +216,90 @@ function logLineChunks(level: LogLevel, headline: string, lines: string[]): void
         const part = chunks.length > 1 ? ` (part ${index + 1}/${chunks.length})` : '';
         log('data', level, `${headline}${part}`, chunk);
     });
+}
+
+function writeLogGroups(groups: readonly LogGroup[]): void {
+    for (const group of groups) {
+        const lines =
+            group.more > 0 ? [...group.lines, `${group.more} more not shown`] : group.lines;
+        logLineChunks('info', group.title, lines);
+    }
+}
+
+function writeAppHoursScanLog(entries: readonly AppHoursLogEntry[]): void {
+    const counts = countAppHoursStates(entries);
+    log(
+        'data',
+        'info',
+        `app-hours scan appHoursOver=${counts.over} appHoursUnder=${counts.under} ` +
+            `appHoursMissing=${counts.missing}`
+    );
+    writeLogGroups(buildAppHoursLogGroups(entries, (time) => formatTimestamp(new Date(time))));
+}
+
+function writeDataCheckScanLog(logData: DataIssuesScanLogData): void {
+    const { source } = logData;
+    log(
+        'data',
+        'info',
+        `data check scan detachedCards=${source.detachedCards.length} ` +
+            `orphanCards=${source.orphanCards.length} orphanLists=${source.orphanLists.length} ` +
+            `deadMoves=${source.deadMoves.length} ` +
+            `danglingBoardLists=${countDanglingEntries(source.dangling, 'boardLists')} ` +
+            `danglingListCards=${countDanglingEntries(source.dangling, 'listCards')} ` +
+            `danglingCardSessions=${countDanglingEntries(source.dangling, 'cardSessions')} ` +
+            `invalidBoardFixable=${source.invalidBoardSessions.fixable.length} ` +
+            `invalidBoardBlocked=${source.invalidBoardSessions.blocked.length} ` +
+            `appHoursOver=${logData.appHoursCounts.over} ` +
+            `appHoursUnder=${logData.appHoursCounts.under} ` +
+            `appHoursMissing=${logData.appHoursCounts.missing}`
+    );
+    const ctx: IssueLogContext = {
+        formatTime: (time) => formatTimestamp(new Date(time)),
+        cardTitleById: (cardId) => logData.cardTitleById.get(cardId),
+        sessionById: (sessionId) => logData.sessionById.get(sessionId),
+    };
+    writeLogGroups(buildIssueLogGroups(source, ctx));
+}
+
+function writeDataRepairLog(result: DataRepairResult, details: RepairDataLogDetails): void {
+    log(
+        'data',
+        'info',
+        `data check repair removedCards=${result.removedCards.length} ` +
+            `removedLists=${result.removedLists.length} removedMoves=${result.removedMoves} ` +
+            `repairedRefs=${result.repairedRefs} fixedBoardSessions=${result.fixedBoardSessions}`
+    );
+    const groups: LogGroup[] = [];
+    pushLogGroup(
+        groups,
+        'removed cards',
+        'removedCards',
+        details.removedCards,
+        (card) => `card=${card._id} title=${JSON.stringify(card.title)}`
+    );
+    pushLogGroup(
+        groups,
+        'removed lists',
+        'removedLists',
+        details.removedLists,
+        (list) => `list=${list._id} title=${JSON.stringify(list.title)}`
+    );
+    pushLogGroup(
+        groups,
+        'reference owners repaired',
+        'repairedRefOwners',
+        details.repairedRefOwners,
+        (owner) => `kind=${owner.kind} owner=${owner.ownerId} removed=${owner.count}`
+    );
+    pushLogGroup(
+        groups,
+        'pomodoros aligned to their board',
+        'boardSessionUpdates',
+        details.boardSessionUpdates,
+        (update) => `session=${update._id} target=${update.boardId}`
+    );
+    writeLogGroups(groups);
 }
 
 /**
@@ -372,17 +476,12 @@ function logImportCompletion(
         `unassigned=${counts.unassigned}`,
         `invalidBoardFixable=${counts.invalidBoardFixable}`,
         `invalidBoardBlocked=${counts.invalidBoardBlocked}`,
-        `appHoursMismatch=${counts.appHoursMismatch}`,
+        `appHoursOver=${counts.appHoursOver} appHoursUnder=${counts.appHoursUnder} ` +
+            `appHoursMissing=${counts.appHoursMissing}`,
         `rehomed=${counts.rehomed}`,
     ].join(' ');
     log('data', 'info', `${operation} completed file="${fileName}" bytes=${bytes} ${stats}`);
-    for (const group of buildImportLogGroups(data, rehomed, (time) =>
-        formatTimestamp(new Date(time))
-    )) {
-        const lines =
-            group.more > 0 ? [...group.lines, `${group.more} more not shown`] : group.lines;
-        logLineChunks('info', group.title, lines);
-    }
+    writeLogGroups(buildImportLogGroups(data, rehomed, (time) => formatTimestamp(new Date(time))));
     return summary;
 }
 
@@ -886,11 +985,45 @@ export function initialize() {
         (payload: MoveCardInBoardPayload) => moveCardInBoard(payload),
         [assertMoveCardInBoardPayload]
     );
-    handle(IpcEventName.ScanDataIssues, () => scanDataIssues());
-    handle(IpcEventName.RepairData, (payload: DataRepairPayload) => repairData(payload), [
-        assertDataRepairPayload,
-    ]);
-    handle(IpcEventName.ScanSessionHours, () => scanSessionHours());
+    const assertOptionalLogScan: Validator = (value) => {
+        assertOptionalBoolean(value, 'logScan');
+    };
+    handle(
+        IpcEventName.ScanDataIssues,
+        async (logScan?: boolean) => {
+            if (logScan === true) {
+                const scan = await scanDataIssuesWithLog();
+                if (scan.log !== undefined) {
+                    writeDataCheckScanLog(scan.log);
+                    writeAppHoursScanLog(scan.log.appHoursEntries);
+                }
+                return scan.report;
+            }
+            return scanDataIssues();
+        },
+        [assertOptionalLogScan]
+    );
+    handle(
+        IpcEventName.RepairData,
+        async (payload: DataRepairPayload) => {
+            const { result, details } = await repairDataWithLog(payload);
+            writeDataRepairLog(result, details);
+            return result;
+        },
+        [assertDataRepairPayload]
+    );
+    handle(
+        IpcEventName.ScanSessionHours,
+        async (logScan?: boolean) => {
+            if (logScan !== true) {
+                return scanSessionHours();
+            }
+            const scan = await scanSessionHoursWithEntries();
+            writeAppHoursScanLog(scan.entries);
+            return scan.report;
+        },
+        [assertOptionalLogScan]
+    );
     handle(
         IpcEventName.RecalibrateSessionHours,
         (options: RecalibrateSessionHoursOptions) => recalibrateSessionHours(options),

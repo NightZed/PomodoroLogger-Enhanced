@@ -670,7 +670,7 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                             disabled={selected.size === 0 || props.loading === true}
                             onClick={apply}
                         >
-                            {t('dataRepair.applySelected', selected.size)}
+                            {t('dataRepair.applySelected')}
                         </Button>
                     </FooterButtons>
                 </Footer>

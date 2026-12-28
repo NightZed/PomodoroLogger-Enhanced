@@ -668,7 +668,9 @@ describe('import of a usable file', () => {
             boardless: 0,
             invalidBoardFixable: 0,
             invalidBoardBlocked: 0,
-            appHoursMismatch: 0,
+            appHoursOver: 0,
+            appHoursUnder: 0,
+            appHoursMissing: 0,
             rehomed: 0,
             ...over,
         },
@@ -753,7 +755,7 @@ describe('import of a usable file', () => {
             expected: ['Pomodoros on a card with an invalid board: 1'],
         },
         {
-            over: { appHoursMismatch: 1 },
+            over: { appHoursOver: 1 },
             boards: [],
             expected: ['Pomodoros whose app hours do not match their total: 1'],
         },
@@ -804,6 +806,7 @@ describe('import of a usable file', () => {
         });
 
         expect(scanDataIssues).toHaveBeenCalledTimes(1);
+        expect(scanDataIssues).toHaveBeenCalledWith(false);
         // The import report closed as the check dialog opened (no second live
         // dialog; the animation library keeps the old DOM around in jsdom).
         expect(screen.getAllByRole('dialog')).toHaveLength(1);
@@ -831,7 +834,9 @@ describe('replace import and guided merge', () => {
             boardless: 0,
             invalidBoardFixable: 0,
             invalidBoardBlocked: 0,
-            appHoursMismatch: 0,
+            appHoursOver: 0,
+            appHoursUnder: 0,
+            appHoursMissing: 0,
             rehomed: 0,
             ...over,
         },
@@ -1305,6 +1310,8 @@ describe('Setting data check', () => {
         expect(within(dialog).getByRole('status').textContent).toBe('Checking data…');
         expect((button('Check & Repair Data') as HTMLButtonElement).disabled).toBe(false);
 
+        expect(scanDataIssues).toHaveBeenCalledWith(true);
+
         await act(async () => {
             resolveScan(emptyReport);
             await Promise.resolve();
@@ -1350,7 +1357,7 @@ describe('Setting data check', () => {
 
         const dialog = screen.getByRole('dialog', { name: 'Check & Repair Data' });
         fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Select all' }));
-        fireEvent.click(within(dialog).getByRole('button', { name: /Apply to selected/ }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
         await act(async () => {
             // The repair asks for one confirmation before touching the database.
             await mockConfirm.mock.calls.slice(-1)[0][0].onOk();
@@ -1430,7 +1437,7 @@ describe('Setting data check', () => {
             await Promise.resolve();
         });
         const dialog = screen.getByRole('dialog', { name: 'Check & Repair Data' });
-        fireEvent.click(within(dialog).getByRole('button', { name: /Apply to selected/ }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
         await act(async () => {
             await mockConfirm.mock.calls.slice(-1)[0][0].onOk();
         });

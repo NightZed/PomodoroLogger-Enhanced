@@ -17,6 +17,8 @@ export interface AppHoursCalibrationDialogProps {
     onClose: () => void;
     /** Called after a successful calibration so the store/history reload. */
     onRepaired: () => void;
+    /** Write the calibration scan blocks to `data.log` (standalone entry only). */
+    logScan?: boolean;
 }
 
 const GroupHeader = styled.div`
@@ -67,29 +69,23 @@ const RowBody = styled.div`
 `;
 
 const RowTitle = styled.div`
-    display: flex;
-    gap: 8px;
-    align-items: baseline;
     font-size: 13px;
-`;
-
-const SessionId = styled.code`
-    font-family: monospace;
-    font-size: 12px;
-    user-select: text;
-`;
-
-const StartedAt = styled.span`
-    font-size: 11px;
-    color: var(--pl-text-secondary);
+    line-height: 1.5;
+    word-break: break-word;
 `;
 
 const RowMeta = styled.div`
     font-size: 11px;
+    line-height: 1.5;
     color: var(--pl-text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    word-break: break-word;
+`;
+
+const MoreHint = styled.p`
+    margin: 4px 0 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--pl-text-secondary);
 `;
 
 /**
@@ -182,7 +178,7 @@ const EMPTY_REPORT: SessionHoursReport = {
 
 const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) => {
     const { t } = useI18n();
-    const { open } = props;
+    const { open, logScan = false } = props;
     const [report, setReport] = React.useState<SessionHoursReport>();
     // Starts true so the first open paints the status instead of the empty
     // report; closing resets everything, so the next open starts the same way.
@@ -208,7 +204,7 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
         setFailed(false);
         setReport(undefined);
         window.api
-            .scanSessionHours()
+            .scanSessionHours(logScan)
             .then((next) => {
                 if (cancelled) {
                     return;
@@ -241,7 +237,7 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
         return () => {
             cancelled = true;
         };
-    }, [open, t]);
+    }, [open, t, logScan]);
 
     const value = report ?? EMPTY_REPORT;
     const selectedCount =
@@ -305,8 +301,11 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
             <Row key={entry.sessionId}>
                 <RowBody>
                     <RowTitle>
-                        <SessionId>{entry.sessionId}</SessionId>
-                        <StartedAt>{formatTimeYmdHm(entry.startTime)}</StartedAt>
+                        {t(
+                            'appHours.sessionWithId',
+                            entry.sessionId,
+                            formatTimeYmdHm(entry.startTime)
+                        )}
                     </RowTitle>
                     <RowMeta>
                         {t('appHours.sessionTotal')} {formatDuration(entry.sessionHours * 3600, t)}
@@ -318,6 +317,11 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
                 </RowBody>
             </Row>
         ));
+
+    const moreHint = (data: SessionHourGroup): React.ReactNode =>
+        data.total > data.preview.length ? (
+            <MoreHint>{t('appHours.moreInLog', data.total - data.preview.length)}</MoreHint>
+        ) : undefined;
 
     const group = (kind: 'over' | 'under', data: SessionHourGroup): React.ReactNode => (
         <>
@@ -345,6 +349,7 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
                             : t('appHours.underNote', formatDuration(data.totalDeltaSeconds, t))}
                     </Note>
                     {rows(data.preview, kind)}
+                    {moreHint(data)}
                 </>
             ) : undefined}
         </>
@@ -379,7 +384,7 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
                             disabled={selectedCount === 0 || loading || failed}
                             onClick={apply}
                         >
-                            {t('appHours.apply', selectedCount)}
+                            {t('appHours.apply')}
                         </Button>
                     </FooterButtons>
                 </Footer>
@@ -418,6 +423,7 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
                                 )}
                             </Note>
                             {rows(value.missing.preview, 'missing')}
+                            {moreHint(value.missing)}
                         </>
                     ) : undefined}
                 </Scroller>

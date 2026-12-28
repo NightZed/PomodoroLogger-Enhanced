@@ -74,39 +74,65 @@ const flushScan = async () => {
     });
 };
 
+const rowTitle = (id: string) =>
+    new RegExp(`^\\(pomodoro id: ${id}\\) \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$`);
+
 describe('AppHoursCalibrationDialog', () => {
-    it('previews each group with the session id and starts with only `over` checked', async () => {
+    it('previews each group with a labelled pomodoro id, time and totals', async () => {
         renderDialog();
         await flushScan();
 
-        expect(await screen.findByText('s2')).toBeTruthy();
-        expect(screen.getByText('s1')).toBeTruthy();
-        expect(screen.getByText('s3')).toBeTruthy();
-        expect(screen.getByText('s4')).toBeTruthy();
+        expect(await screen.findByText(rowTitle('s2'))).toBeTruthy();
+        expect(screen.getByText(rowTitle('s1'))).toBeTruthy();
+        expect(screen.getByText(rowTitle('s3'))).toBeTruthy();
+        expect(screen.getByText(rowTitle('s4'))).toBeTruthy();
+        expect(screen.getByText('Total 1h · Apps 2h · more 1h')).toBeTruthy();
+        expect(screen.getByText('Total 1h · Apps 1h 6m · more 6m')).toBeTruthy();
 
         const [over, under] = screen.getAllByRole('checkbox') as HTMLInputElement[];
         expect(over.checked).toBe(true);
         expect(under.checked).toBe(false);
     });
 
-    it('counts the selected groups in the apply button', async () => {
+    it('hints that overflowing groups continue in the log, and stays quiet at the preview limit', async () => {
+        const preview = Array.from({ length: 10 }, (_, index) =>
+            entry(`p${index}`, 1000 + index, 1, 1.5, 1800)
+        );
+        const overflowing: SessionHoursReport = {
+            over: { total: 12, totalDeltaSeconds: 12 * 1800, preview },
+            under: { total: 10, totalDeltaSeconds: 10 * 1800, preview },
+            missing: { total: 0, totalDeltaSeconds: 0, preview: [] },
+        };
+        renderDialog(overflowing);
+        await flushScan();
+
+        expect(
+            await screen.findByText('2 more entries — see the log for all entries')
+        ).toBeTruthy();
+        expect(screen.queryByText(/10 more entries/)).toBeNull();
+    });
+
+    it('counts the selected groups without putting the number on the apply button', async () => {
         renderDialog();
         await flushScan();
-        await screen.findByText('s2');
+        await screen.findByText(rowTitle('s2'));
 
-        expect(screen.getByRole('button', { name: /calibrate 2/i })).toBeTruthy();
+        const apply = screen.getByRole('button', { name: 'Calibrate' });
+        expect(apply).toBeTruthy();
+        expect(screen.getByText('2 pomodoros selected')).toBeTruthy();
 
         fireEvent.click(screen.getAllByRole('checkbox')[1]);
 
-        expect(screen.getByRole('button', { name: /calibrate 3/i })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Calibrate' })).toBeTruthy();
+        expect(screen.getByText('3 pomodoros selected')).toBeTruthy();
     });
 
     it('calibrates the selected groups and reloads the store', async () => {
         renderDialog();
         await flushScan();
-        await screen.findByText('s2');
+        await screen.findByText(rowTitle('s2'));
 
-        fireEvent.click(screen.getByRole('button', { name: /calibrate 2/i }));
+        fireEvent.click(screen.getByRole('button', { name: 'Calibrate' }));
         expect(mockConfirm).toHaveBeenCalledTimes(1);
 
         const config = mockConfirm.mock.calls[0][0];
@@ -213,12 +239,25 @@ describe('AppHoursCalibrationDialog', () => {
             resolveScan(report);
             await Promise.resolve();
         });
-        expect(await screen.findByText('s2')).toBeTruthy();
+        expect(await screen.findByText(rowTitle('s2'))).toBeTruthy();
         // Once the report is there, closing works again.
         const openWrap = screen.getByRole('dialog').parentElement as HTMLElement;
         fireEvent.mouseDown(openWrap);
         fireEvent.click(openWrap);
         expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('passes the standalone log flag to the scan request', async () => {
+        render(
+            <AppHoursCalibrationDialog open logScan onClose={onClose} onRepaired={onRepaired} />
+        );
+        await flushScan();
+        expect(scanSessionHours).toHaveBeenLastCalledWith(true);
+
+        scanSessionHours.mockClear();
+        render(<AppHoursCalibrationDialog open onClose={onClose} onRepaired={onRepaired} />);
+        await flushScan();
+        expect(scanSessionHours).toHaveBeenLastCalledWith(false);
     });
 
     it('reports a scan failure instead of showing an empty dialog', async () => {

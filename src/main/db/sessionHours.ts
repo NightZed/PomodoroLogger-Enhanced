@@ -9,6 +9,7 @@ import {
     type SessionHourGroup,
     type SessionHoursReport,
 } from '../../shared/sessionHours';
+import { sortAppHoursEntries, type AppHoursLogEntry } from '../../shared/dataLog';
 import type { PomodoroRecord } from '../../renderer/monitor/type';
 import { log } from '../log';
 
@@ -99,10 +100,7 @@ async function collectGroups(): Promise<Grouped> {
     return groups;
 }
 
-function summarize(
-    entries: SessionHourEntry[],
-    sort: (a: SessionHourEntry, b: SessionHourEntry) => number
-): SessionHourGroup {
+function summarizeSorted(entries: SessionHourEntry[]): SessionHourGroup {
     if (entries.length === 0) {
         return emptyGroup();
     }
@@ -115,7 +113,46 @@ function summarize(
     return {
         total: entries.length,
         totalDeltaSeconds,
-        preview: [...entries].sort(sort).slice(0, PREVIEW_LIMIT),
+        preview: entries.slice(0, PREVIEW_LIMIT),
+    };
+}
+
+export interface SessionHoursScan {
+    report: SessionHoursReport;
+    /** Every entry, sorted the way the dialog ranks them, for the scan log. */
+    entries: AppHoursLogEntry[];
+}
+
+const toLogEntries = (
+    state: AppHoursLogEntry['state'],
+    entries: SessionHourEntry[]
+): AppHoursLogEntry[] =>
+    entries.map((entry) => ({
+        sessionId: entry.sessionId,
+        startTime: entry.startTime,
+        sessionHours: entry.sessionHours,
+        appHours: entry.appHours,
+        deltaSeconds: entry.deltaSeconds,
+        state,
+    }));
+
+async function scanSessionHoursDetailed(): Promise<SessionHoursScan> {
+    await loadDBs(['sessionDB']);
+    const groups = await collectGroups();
+    const over = sortAppHoursEntries('over', groups.over);
+    const under = sortAppHoursEntries('under', groups.under);
+    const missing = sortAppHoursEntries('missing', groups.missing);
+    return {
+        report: {
+            over: summarizeSorted(over),
+            under: summarizeSorted(under),
+            missing: summarizeSorted(missing),
+        },
+        entries: [
+            ...toLogEntries('over', over),
+            ...toLogEntries('under', under),
+            ...toLogEntries('missing', missing),
+        ],
     };
 }
 
@@ -128,13 +165,12 @@ function summarize(
  * difference to rank, so it sorts by start time, newest first.
  */
 export async function scanSessionHours(): Promise<SessionHoursReport> {
-    await loadDBs(['sessionDB']);
-    const groups = await collectGroups();
-    return {
-        over: summarize(groups.over, (a, b) => b.deltaSeconds - a.deltaSeconds),
-        under: summarize(groups.under, (a, b) => a.deltaSeconds - b.deltaSeconds),
-        missing: summarize(groups.missing, (a, b) => b.startTime - a.startTime),
-    };
+    return (await scanSessionHoursDetailed()).report;
+}
+
+/** The preview report plus every entry for the calibration scan log. */
+export async function scanSessionHoursWithEntries(): Promise<SessionHoursScan> {
+    return scanSessionHoursDetailed();
 }
 
 function chunk<T>(values: T[], size: number): T[][] {
@@ -174,6 +210,15 @@ export async function recalibrateSessionHours(
     }
 
     if (ids.length === 0) {
+        // A calibration run still happened (e.g. the rows vanished between
+        // the scan and the confirmation), so the completion line is written
+        // with zero counts instead of being skipped.
+        log(
+            'data',
+            'info',
+            'app-hours calibration repaired=0 skipped=0 ' +
+                `over=${options.over} under=${options.under}`
+        );
         return { repaired: 0, skipped: 0 };
     }
 

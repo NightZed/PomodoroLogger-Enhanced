@@ -93,7 +93,7 @@ const Harness = ({ report: value, ...overrides }: any) => (
 const renderDialog = (value: DataIssuesReport = report, overrides: any = {}) =>
     render(<Harness report={value} {...overrides} />);
 
-const applyButton = () => screen.getByRole('button', { name: /Apply to selected/ });
+const applyButton = () => screen.getByRole('button', { name: 'Apply' });
 
 /** Answers the real confirmation dialog, so the transaction actually fires. */
 const acceptConfirm = async () => {

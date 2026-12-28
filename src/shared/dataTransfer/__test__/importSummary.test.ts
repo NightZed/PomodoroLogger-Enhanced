@@ -32,7 +32,7 @@ const record = (id: string, over: Partial<PomodoroRecord> = {}): PomodoroRecord 
         spentTimeInHour: 0.25,
         switchTimes: 1,
         screenStaticDuration: 0,
-        apps: { Chrome: {} },
+        apps: { Chrome: { appName: 'Chrome', spentTimeInHour: 0.25, titleSpentTime: {} } },
         switchActivities: [],
         ...over,
     }) as PomodoroRecord;
@@ -90,7 +90,9 @@ describe('import summary', () => {
             unassigned: 1,
             invalidBoardFixable: 1,
             invalidBoardBlocked: 0,
-            appHoursMismatch: 0,
+            appHoursOver: 0,
+            appHoursUnder: 0,
+            appHoursMissing: 0,
             rehomed: 1,
         });
         expect(summary.unassignedBoards).toEqual([{ boardId: 'b1', boardName: 'b1', count: 1 }]);
@@ -122,9 +124,9 @@ describe('import summary', () => {
             'lists not referenced by any board (orphanLists=1)',
             'move records naming missing cards or lists (deadMoves=2)',
             'cards naming missing pomodoros (danglingCardSessions=1)',
+            'pomodoros on a card with an invalid board, fixable automatically (invalidBoardFixable=1)',
             'pomodoros without a card or a valid board (boardless=2)',
             'pomodoros on a valid board but not on any card (unassigned=1)',
-            'pomodoros on a card with an invalid board, fixable automatically (invalidBoardFixable=1)',
             'cards put back into a list by move records (rehomed=1)',
         ]);
         const byTitle = new Map(groups.map((group) => [group.title, group]));
@@ -202,7 +204,9 @@ describe('import summary', () => {
             unassigned: 1,
             invalidBoardFixable: 0,
             invalidBoardBlocked: 1,
-            appHoursMismatch: 2,
+            appHoursOver: 1,
+            appHoursUnder: 1,
+            appHoursMissing: 0,
         });
 
         const groups = buildImportLogGroups(data, [], formatTime);
@@ -227,11 +231,15 @@ describe('import summary', () => {
             'session=s2 board=goneBoard start=T1700000000000 spent=0.25h apps=1 cards=c2 reason=detached',
         ]);
         expect(
-            byTitle.get('pomodoros whose app hours do not match their total (appHoursMismatch=2)')
+            byTitle.get('pomodoros whose app hours exceed their total (appHoursOver=1)')?.lines
+        ).toEqual([
+            'session=s1 start=T1700000000000 spent=0.25h appHours=0.50h delta=0.25h state=over',
+        ]);
+        expect(
+            byTitle.get('pomodoros whose app hours fall short of their total (appHoursUnder=1)')
                 ?.lines
         ).toEqual([
-            'session=s1 board=b1 start=T1700000000000 spent=0.25h apps=1 appHours=0.50h state=over',
-            'session=s3 board=b1 start=T1700000000000 spent=0.50h apps=1 appHours=0.25h state=under',
+            'session=s3 start=T1700000000000 spent=0.50h appHours=0.25h delta=-0.25h state=under',
         ]);
     });
 
@@ -253,12 +261,130 @@ describe('import summary', () => {
         // The limit is an implementation detail; what matters is that the group
         // is folded, the header still reports the true total, and the count of
         // omitted lines adds up.
-        expect(shown).toBeGreaterThan(0);
-        expect(shown).toBeLessThan(data.move.length);
+        expect(shown).toBe(500);
         expect(moves?.title).toBe(
-            `move records naming missing cards or lists (deadMoves=501, showing ${shown})`
+            'move records naming missing cards or lists (deadMoves=501, showing 500)'
         );
-        expect(moves?.more).toBe(data.move.length - shown);
+        expect(moves?.more).toBe(1);
+    });
+
+    it('writes the missing group and sorts app-hour groups by severity', () => {
+        const app = (spentTimeInHour: number) => ({
+            Chrome: { appName: 'Chrome', spentTimeInHour, titleSpentTime: {} },
+        });
+        const data: SourceData = {
+            boards: {},
+            lists: {},
+            cards: {},
+            move: [],
+            records: [
+                record('small-over', {
+                    startTime: 1000,
+                    spentTimeInHour: 1,
+                    apps: app(1.05),
+                }),
+                record('big-over', {
+                    startTime: 2000,
+                    spentTimeInHour: 1,
+                    apps: app(1.5),
+                }),
+                record('old-missing', {
+                    startTime: 3000,
+                    spentTimeInHour: 1,
+                    apps: {},
+                }),
+                record('new-missing', {
+                    startTime: 4000,
+                    spentTimeInHour: 0.5,
+                    apps: {},
+                }),
+            ],
+        };
+
+        const groups = buildImportLogGroups(data, [], formatTime);
+        const byTitle = new Map(groups.map((group) => [group.title, group]));
+
+        expect(
+            byTitle
+                .get('pomodoros whose app hours exceed their total (appHoursOver=2)')
+                ?.lines.map((line) => line.split(' ')[0])
+        ).toEqual(['session=big-over', 'session=small-over']);
+        expect(byTitle.get('pomodoros with no app breakdown (appHoursMissing=2)')?.lines).toEqual([
+            'session=new-missing start=T4000 spent=0.50h appHours=0.00h delta=0.50h state=missing',
+            'session=old-missing start=T3000 spent=1.00h appHours=0.00h delta=1.00h state=missing',
+        ]);
+    });
+
+    it('caps each app-hour group at 500 lines independently', () => {
+        const app = (spentTimeInHour: number) => ({
+            Chrome: { appName: 'Chrome', spentTimeInHour, titleSpentTime: {} },
+        });
+        const data: SourceData = {
+            boards: {},
+            lists: {},
+            cards: {},
+            move: [],
+            records: [
+                ...Array.from({ length: 501 }, (_, index) =>
+                    record(`over-${index}`, {
+                        startTime: 1000 + index,
+                        spentTimeInHour: 1,
+                        apps: app(1.1),
+                    })
+                ),
+                record('under-1', { spentTimeInHour: 1, apps: app(0.9) }),
+                record('missing-1', { spentTimeInHour: 1, apps: {} }),
+            ],
+        };
+
+        const groups = buildImportLogGroups(data, [], formatTime);
+        const byTitle = new Map(groups.map((group) => [group.title, group]));
+
+        const over = byTitle.get(
+            'pomodoros whose app hours exceed their total (appHoursOver=501, showing 500)'
+        );
+        expect(over?.lines).toHaveLength(500);
+        expect(over?.more).toBe(1);
+        expect(
+            byTitle.get('pomodoros whose app hours fall short of their total (appHoursUnder=1)')
+                ?.lines
+        ).toHaveLength(1);
+        expect(
+            byTitle.get('pomodoros with no app breakdown (appHoursMissing=1)')?.lines
+        ).toHaveLength(1);
+    });
+
+    it('sorts shared issue groups the way the data-check dialog ranks them', () => {
+        const data: SourceData = {
+            boards: { b1: board('b1', ['l1']) },
+            lists: { l1: list('l1', ['c1']), l2: list('l2', ['small', 'big']) },
+            cards: {
+                c1: card('c1', ['sLate', 'sEarly'], 1),
+                small: card('small', [], 0.5),
+                big: card('big', [], 2),
+            },
+            move: [],
+            records: [
+                record('sLate', { boardId: 'gone', startTime: 200 }),
+                record('sEarly', { boardId: 'gone', startTime: 100 }),
+            ],
+        };
+
+        const groups = buildImportLogGroups(data, [], formatTime);
+        const byTitle = new Map(groups.map((group) => [group.title, group]));
+
+        expect(
+            byTitle
+                .get('cards from deleted boards or lists (detachedCards=2)')
+                ?.lines.map((line) => line.split(' ')[0])
+        ).toEqual(['card=big', 'card=small']);
+        expect(
+            byTitle
+                .get(
+                    'pomodoros on a card with an invalid board, fixable automatically (invalidBoardFixable=2)'
+                )
+                ?.lines.map((line) => line.split(' ')[0])
+        ).toEqual(['session=sEarly', 'session=sLate']);
     });
 
     it('counts records on orphan cards as assigned and treats an empty boardId as missing', () => {

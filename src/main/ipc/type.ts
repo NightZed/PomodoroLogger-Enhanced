@@ -465,9 +465,9 @@ export type ExposedAPI = {
     ): Promise<BoardlessSessionsResult>;
     [IpcEventName.MoveCardToBoard](payload: MoveCardPayload): Promise<CardMoveResult>;
     [IpcEventName.MoveCardInBoard](payload: MoveCardInBoardPayload): Promise<CardMoveResult>;
-    [IpcEventName.ScanDataIssues](): Promise<DataIssuesReport>;
+    [IpcEventName.ScanDataIssues](logScan?: boolean): Promise<DataIssuesReport>;
     [IpcEventName.RepairData](payload: DataRepairPayload): Promise<DataRepairResult>;
-    [IpcEventName.ScanSessionHours](): Promise<SessionHoursReport>;
+    [IpcEventName.ScanSessionHours](logScan?: boolean): Promise<SessionHoursReport>;
     [IpcEventName.RecalibrateSessionHours](
         options: RecalibrateSessionHoursOptions
     ): Promise<RecalibrateSessionHoursResult>;

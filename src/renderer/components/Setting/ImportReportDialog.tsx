@@ -107,7 +107,9 @@ export const ImportReportDialog: React.FC<ImportReportDialogProps> = (props) => 
                                 <Item>{copy.invalidBoardBlocked(counts.invalidBoardBlocked)}</Item>
                             </SubGroup>
                         ) : undefined}
-                        <Item>{copy.appHoursMismatch(counts.appHoursMismatch)}</Item>
+                        <Item>
+                            {copy.appHoursMismatch(counts.appHoursOver + counts.appHoursUnder)}
+                        </Item>
                     </Group>
 
                     <Group>

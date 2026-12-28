@@ -1,10 +1,19 @@
-import type { CardIssue, DanglingRefIssue } from '../dataRepair';
-import type { DetachedCardIssue } from '../dataIssues';
 import { analyzeDataIssues } from '../dataIssues';
 import type { PomodoroRecord } from '../../renderer/monitor/type';
 import type { SourceData } from '../dataMerger/dataMerger';
 import { classifyAppHours, sumAppHours } from '../sessionHours';
-import { MAX_RECORDED_ISSUES } from './validate';
+import {
+    buildAppHoursLogGroups,
+    buildIssueLogGroups,
+    countAppHoursStates,
+    countDanglingEntries,
+    logSessionLine,
+    logTitle,
+    pushLogGroup,
+    type AppHoursLogEntry,
+    type IssueLogContext,
+    type LogGroup,
+} from '../dataLog';
 
 /**
  * What an import left behind, counted on the merged data.
@@ -35,8 +44,12 @@ export interface ImportSummaryCounts {
     /** Sessions a card still counts whose `boardId` is missing or dead. */
     invalidBoardFixable: number;
     invalidBoardBlocked: number;
-    /** Sessions whose app-hours breakdown no longer matches their own total. */
-    appHoursMismatch: number;
+    /** Sessions whose app breakdown adds up to more than their total. */
+    appHoursOver: number;
+    /** Sessions whose app breakdown adds up to less than their total. */
+    appHoursUnder: number;
+    /** Sessions with no app breakdown at all. */
+    appHoursMissing: number;
     /** Cards the merge put back into a list based on a move record. */
     rehomed: number;
 }
@@ -54,35 +67,34 @@ export interface ImportSummary {
 }
 
 /** One block of `data.log`: a heading plus 4-space-indented detail lines. */
-export interface ImportLogGroup {
-    title: string;
-    lines: string[];
-    /** Entries beyond the 500-line cap, written as `N more not shown`. */
-    more: number;
-}
+export type ImportLogGroup = LogGroup;
 
 /** Lets the main process format times with the logger's local-offset format. */
 export type FormatImportTime = (time: number) => string;
 
-interface AppHoursIssue {
-    record: PomodoroRecord;
-    appHours: number;
-    state: 'over' | 'under';
-}
-
 interface ImportDetails {
     issues: ReturnType<typeof analyzeDataIssues<PomodoroRecord>>;
-    appHours: AppHoursIssue[];
+    appHours: AppHoursLogEntry[];
 }
 
-const collectAppHours = (records: readonly PomodoroRecord[]): AppHoursIssue[] => {
-    const issues: AppHoursIssue[] = [];
+const collectAppHours = (records: readonly PomodoroRecord[]): AppHoursLogEntry[] => {
+    const issues: AppHoursLogEntry[] = [];
     for (const record of records) {
+        const sessionHours = record.spentTimeInHour ?? 0;
         const appHours = sumAppHours(record.apps);
-        const state = classifyAppHours(record.spentTimeInHour, appHours);
-        if (state === 'over' || state === 'under') {
-            issues.push({ record, appHours, state });
+        const state = classifyAppHours(sessionHours, appHours);
+        if (state === 'ok') {
+            continue;
         }
+        issues.push({
+            sessionId: record._id,
+            startTime: record.startTime ?? 0,
+            sessionHours,
+            appHours,
+            deltaSeconds:
+                state === 'missing' ? sessionHours * 3600 : (appHours - sessionHours) * 3600,
+            state,
+        });
     }
     return issues;
 };
@@ -98,14 +110,6 @@ const collect = (merged: SourceData): ImportDetails => {
     });
     return { issues, appHours: collectAppHours(records) };
 };
-
-const danglingEntries = (
-    dangling: readonly DanglingRefIssue[],
-    kind: DanglingRefIssue['kind']
-): number =>
-    dangling
-        .filter((issue) => issue.kind === kind)
-        .reduce((total, issue) => total + issue.count, 0);
 
 export function analyzeImport(
     merged: SourceData,
@@ -132,92 +136,35 @@ export function analyzeImport(
             }
             return a.boardId < b.boardId ? -1 : a.boardId > b.boardId ? 1 : 0;
         });
+    const appHoursCounts = countAppHoursStates(appHours);
     return {
         counts: {
             detachedCards: issues.detachedCards.length,
             orphanCards: issues.orphanCards.length,
             orphanLists: issues.orphanLists.length,
             deadMoves: issues.deadMoves.length,
-            danglingBoardLists: danglingEntries(issues.dangling, 'boardLists'),
-            danglingListCards: danglingEntries(issues.dangling, 'listCards'),
-            danglingCardSessions: danglingEntries(issues.dangling, 'cardSessions'),
+            danglingBoardLists: countDanglingEntries(issues.dangling, 'boardLists'),
+            danglingListCards: countDanglingEntries(issues.dangling, 'listCards'),
+            danglingCardSessions: countDanglingEntries(issues.dangling, 'cardSessions'),
             boardless: issues.boardless.length,
             unassigned: issues.unassigned.length,
             invalidBoardFixable: issues.invalidBoardSessions.fixable.length,
             invalidBoardBlocked: issues.invalidBoardSessions.blocked.length,
-            appHoursMismatch: appHours.length,
+            appHoursOver: appHoursCounts.over,
+            appHoursUnder: appHoursCounts.under,
+            appHoursMissing: appHoursCounts.missing,
             rehomed: rehomed.length,
         },
         unassignedBoards,
     };
 }
 
-const hours = (value: number | undefined): string => `${(value ?? 0).toFixed(2)}h`;
-const titleOf = (title: string | undefined): string => `title=${JSON.stringify(title ?? '')}`;
-const appCount = (record: PomodoroRecord): number => Object.keys(record.apps ?? {}).length;
-
-const cap = <T>(items: T[]): { shown: T[]; more: number } => ({
-    shown: items.slice(0, MAX_RECORDED_ISSUES),
-    more: Math.max(0, items.length - MAX_RECORDED_ISSUES),
-});
-
-const heading = (label: string, field: string, total: number, shown: number): string =>
-    total > shown
-        ? `${label} (${field}=${total}, showing ${shown})`
-        : `${label} (${field}=${total})`;
-
-const sessionLine = (record: PomodoroRecord, formatTime: FormatImportTime): string =>
-    `session=${record._id}` +
-    (record.boardId ? ` board=${record.boardId}` : '') +
-    ` start=${formatTime(record.startTime)} ` +
-    `spent=${hours(record.spentTimeInHour)} apps=${appCount(record)}`;
-
-const pushGroup = <T>(
-    groups: ImportLogGroup[],
-    label: string,
-    field: string,
-    items: readonly T[],
-    lineOf: (item: T) => string
-): void => {
-    if (items.length === 0) {
-        return;
-    }
-    const capped = cap([...items]);
-    groups.push({
-        title: heading(label, field, items.length, capped.shown.length),
-        lines: capped.shown.map(lineOf),
-        more: capped.more,
-    });
-};
-
-const cardLine = (card: CardIssue): string =>
-    `card=${card._id} ${titleOf(card.title)} ` +
-    `spent=${hours(card.spentHours)} sessions=${card.sessionCount}`;
-
-const detachedCardLine = (card: DetachedCardIssue): string =>
-    `${cardLine(card)} list=${card.listId} listTitle=${JSON.stringify(card.listTitle)}`;
-
-const danglingLine = (
-    issue: DanglingRefIssue,
-    id: string,
-    times: number,
-    target: string
-): string => {
-    const owner =
-        issue.kind === 'boardLists'
-            ? `board=${issue.ownerId} name=${JSON.stringify(issue.ownerTitle)}`
-            : issue.kind === 'listCards'
-              ? `list=${issue.ownerId} title=${JSON.stringify(issue.ownerTitle)}`
-              : `card=${issue.ownerId} title=${JSON.stringify(issue.ownerTitle)}`;
-    return `${owner} ${target}=${id}${times > 1 ? ` times=${times}` : ''}`;
-};
-
 /**
  * The detail blocks written to `data.log` after an import.
  *
- * Every line carries only fields that exist: a dangling id has no row left, so
- * it has no start time or duration to print -- only the owner it was found on
- * and the id that no longer resolves.
+ * Composed from the same shared builders as the data-check scan log (issue
+ * groups) and the calibration scan log (app-hour groups), plus the groups only
+ * an import can produce: unassigned/boardless pomodoros and rehomed cards.
  */
 export function buildImportLogGroups(
     merged: SourceData,
@@ -228,132 +175,50 @@ export function buildImportLogGroups(
     const groups: ImportLogGroup[] = [];
     const records = merged.records ?? [];
     const recordById = new Map(records.map((record) => [record._id, record]));
-
-    pushGroup(
-        groups,
-        'cards from deleted boards or lists',
-        'detachedCards',
-        issues.detachedCards,
-        detachedCardLine
-    );
-    pushGroup(groups, 'cards outside every list', 'orphanCards', issues.orphanCards, cardLine);
-    pushGroup(
-        groups,
-        'lists not referenced by any board',
-        'orphanLists',
-        issues.orphanLists,
-        (list) => `list=${list._id} title=${JSON.stringify(list.title)}`
-    );
-    pushGroup(
-        groups,
-        'move records naming missing cards or lists',
-        'deadMoves',
-        issues.deadMoves,
-        (move) => {
-            const card = merged.cards?.[move.cardId];
-            return (
-                `card=${move.cardId}` +
-                (card === undefined ? '' : ` ${titleOf(card.title)}`) +
-                ` from=${move.fromListId} to=${move.toListId} time=${formatTime(move.time ?? 0)}`
-            );
-        }
-    );
-
-    const pushDangling = (
-        kind: DanglingRefIssue['kind'],
-        label: string,
-        field: string,
-        target: string
-    ): void => {
-        const ownerIssues = issues.dangling.filter((issue) => issue.kind === kind);
-        const entries = ownerIssues.reduce((total, issue) => total + issue.count, 0);
-        if (entries === 0) {
-            return;
-        }
-        const lines = ownerIssues.flatMap((issue) =>
-            issue.ids.map((entry) => danglingLine(issue, entry.id, entry.times, target))
-        );
-        const capped = cap(lines);
-        const title =
-            lines.length > capped.shown.length
-                ? `${label} (${field}=${entries}, showing ${capped.shown.length})`
-                : `${label} (${field}=${entries})`;
-        groups.push({ title, lines: capped.shown, more: capped.more });
+    const ctx: IssueLogContext = {
+        formatTime,
+        cardTitleById: (cardId) => merged.cards?.[cardId]?.title,
+        sessionById: (sessionId) => {
+            const record = recordById.get(sessionId);
+            if (record === undefined) {
+                return undefined;
+            }
+            return {
+                boardId: record.boardId,
+                startTime: record.startTime,
+                spentTimeInHour: record.spentTimeInHour,
+                appCount: Object.keys(record.apps ?? {}).length,
+            };
+        },
     };
-    pushDangling('boardLists', 'boards naming missing lists', 'danglingBoardLists', 'list');
-    pushDangling('listCards', 'lists naming missing cards', 'danglingListCards', 'card');
-    pushDangling(
-        'cardSessions',
-        'cards naming missing pomodoros',
-        'danglingCardSessions',
-        'session'
-    );
 
-    pushGroup(
+    groups.push(...buildIssueLogGroups(issues, ctx));
+
+    pushLogGroup(
         groups,
         'pomodoros without a card or a valid board',
         'boardless',
         issues.boardless,
-        (record) => sessionLine(record, formatTime)
+        (record) => logSessionLine(record._id, record.startTime ?? 0, ctx)
     );
-    pushGroup(
+    pushLogGroup(
         groups,
         'pomodoros on a valid board but not on any card',
         'unassigned',
         issues.unassigned,
-        (record) => sessionLine(record, formatTime)
+        (record) => logSessionLine(record._id, record.startTime ?? 0, ctx)
     );
 
-    const sessionByIdLine = (sessionId: string, startTime: number, suffix: string): string => {
-        const record = recordById.get(sessionId);
-        return record === undefined
-            ? `session=${sessionId} start=${formatTime(startTime)} ${suffix}`
-            : `${sessionLine(record, formatTime)} ${suffix}`;
-    };
+    groups.push(...buildAppHoursLogGroups(appHours, formatTime));
 
-    const { fixable, blocked } = issues.invalidBoardSessions;
-    pushGroup(
-        groups,
-        'pomodoros on a card with an invalid board, fixable automatically',
-        'invalidBoardFixable',
-        fixable,
-        (session) =>
-            sessionByIdLine(
-                session._id,
-                session.startTime,
-                `target=${session.boardId} name=${JSON.stringify(session.boardName)}`
-            )
-    );
-    pushGroup(
-        groups,
-        'pomodoros on a card with an invalid board, blocked by their cards',
-        'invalidBoardBlocked',
-        blocked,
-        (session) =>
-            sessionByIdLine(
-                session._id,
-                session.startTime,
-                `cards=${session.cards.map((card) => card._id).join(',')} reason=${session.reason}`
-            )
-    );
-
-    pushGroup(
-        groups,
-        'pomodoros whose app hours do not match their total',
-        'appHoursMismatch',
-        appHours,
-        (entry) =>
-            `${sessionLine(entry.record, formatTime)} appHours=${hours(entry.appHours)} state=${entry.state}`
-    );
-
-    pushGroup(
+    pushLogGroup(
         groups,
         'cards put back into a list by move records',
         'rehomed',
         rehomed,
         ({ cardId, listId }) => {
             const card = merged.cards?.[cardId];
-            return `card=${cardId} ${titleOf(card?.title)} list=${listId} by=move`;
+            return `card=${cardId} ${logTitle(card?.title)} list=${listId} by=move`;
         }
     );
 

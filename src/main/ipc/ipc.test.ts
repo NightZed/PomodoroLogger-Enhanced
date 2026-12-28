@@ -67,6 +67,7 @@ import { clearUserFiles, saveScreenshot } from '../userFiles';
 import { startWindowDrag, stopWindowDrag } from './windowDrag';
 import { readAllData } from '../io/read';
 import { writeAllFile } from '../io/write';
+import { DBs, loadDBs, runInTransaction } from '../db/index';
 import { sendWorkerMessage } from '../worker/fork';
 import { configureLogging, log } from '../log';
 
@@ -646,7 +647,9 @@ describe('main/ipc', () => {
                         unassigned: 0,
                         invalidBoardFixable: 0,
                         invalidBoardBlocked: 0,
-                        appHoursMismatch: 0,
+                        appHoursOver: 0,
+                        appHoursUnder: 0,
+                        appHoursMissing: 1,
                         rehomed: 0,
                     },
                     unassignedBoards: [],
@@ -662,7 +665,8 @@ describe('main/ipc', () => {
             expect(call?.[2]).toContain(
                 'detachedCards=0 orphanCards=0 orphanLists=0 deadMoves=0 danglingBoardLists=0 ' +
                     'danglingListCards=0 danglingCardSessions=0 boardless=1 unassigned=0 ' +
-                    'invalidBoardFixable=0 invalidBoardBlocked=0 appHoursMismatch=0 rehomed=0'
+                    'invalidBoardFixable=0 invalidBoardBlocked=0 appHoursOver=0 appHoursUnder=0 ' +
+                    'appHoursMissing=1 rehomed=0'
             );
         });
 
@@ -729,7 +733,8 @@ describe('main/ipc', () => {
             expect(call?.[2]).toContain(
                 'detachedCards=0 orphanCards=0 orphanLists=0 deadMoves=0 danglingBoardLists=0 ' +
                     'danglingListCards=0 danglingCardSessions=0 boardless=0 unassigned=0 ' +
-                    'invalidBoardFixable=0 invalidBoardBlocked=0 appHoursMismatch=0 rehomed=0'
+                    'invalidBoardFixable=0 invalidBoardBlocked=0 appHoursOver=0 appHoursUnder=0 ' +
+                    'appHoursMissing=0 rehomed=0'
             );
 
             const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -885,5 +890,251 @@ describe('main/ipc', () => {
             });
             await expect(handlers['selectSound'](trustedEvent)).resolves.toBeUndefined();
         });
+    });
+});
+
+describe('repair dialog logs', () => {
+    const dbRepo = (name: 'cardsDB' | 'listsDB' | 'kanbanDB' | 'moveDB' | 'sessionDB') =>
+        (DBs as any)[name] as {
+            insert: (doc: any) => Promise<unknown>;
+            clearSync: () => void;
+        };
+    const app = (hours: number) => ({
+        A: { appName: 'A', spentTimeInHour: hours, titleSpentTime: {} },
+    });
+
+    const seed = async () => {
+        await dbRepo('kanbanDB').insert([
+            {
+                _id: 'b1',
+                name: 'Work',
+                description: '',
+                lists: ['l1', 'goneList'],
+                focusedList: 'l1',
+                doneList: '',
+                relatedSessions: [],
+                spentHours: 0,
+            },
+        ]);
+        await dbRepo('listsDB').insert([
+            { _id: 'l1', title: 'Todo', cards: ['c1', 'goneCard', 'c1'] },
+            { _id: 'l2', title: 'Old', cards: ['c2'] },
+        ]);
+        await dbRepo('cardsDB').insert([
+            {
+                _id: 'c1',
+                title: 'Card One',
+                content: '',
+                sessionIds: ['s1', 'goneSession', 's1', 'sDead'],
+                spentTimeInHour: { estimated: 0, actual: 1 },
+            },
+            {
+                _id: 'c2',
+                title: 'Old Card',
+                content: '',
+                sessionIds: [],
+                spentTimeInHour: { estimated: 0, actual: 0 },
+            },
+            {
+                _id: 'c3',
+                title: 'Draft',
+                content: '',
+                sessionIds: [],
+                spentTimeInHour: { estimated: 0, actual: 0 },
+            },
+        ]);
+        await dbRepo('moveDB').insert([
+            { cardId: 'goneCard', fromListId: 'l1', toListId: 'l2', time: 2 },
+            { cardId: 'c1', fromListId: 'l1', toListId: 'goneList', time: 3 },
+        ]);
+        await dbRepo('sessionDB').insert([
+            { _id: 's1', startTime: 1000, spentTimeInHour: 0.5, boardId: 'b1', apps: app(0.5) },
+            {
+                _id: 'sDead',
+                startTime: 2000,
+                spentTimeInHour: 0.25,
+                boardId: 'goneBoard',
+                apps: app(0.25),
+            },
+            {
+                _id: 'sOver',
+                startTime: 3000,
+                spentTimeInHour: 1,
+                boardId: 'b1',
+                apps: app(1.5),
+            },
+            {
+                _id: 'sUnder',
+                startTime: 4000,
+                spentTimeInHour: 1,
+                boardId: 'b1',
+                apps: app(0.5),
+            },
+            { _id: 'sMissing', startTime: 5000, spentTimeInHour: 1, boardId: 'b1', apps: {} },
+        ]);
+    };
+
+    const dataLogCalls = () =>
+        (log as jest.Mock).mock.calls.filter(([scope]) => scope === 'data') as [
+            string,
+            string,
+            string,
+            string?,
+        ][];
+    const messages = () => dataLogCalls().map((call) => call[2]);
+    const detailFor = (prefix: string): string =>
+        dataLogCalls().find((call) => call[2].startsWith(prefix))?.[3] ?? '';
+
+    beforeEach(async () => {
+        jest.clearAllMocks();
+        init.win = mockWin;
+        mockWin.webContents = webContents;
+        mockWin.isDestroyed.mockReturnValue(false);
+        setup();
+        await loadDBs(['cardsDB', 'listsDB', 'kanbanDB', 'moveDB', 'sessionDB']);
+        runInTransaction(() => {
+            for (const name of ['cardsDB', 'listsDB', 'kanbanDB', 'moveDB', 'sessionDB'] as const) {
+                dbRepo(name).clearSync();
+            }
+        });
+        await seed();
+    });
+
+    it('writes the data-check scan block then the calibration scan block for the settings check button', async () => {
+        await handlers['scanDataIssues'](trustedEvent, true);
+
+        const logged = messages();
+        expect(logged[0]).toBe(
+            'data check scan detachedCards=1 orphanCards=1 orphanLists=1 deadMoves=2 ' +
+                'danglingBoardLists=1 danglingListCards=2 danglingCardSessions=2 ' +
+                'invalidBoardFixable=1 invalidBoardBlocked=0 appHoursOver=1 appHoursUnder=1 ' +
+                'appHoursMissing=1'
+        );
+        expect(
+            logged.indexOf('app-hours scan appHoursOver=1 appHoursUnder=1 appHoursMissing=1')
+        ).toBeGreaterThan(0);
+        expect(
+            logged.indexOf('pomodoros whose app hours exceed their total (appHoursOver=1)')
+        ).toBeGreaterThan(
+            logged.indexOf('app-hours scan appHoursOver=1 appHoursUnder=1 appHoursMissing=1')
+        );
+
+        expect(detailFor('cards from deleted boards or lists (detachedCards=1)')).toContain(
+            'card=c2 title="Old Card" spent=0.00h sessions=0 list=l2 listTitle="Old"'
+        );
+        expect(detailFor('move records naming missing cards or lists (deadMoves=2)')).toContain(
+            'card=c1 title="Card One" from=l1 to=goneList time=1970-01-01T00:00:00.003Z'
+        );
+        expect(
+            detailFor(
+                'pomodoros on a card with an invalid board, fixable automatically (invalidBoardFixable=1)'
+            )
+        ).toBe(
+            'session=sDead board=goneBoard start=1970-01-01T00:00:02.000Z spent=0.25h apps=1 ' +
+                'target=b1 name="Work"'
+        );
+        expect(
+            logged.some((message) =>
+                message.startsWith('pomodoros without a card or a valid board')
+            )
+        ).toBe(false);
+        expect(
+            logged.some((message) =>
+                message.startsWith('pomodoros on a valid board but not on any card')
+            )
+        ).toBe(false);
+        expect(detailFor('pomodoros whose app hours exceed their total (appHoursOver=1)')).toBe(
+            'session=sOver start=1970-01-01T00:00:03.000Z spent=1.00h appHours=1.50h ' +
+                'delta=0.50h state=over'
+        );
+    });
+
+    it('writes a calibration scan log only on the flagged calibration request', async () => {
+        await handlers['scanSessionHours'](trustedEvent, true);
+
+        const logged = messages();
+        expect(logged[0]).toBe('app-hours scan appHoursOver=1 appHoursUnder=1 appHoursMissing=1');
+        expect(logged).toContain(
+            'pomodoros whose app hours fall short of their total (appHoursUnder=1)'
+        );
+        expect(logged).toContain('pomodoros with no app breakdown (appHoursMissing=1)');
+        expect(logged.some((message) => message.startsWith('data check scan'))).toBe(false);
+
+        (log as jest.Mock).mockClear();
+        await handlers['scanSessionHours'](trustedEvent, false);
+        await handlers['scanSessionHours'](trustedEvent);
+        await handlers['scanDataIssues'](trustedEvent);
+        expect(dataLogCalls()).toHaveLength(0);
+    });
+
+    it('writes a zero calibration summary when the rescan finds nothing to rewrite', async () => {
+        runInTransaction(() => {
+            dbRepo('sessionDB').clearSync();
+        });
+        await handlers['recalibrateSessionHours'](trustedEvent, {
+            over: true,
+            under: false,
+        });
+        expect(messages()).toEqual([
+            'app-hours calibration repaired=0 skipped=0 over=true under=false',
+        ]);
+    });
+
+    it('writes the repair summary and categorized details, even for a no-op repair', async () => {
+        await handlers['repairData'](trustedEvent, {
+            cardIds: ['c3'],
+            listIds: ['l2'],
+            removeOrphanMoves: true,
+            listCardRefIds: ['l1'],
+            boardListRefIds: ['b1'],
+            cardSessionRefIds: ['c1'],
+            boardSessionIds: ['sDead'],
+        });
+
+        const logged = messages();
+        expect(logged[0]).toBe(
+            'data check repair removedCards=1 removedLists=1 removedMoves=2 ' +
+                'repairedRefs=5 fixedBoardSessions=1'
+        );
+        expect(logged).toContain('removed cards (removedCards=1)');
+        expect(detailFor('removed cards (removedCards=1)')).toBe('card=c3 title="Draft"');
+        expect(detailFor('removed lists (removedLists=1)')).toBe('list=l2 title="Old"');
+        expect(detailFor('reference owners repaired (repairedRefOwners=3)')).toContain(
+            'kind=listCards owner=l1 removed=2'
+        );
+        expect(detailFor('pomodoros aligned to their board (boardSessionUpdates=1)')).toBe(
+            'session=sDead target=b1'
+        );
+
+        (log as jest.Mock).mockClear();
+        await handlers['repairData'](trustedEvent, {
+            cardIds: [],
+            listIds: [],
+            removeOrphanMoves: false,
+            listCardRefIds: [],
+            boardListRefIds: [],
+            cardSessionRefIds: [],
+            boardSessionIds: [],
+        });
+        expect(messages()).toEqual([
+            'data check repair removedCards=0 removedLists=0 removedMoves=0 ' +
+                'repairedRefs=0 fixedBoardSessions=0',
+        ]);
+    });
+
+    it('does not write a repair log for moving a card back into a list', async () => {
+        await handlers['moveCardToBoard'](trustedEvent, {
+            cardId: 'c3',
+            targetListId: 'l1',
+        });
+        expect(messages()).toHaveLength(0);
+    });
+
+    it('leaves data.log alone when a scan or repair request is rejected', async () => {
+        const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+        await expect(handlers['scanDataIssues'](trustedEvent, 'yes')).rejects.toThrow(/boolean/);
+        await expect(handlers['repairData'](trustedEvent, null)).rejects.toThrow();
+        consoleError.mockRestore();
+        expect(dataLogCalls()).toHaveLength(0);
     });
 });

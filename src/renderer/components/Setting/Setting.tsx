@@ -754,6 +754,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
          */
         const [repairInstantClose, setRepairInstantClose] = useState(false);
         const [hoursOpen, setHoursOpen] = useState(false);
+        const [hoursLogScan, setHoursLogScan] = useState(false);
         const [importSummary, setImportSummary] = useState<ImportSummary | undefined>();
         const [importReportOperation, setImportReportOperation] = useState<'import' | 'merge'>(
             'import'
@@ -1138,35 +1139,38 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
          * the alert. A scan superseded by a newer click is ignored.
          */
         const scanSeq = useRef(0);
-        const onCheckData = useCallback(async () => {
-            const seq = ++scanSeq.current;
-            setReport(undefined);
-            setChecking(true);
-            setRepairInstantClose(false);
-            setRepairOpen(true);
-            try {
-                const next = await window.api.scanDataIssues();
-                if (seq !== scanSeq.current) {
-                    return;
+        const onCheckData = useCallback(
+            async (logScan = false) => {
+                const seq = ++scanSeq.current;
+                setReport(undefined);
+                setChecking(true);
+                setRepairInstantClose(false);
+                setRepairOpen(true);
+                try {
+                    const next = await window.api.scanDataIssues(logScan);
+                    if (seq !== scanSeq.current) {
+                        return;
+                    }
+                    setReport(next);
+                } catch (e) {
+                    if (seq !== scanSeq.current) {
+                        return;
+                    }
+                    setRepairOpen(false);
+                    feedback.alert({
+                        kind: 'error',
+                        title: FEEDBACK_MESSAGES.setting.dataCheckFailed,
+                        content: FEEDBACK_MESSAGES.setting.dataCheckFailedDetail(errorText(e)),
+                        actions: <OpenLogFolderButton onClick={onOpenLogDir} />,
+                    });
+                } finally {
+                    if (seq === scanSeq.current) {
+                        setChecking(false);
+                    }
                 }
-                setReport(next);
-            } catch (e) {
-                if (seq !== scanSeq.current) {
-                    return;
-                }
-                setRepairOpen(false);
-                feedback.alert({
-                    kind: 'error',
-                    title: FEEDBACK_MESSAGES.setting.dataCheckFailed,
-                    content: FEEDBACK_MESSAGES.setting.dataCheckFailedDetail(errorText(e)),
-                    actions: <OpenLogFolderButton onClick={onOpenLogDir} />,
-                });
-            } finally {
-                if (seq === scanSeq.current) {
-                    setChecking(false);
-                }
-            }
-        }, [onOpenLogDir]);
+            },
+            [onOpenLogDir]
+        );
 
         /**
          * A restore or a partial repair changes the set, so the dialog asks for
@@ -1313,7 +1317,8 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                         counts.unassigned +
                         counts.invalidBoardFixable +
                         counts.invalidBoardBlocked +
-                        counts.appHoursMismatch +
+                        counts.appHoursOver +
+                        counts.appHoursUnder +
                         counts.rehomed >
                     0;
                 if (hasResult) {
@@ -2309,12 +2314,20 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                             description={t('settings.system.dataRepairHint')}
                                             control={
                                                 <ControlCluster>
-                                                    <Button size="small" onClick={onCheckData}>
+                                                    <Button
+                                                        size="small"
+                                                        onClick={() => {
+                                                            void onCheckData(true);
+                                                        }}
+                                                    >
                                                         {t('settings.system.checkData')}
                                                     </Button>
                                                     <Button
                                                         size="small"
-                                                        onClick={() => setHoursOpen(true)}
+                                                        onClick={() => {
+                                                            setHoursLogScan(true);
+                                                            setHoursOpen(true);
+                                                        }}
                                                     >
                                                         {t('appHours.button')}
                                                     </Button>
@@ -2425,11 +2438,13 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                     onOpenAppHours={() => {
                         setRepairInstantClose(true);
                         setRepairOpen(false);
+                        setHoursLogScan(false);
                         setHoursOpen(true);
                     }}
                 />
                 <AppHoursCalibrationDialog
                     open={hoursOpen}
+                    logScan={hoursLogScan}
                     onClose={() => setHoursOpen(false)}
                     onRepaired={() => {
                         void reloadDataStore();

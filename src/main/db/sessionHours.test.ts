@@ -1,5 +1,9 @@
 import { DBs, loadDBs, runInTransaction } from './index';
-import { recalibrateSessionHours, scanSessionHours } from './sessionHours';
+import {
+    recalibrateSessionHours,
+    scanSessionHours,
+    scanSessionHoursWithEntries,
+} from './sessionHours';
 import type { PomodoroRecord } from '../../renderer/monitor/type';
 
 const sessionRepo = () =>
@@ -199,5 +203,24 @@ describe('session hours calibration', () => {
         });
         const report = await scanSessionHours();
         expect(report.over.total + report.under.total + report.missing.total).toBe(0);
+    });
+
+    it('returns every entry in dialog order for the calibration scan log', async () => {
+        await sessionRepo().insert([
+            createSession('small-over', 1000, 1, { A: 1.1 }),
+            createSession('big-over', 2000, 1, { A: 1.5 }),
+            createSession('old-missing', 3000, 1, {}),
+            createSession('new-missing', 4000, 1, {}),
+        ]);
+
+        const scan = await scanSessionHoursWithEntries();
+
+        expect(scan.report.over.total).toBe(2);
+        expect(scan.entries.map((entry) => `${entry.state}:${entry.sessionId}`)).toStrictEqual([
+            'over:big-over',
+            'over:small-over',
+            'missing:new-missing',
+            'missing:old-missing',
+        ]);
     });
 });

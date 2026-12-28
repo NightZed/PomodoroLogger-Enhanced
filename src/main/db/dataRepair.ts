@@ -1,9 +1,10 @@
 import { DBs, loadDBs, runInTransaction } from './index';
 import type { SqliteRepository } from './repository';
-import { scanSessionHours } from './sessionHours';
+import { scanSessionHoursWithEntries } from './sessionHours';
 import { roundHours } from '../../shared/hours';
 import type { Card, KanbanBoard, List, MoveInfo } from '../../renderer/components/Kanban/type';
 import { analyzeDataIssues, boardsOfCards, liveBoardsByCard } from '../../shared/dataIssues';
+import type { AppHoursLogEntry, IssueLogSource, SessionLogMeta } from '../../shared/dataLog';
 import type {
     DataIssuesReport,
     DataRepairPayload,
@@ -33,7 +34,7 @@ type CardRow = Pick<Card, '_id' | 'title' | 'sessionIds'> & {
 };
 type ListRow = Pick<List, '_id' | 'title' | 'cards'>;
 type BoardRow = Pick<KanbanBoard, '_id' | 'name' | 'lists'>;
-type MoveRefs = Pick<MoveInfo, 'cardId' | 'fromListId' | 'toListId'>;
+type MoveRefs = Pick<MoveInfo, 'cardId' | 'fromListId' | 'toListId' | 'time'>;
 type SessionBoardRow = {
     _id: string;
     boardId?: string | null;
@@ -50,6 +51,19 @@ const byStart = (
     b: { _id: string; startTime: number }
 ): number => a.startTime - b.startTime || (a._id < b._id ? -1 : a._id > b._id ? 1 : 0);
 
+export interface DataIssuesScanLogData {
+    source: IssueLogSource;
+    cardTitleById: Map<string, string>;
+    sessionById: Map<string, SessionLogMeta>;
+    appHoursEntries: AppHoursLogEntry[];
+    appHoursCounts: { over: number; under: number; missing: number };
+}
+
+export interface DataIssuesScanResult {
+    report: DataIssuesReport;
+    log?: DataIssuesScanLogData;
+}
+
 /**
  * Everything the "Check & Repair Data" dialog shows.
  *
@@ -64,7 +78,7 @@ const byStart = (
  * makes its move rows dead, and those show up on the next check rather than
  * inflating this one.
  */
-export async function scanDataIssues(): Promise<DataIssuesReport> {
+async function scanDataIssuesInternal(includeLog: boolean): Promise<DataIssuesScanResult> {
     const repos = await loadRepos();
     const cards = repos.cards.findFieldsSync<CardRow>({}, [
         'title',
@@ -73,7 +87,12 @@ export async function scanDataIssues(): Promise<DataIssuesReport> {
     ]);
     const lists = repos.lists.findFieldsSync<ListRow>({}, ['title', 'cards']);
     const boards = repos.boards.findFieldsSync<BoardRow>({}, ['name', 'lists']);
-    const moves = repos.moves.findFieldsSync<MoveRefs>({}, ['cardId', 'fromListId', 'toListId']);
+    const moves = repos.moves.findFieldsSync<MoveRefs>({}, [
+        'cardId',
+        'fromListId',
+        'toListId',
+        'time',
+    ]);
     const sessions = repos.sessions.findFieldsSync<SessionBoardRow>({}, ['boardId', 'startTime']);
 
     const issues = analyzeDataIssues<SessionBoardRow>({ boards, lists, cards, moves, sessions });
@@ -84,10 +103,11 @@ export async function scanDataIssues(): Promise<DataIssuesReport> {
 
     // The calibration is a second, cheaper sweep (paged json_each, a few
     // hundred rows at a time). It is folded in here so the dialog can point at
-    // it without a second click.
-    const hours = await scanSessionHours();
+    // it without a second click; the full entries are kept for the scan log.
+    const hoursScan = await scanSessionHoursWithEntries();
+    const hours = hoursScan.report;
 
-    return {
+    const report: DataIssuesReport = {
         detachedCards: issues.detachedCards,
         orphanCards: issues.orphanCards,
         lists: issues.orphanLists,
@@ -99,6 +119,81 @@ export async function scanDataIssues(): Promise<DataIssuesReport> {
         appHours: { over: hours.over.total, under: hours.under.total },
         invalidBoardSessions: issues.invalidBoardSessions,
     };
+
+    if (!includeLog) {
+        return { report };
+    }
+
+    const cardTitleById = new Map(cards.map((card) => [card._id, card.title]));
+    const sessionById = new Map<string, SessionLogMeta>();
+    const invalidBoardIds = [
+        ...issues.invalidBoardSessions.fixable.map((session) => session._id),
+        ...issues.invalidBoardSessions.blocked.map((session) => session._id),
+    ];
+    if (invalidBoardIds.length > 0) {
+        const rows = repos.sessions.findFieldsSync<{
+            _id: string;
+            boardId?: string | null;
+            startTime?: number;
+            spentTimeInHour?: number;
+            apps?: Record<string, unknown>;
+        }>({ _id: { $in: Array.from(new Set(invalidBoardIds)) } }, [
+            'boardId',
+            'startTime',
+            'spentTimeInHour',
+            'apps',
+        ]);
+        for (const row of rows) {
+            sessionById.set(row._id, {
+                boardId: row.boardId,
+                startTime: row.startTime,
+                spentTimeInHour: row.spentTimeInHour,
+                appCount: Object.keys(row.apps ?? {}).length,
+            });
+        }
+    }
+
+    return {
+        report,
+        log: {
+            source: issues,
+            cardTitleById,
+            sessionById,
+            appHoursEntries: hoursScan.entries,
+            appHoursCounts: {
+                over: hours.over.total,
+                under: hours.under.total,
+                missing: hours.missing.total,
+            },
+        },
+    };
+}
+
+export async function scanDataIssues(): Promise<DataIssuesReport> {
+    return (await scanDataIssuesInternal(false)).report;
+}
+
+/** The dialog report plus the shared-log inputs for the standalone data check. */
+export async function scanDataIssuesWithLog(): Promise<DataIssuesScanResult> {
+    return scanDataIssuesInternal(true);
+}
+
+export interface RepairRefOwnerLog {
+    kind: 'boardLists' | 'listCards' | 'cardSessions';
+    ownerId: string;
+    count: number;
+}
+
+export interface RepairDataLogDetails {
+    removedCards: { _id: string; title: string }[];
+    removedLists: { _id: string; title: string }[];
+    repairedRefOwners: RepairRefOwnerLog[];
+    boardSessionUpdates: { _id: string; boardId: string }[];
+}
+
+export interface RepairDataWithLog {
+    result: DataRepairResult;
+    details: RepairDataLogDetails;
 }
 
 /**
@@ -110,7 +205,7 @@ export async function scanDataIssues(): Promise<DataIssuesReport> {
  * so dropping dead references and deleting a card cannot produce a half-updated
  * row.
  */
-export async function repairData(payload: DataRepairPayload): Promise<DataRepairResult> {
+async function repairDataInternal(payload: DataRepairPayload): Promise<RepairDataWithLog> {
     const repos = await loadRepos();
     const lists = repos.lists.findSync<List>();
     const boards = repos.boards.findSync<KanbanBoard>();
@@ -128,6 +223,28 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
     const listRefIds = new Set(payload.listCardRefIds);
     const boardRefIds = new Set(payload.boardListRefIds);
     const cardRefIds = new Set(payload.cardSessionRefIds);
+
+    const removedCardTitles =
+        cardIds.size === 0
+            ? new Map<string, string>()
+            : new Map(
+                  repos.cards
+                      .findFieldsSync<{ _id: string; title?: string }>(
+                          { _id: { $in: Array.from(cardIds) } },
+                          ['title']
+                      )
+                      .map((row) => [row._id, row.title ?? ''])
+              );
+    const removedCards = Array.from(cardIds).map((id) => ({
+        _id: id,
+        title: removedCardTitles.get(id) ?? '',
+    }));
+    const listTitleById = new Map(lists.map((list) => [list._id, list.title ?? '']));
+    const removedLists = Array.from(listIds).map((id) => ({
+        _id: id,
+        title: listTitleById.get(id) ?? '',
+    }));
+    const repairedRefOwners: RepairRefOwnerLog[] = [];
 
     // Only the cards whose `sessionIds` are being repaired need their full row
     // (the renderer replaces them wholesale). Reading every card would parse
@@ -148,6 +265,7 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
         const next: string[] = [];
         const seen = new Set<string>();
         let changed = false;
+        let ownerRemoved = 0;
 
         for (const cardId of list.cards ?? []) {
             if (cardIds.has(cardId)) {
@@ -159,6 +277,7 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
             if (fixRefs && (!cardById.has(cardId) || seen.has(cardId))) {
                 changed = true;
                 repairedRefs += 1;
+                ownerRemoved += 1;
                 continue;
             }
             seen.add(cardId);
@@ -167,6 +286,9 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
 
         if (changed) {
             updatedLists[list._id] = { ...list, cards: next };
+        }
+        if (ownerRemoved > 0) {
+            repairedRefOwners.push({ kind: 'listCards', ownerId: list._id, count: ownerRemoved });
         }
     }
 
@@ -193,6 +315,7 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
         const next: string[] = [];
         const seen = new Set<string>();
         let changed = false;
+        let ownerRemoved = 0;
 
         for (const listId of board.lists ?? []) {
             if (listIds.has(listId)) {
@@ -202,6 +325,7 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
             if (fixRefs && (!listById.has(listId) || seen.has(listId))) {
                 changed = true;
                 repairedRefs += 1;
+                ownerRemoved += 1;
                 continue;
             }
             seen.add(listId);
@@ -214,6 +338,9 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
                 draft.lists = next;
             }
         }
+        if (ownerRemoved > 0) {
+            repairedRefOwners.push({ kind: 'boardLists', ownerId: board._id, count: ownerRemoved });
+        }
     }
 
     const updatedCards: { [id: string]: Card } = {};
@@ -221,11 +348,13 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
         const next: string[] = [];
         const seen = new Set<string>();
         let changed = false;
+        let ownerRemoved = 0;
 
         for (const sessionId of card.sessionIds ?? []) {
             if (!sessionIds.has(sessionId) || seen.has(sessionId)) {
                 changed = true;
                 repairedRefs += 1;
+                ownerRemoved += 1;
                 continue;
             }
             seen.add(sessionId);
@@ -234,6 +363,13 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
 
         if (changed) {
             updatedCards[card._id] = { ...card, sessionIds: next };
+        }
+        if (ownerRemoved > 0) {
+            repairedRefOwners.push({
+                kind: 'cardSessions',
+                ownerId: card._id,
+                count: ownerRemoved,
+            });
         }
     }
 
@@ -353,13 +489,33 @@ export async function repairData(payload: DataRepairPayload): Promise<DataRepair
     });
 
     return {
-        removedCards: Array.from(cardIds),
-        removedLists: Array.from(listIds),
-        updatedCards,
-        updatedLists,
-        updatedBoards,
-        removedMoves,
-        repairedRefs,
-        fixedBoardSessions: boardSessionUpdates.length,
+        result: {
+            removedCards: Array.from(cardIds),
+            removedLists: Array.from(listIds),
+            updatedCards,
+            updatedLists,
+            updatedBoards,
+            removedMoves,
+            repairedRefs,
+            fixedBoardSessions: boardSessionUpdates.length,
+        },
+        details: {
+            removedCards,
+            removedLists,
+            repairedRefOwners,
+            boardSessionUpdates: boardSessionUpdates.map((update) => ({
+                _id: update._id,
+                boardId: update.boardId,
+            })),
+        },
     };
+}
+
+export async function repairData(payload: DataRepairPayload): Promise<DataRepairResult> {
+    return (await repairDataInternal(payload)).result;
+}
+
+/** The repair result plus the details the repair log records. */
+export async function repairDataWithLog(payload: DataRepairPayload): Promise<RepairDataWithLog> {
+    return repairDataInternal(payload);
 }

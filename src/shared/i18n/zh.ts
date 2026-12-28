@@ -573,7 +573,7 @@ export const zh: CatalogShape<typeof en> = {
         restoreFailed: '恢复失败',
         restoreFailedDetail: (restored: number, detail: string): string =>
             `失败前已恢复 ${restored} 张卡片：${detail}`,
-        applySelected: (count: number): string => `处理选中项 (${count})`,
+        applySelected: (): string => `处理`,
         selected: (count: number): string => `已选 ${count} 项`,
         sessions: (count: number): string => `${count} 个番茄`,
         noRecord: '未记录时长',
@@ -623,6 +623,8 @@ export const zh: CatalogShape<typeof en> = {
             `有 ${duration} 的番茄时长无法归到任何应用。这些番茄不会被改动。`,
         missingSummary: (count: number): string =>
             `应用时长均已对得上，另有 ${count} 个番茄没有应用明细`,
+        sessionWithId: (id: string, time: string): string => `(番茄 id: ${id}) ${time}`,
+        moreInLog: (count: number): string => `另有 ${count} 条，更多数据见日志`,
         sessionTotal: '总时长',
         appTotal: '应用',
         deltaMore: '多出',
@@ -635,7 +637,7 @@ export const zh: CatalogShape<typeof en> = {
         hoursMinutes: (hours: number, minutes: number): string => `${hours} 小时 ${minutes} 分`,
         selectGroup: '选择',
         selected: (count: number): string => `已选 ${count} 个番茄`,
-        apply: (count: number): string => `校准 ${count} 个`,
+        apply: (): string => `校准`,
         confirmTitle: '要校准这些番茄吗？',
         confirmOver: (count: number): string => `${count} 个番茄的应用时长会被按比例缩小。`,
         confirmUnder: (count: number): string => `${count} 个番茄的应用时长会被按比例放大。`,

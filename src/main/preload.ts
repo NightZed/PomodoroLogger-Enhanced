@@ -141,11 +141,12 @@ const api: ExposedAPI = {
         invoke<CardMoveResult>(IpcEventName.MoveCardToBoard, payload),
     [IpcEventName.MoveCardInBoard]: (payload: MoveCardInBoardPayload) =>
         invoke<CardMoveResult>(IpcEventName.MoveCardInBoard, payload),
-    [IpcEventName.ScanDataIssues]: () => invoke<DataIssuesReport>(IpcEventName.ScanDataIssues),
+    [IpcEventName.ScanDataIssues]: (logScan?: boolean) =>
+        invoke<DataIssuesReport>(IpcEventName.ScanDataIssues, logScan),
     [IpcEventName.RepairData]: (payload: DataRepairPayload) =>
         invoke<DataRepairResult>(IpcEventName.RepairData, payload),
-    [IpcEventName.ScanSessionHours]: () =>
-        invoke<SessionHoursReport>(IpcEventName.ScanSessionHours),
+    [IpcEventName.ScanSessionHours]: (logScan?: boolean) =>
+        invoke<SessionHoursReport>(IpcEventName.ScanSessionHours, logScan),
     [IpcEventName.RecalibrateSessionHours]: (options: RecalibrateSessionHoursOptions) =>
         invoke<RecalibrateSessionHoursResult>(IpcEventName.RecalibrateSessionHours, options),
     [IpcEventName.RecordFinishedSession]: (payload: FinishedSessionPayload) =>

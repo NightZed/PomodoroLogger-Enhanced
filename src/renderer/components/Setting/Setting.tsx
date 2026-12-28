@@ -2169,36 +2169,6 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                 </SettingsSection>
 
                                 <SettingsSection>
-                                    <GroupTitle>{t('settings.system.logging')}</GroupTitle>
-                                    <Card>
-                                        <SettingsRow
-                                            title={t('settings.system.logLevel')}
-                                            description={t('settings.system.logLevelHint')}
-                                            control={
-                                                <Segmented<LogLevel>
-                                                    ariaLabel={t('settings.system.logLevel')}
-                                                    value={props.logLevel}
-                                                    options={LOG_LEVEL_OPTIONS.map((option) => ({
-                                                        value: option.value,
-                                                        label: t(option.labelKey),
-                                                    }))}
-                                                    onChange={props.setLogLevel}
-                                                />
-                                            }
-                                        />
-                                        <SettingsRow
-                                            title={t('settings.system.logFolder')}
-                                            description={t('settings.system.logFolderHint')}
-                                            control={
-                                                <Button size="small" onClick={onOpenLogDir}>
-                                                    {t('settings.system.openLogFolder')}
-                                                </Button>
-                                            }
-                                        />
-                                    </Card>
-                                </SettingsSection>
-
-                                <SettingsSection>
                                     <GroupTitle>{t('settings.group.startupWindow')}</GroupTitle>
                                     <Card>
                                         <SettingsRow
@@ -2280,6 +2250,36 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                                     // download that never starts.
                                                     disabled={!props.autoUpdate}
                                                 />
+                                            }
+                                        />
+                                    </Card>
+                                </SettingsSection>
+
+                                <SettingsSection>
+                                    <GroupTitle>{t('settings.system.logging')}</GroupTitle>
+                                    <Card>
+                                        <SettingsRow
+                                            title={t('settings.system.logLevel')}
+                                            description={t('settings.system.logLevelHint')}
+                                            control={
+                                                <Segmented<LogLevel>
+                                                    ariaLabel={t('settings.system.logLevel')}
+                                                    value={props.logLevel}
+                                                    options={LOG_LEVEL_OPTIONS.map((option) => ({
+                                                        value: option.value,
+                                                        label: t(option.labelKey),
+                                                    }))}
+                                                    onChange={props.setLogLevel}
+                                                />
+                                            }
+                                        />
+                                        <SettingsRow
+                                            title={t('settings.system.logFolder')}
+                                            description={t('settings.system.logFolderHint')}
+                                            control={
+                                                <Button size="small" onClick={onOpenLogDir}>
+                                                    {t('settings.system.openLogFolder')}
+                                                </Button>
                                             }
                                         />
                                     </Card>

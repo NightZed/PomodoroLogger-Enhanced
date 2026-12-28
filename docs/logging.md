@@ -2,23 +2,23 @@
 
 Pomodoro Logger Enhanced 把诊断信息写到 `<dataDir>/logs`：
 
-| 构建 | 文件夹 |
-| --- | --- |
-| 安装版 | `%APPDATA%\PomodoroLogger\logs` |
-| 开发（`pnpm start`） | `<repo>/.local/dev/logs` |
-| 测试 | `<repo>/.local/test/logs`（`posttest` 时删除） |
+| 构建                 | 文件夹                                         |
+| -------------------- | ---------------------------------------------- |
+| 安装版               | `%APPDATA%\PomodoroLogger\logs`                |
+| 开发（`pnpm start`） | `<repo>/.local/dev/logs`                       |
+| 测试                 | `<repo>/.local/test/logs`（`posttest` 时删除） |
 
 `<dataDir>` 就是设置页里 **Open Data Folder** 打开的那个目录；日志与 `db/`、`db-bk/`、`screenshots/` 平级，绝不放进 `db/` 里面。
 
 ## 文件
 
-| 文件 | 内容 |
-| --- | --- |
-| `app.log` | 启动横幅（版本、Electron、平台、日志级别）、更新流程、IPC 失败、worker 回退、迁移摘要 |
-| `active-win.log` | 活动窗口后端的初始化与失败（这个名字是故意保留的历史命名） |
-| `crash.log` | 渲染层崩溃报告、`uncaughtException`、`unhandledRejection`、`render-process-gone`、`child-process-gone`、`did-fail-load`、preload 错误 |
-| `data.log` | 导入结果和全部导入问题（最多 500 条），包括对话框没能展示的那些；删除全部数据的完成记录 |
-| `migration.log` | 一次性的 NeDB → SQLite 报告，每次迁移时覆盖 |
+| 文件             | 内容                                                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `app.log`        | 启动横幅（版本、Electron、平台、日志级别）、更新流程、IPC 失败、worker 回退、迁移摘要                                                 |
+| `active-win.log` | 活动窗口后端的初始化与失败（这个名字是故意保留的历史命名）                                                                            |
+| `crash.log`      | 渲染层崩溃报告、`uncaughtException`、`unhandledRejection`、`render-process-gone`、`child-process-gone`、`did-fail-load`、preload 错误 |
+| `data.log`       | 导入结果和全部导入问题、数据检查扫描与修复日志、校准扫描与完成汇总、删除全部数据的完成记录（每类明细最多 500 条）                     |
+| `migration.log`  | 一次性的 NeDB → SQLite 报告，每次迁移时覆盖                                                                                           |
 
 每行以本地时间戳开头——带 UTC 偏移——后面是六位进程 id。
 本地时间对应用户当时看到的东西；偏移量保证这个瞬间在与另一台机器上的文件比对时没有歧义：
@@ -59,7 +59,9 @@ $env:POMODORO_LOG_LEVEL = 'debug'; pnpm start:prod
     ...
 ```
 
-导入成功时写一行结果计数（`records=`、`move=`、`cards=`、`lists=`、`boards=`、`detachedCards=`、`orphanCards=`、`orphanLists=`、`deadMoves=`、`danglingBoardLists=`、`danglingListCards=`、`danglingCardSessions=`、`boardless=`、`unassigned=`、`invalidBoardFixable=`、`invalidBoardBlocked=`、`appHoursMismatch=`、`rehomed=`），后面跟非空类别的明细分组；分组标题是英文说明加括号里的 `field=count`（例如 `pomodoros without a card or a valid board (boardless=13)`，超过 500 条时写 `boardless=总数, showing 500`）。
+导入成功时写一行结果计数（`records=`、`move=`、`cards=`、`lists=`、`boards=`、`detachedCards=`、`orphanCards=`、`orphanLists=`、`deadMoves=`、`danglingBoardLists=`、`danglingListCards=`、`danglingCardSessions=`、`boardless=`、`unassigned=`、`invalidBoardFixable=`、`invalidBoardBlocked=`、`appHoursOver=`、`appHoursUnder=`、`appHoursMissing=`、`rehomed=`），后面跟非空类别的明细分组；分组标题是英文说明加括号里的 `field=count`（例如 `pomodoros without a card or a valid board (boardless=13)`，超过 500 条时写 `boardless=总数, showing 500`）。应用时长按 `appHoursOver` / `appHoursUnder` / `appHoursMissing` 三组分别最多 500 条，明细行是 `session=… start=… spent=… appHours=… delta=… state=…`。
+
+设置页「检查并修复数据」按钮还会写 `data check scan …` 扫描日志与一份校准扫描日志，确认修复写 `data check repair …` 汇总及分类明细；「校准应用时长」按钮写 `app-hours scan …` 扫描日志，校准完成写 `app-hours calibration …` 汇总。弹窗内进入的检查/去校准与自动重扫不写扫描日志。
 
 ## 向用户索要日志
 

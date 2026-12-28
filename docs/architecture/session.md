@@ -74,6 +74,10 @@ Timer 页的 `pomodorosToday` 是缓存：挂载与数据重载（导入 / 全�
 - 修复时主进程重新扫描，**不接受渲染层传来的 id 列表**——那边拿到的只是快照。
 - 三组默认策略：`over`（应用多于总时长）默认勾选，`under`（少于）默认不勾（可能是手工补录），`missing`（没有应用明细）只展示不可修。
 - 校准弹窗始终列出 `over` / `under` / `missing` 三组，0 计数的组只显示标题（不带说明与勾选）；`over` 与 `under` 均为 0 时在清单顶部显示结论：三组全 0 用「所有番茄的应用时长都已经对得上」，只有 `missing` 时说明应用时长均已对得上、另有若干番茄没有应用明细。
+- 行文案与信息层级向数据检查弹窗看齐：标题行是 `(番茄 id: 123) 2026-01-02 10:00`，次要行是 `总时长 … · 应用 … · 多出/缺少/未归属 …`；每类只预览前 10 条，超出时在该类末尾显示纯文本 `另有 N 条，更多数据见日志`（英文对应）。主按钮只写「校准 / Calibrate」，选中数量留在页脚左侧。
+- 扫描日志（`app-hours scan appHoursOver=… appHoursUnder=… appHoursMissing=…` + 三类明细）与导入日志共用 `src/shared/dataLog.ts` 的三类分组构建：字段 `appHoursOver` / `appHoursUnder` / `appHoursMissing`，明细 `session=… start=… spent=… appHours=… delta=… state=over|under|missing`，`over` / `under` 按差值绝对值降序、`missing` 按开始时间降序，每类各自最多 500 条。
+- 扫描日志只在两个入口写：设置页「校准应用时长」按钮打开弹窗时一次；设置页「检查并修复数据」按钮打开时作为数据检查扫描块之后的第二块写一次。导入结果弹窗链路、数据检查「去校准」进入、修复/恢复后的自动重扫都不写扫描日志；扫描失败不写 `data.log`（错误走 `app.log`）。
+- 校准完成汇总行 `app-hours calibration repaired=… skipped=… over=… under=…` 始终写入（包括重扫后 0 条可改），不逐条列被改会话。
 - 写回只改 `apps` / `stay_time_in_second` / `doc` 三列，所以会话总时长、日历和看板统计不受影响。每批一个事务，中途失败只留下还没处理的会话，重跑即可（归一化是幂等的）。
 
 ## 卡片归属：一番茄一卡

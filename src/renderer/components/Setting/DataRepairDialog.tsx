@@ -619,6 +619,7 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                 </div>
             ),
             okText: t('dataRepair.confirmOk'),
+            pendingText: t('dataRepair.applying'),
             onOk: async () => {
                 const result = await runRepair(payload);
                 if (result === undefined) {
@@ -666,7 +667,6 @@ const DataRepairDialogInner = (props: DataRepairDialogProps) => {
                         <Button
                             type="primary"
                             danger={deleteCount > 0}
-                            loading={busy}
                             disabled={selected.size === 0 || props.loading === true}
                             onClick={apply}
                         >

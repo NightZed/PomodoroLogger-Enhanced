@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { App as AntdApp, Checkbox, Popconfirm } from 'antd';
+import { App as AntdApp, Button, Checkbox, Popconfirm } from 'antd';
 import { dialogMotionProps } from '../AppModal';
 import { getPopupContainer } from '../popupLayer';
 import { FEEDBACK_MESSAGES } from './messages';
@@ -173,6 +173,82 @@ const ConfirmContent: React.FC<{
 };
 
 /**
+ * Footer for a confirmation whose work shows a static progress label instead
+ * of a spinner (see `ConfirmOptions.pendingText`).
+ *
+ * antd's default OK button turns into a loading spinner and closes as soon as
+ * `onOk` returns a promise, with no way to opt out. This pair of buttons keeps
+ * the same layout (rendered inside antd's own confirm button row) but locks
+ * both buttons and the dialog while the work runs, and only closes when the
+ * promise settles.
+ */
+const PendingFooter: React.FC<{
+    okText: React.ReactNode;
+    cancelText: React.ReactNode;
+    pendingText: string;
+    onOk?: () => void | Promise<unknown>;
+    onCancel?: () => void;
+    close: () => void;
+    lock: () => void;
+}> = ({ okText, cancelText, pendingText, onOk, onCancel, close, lock }) => {
+    const [pending, setPending] = React.useState(false);
+
+    const handleOk = async (): Promise<void> => {
+        if (pending) {
+            return;
+        }
+        if (!onOk) {
+            close();
+            return;
+        }
+        let result: void | Promise<unknown>;
+        try {
+            result = onOk();
+        } catch (error) {
+            close();
+            throw error;
+        }
+        if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+            setPending(true);
+            lock();
+            try {
+                await result;
+            } finally {
+                close();
+            }
+            return;
+        }
+        close();
+    };
+
+    const handleCancel = (): void => {
+        if (pending) {
+            return;
+        }
+        close();
+        onCancel?.();
+    };
+
+    return (
+        <>
+            <Button onClick={handleCancel} disabled={pending}>
+                {cancelText}
+            </Button>
+            <Button
+                type="primary"
+                autoFocus
+                onClick={() => {
+                    void handleOk();
+                }}
+                disabled={pending}
+            >
+                {pending ? pendingText : okText}
+            </Button>
+        </>
+    );
+};
+
+/**
  * Blocking decision with OK / Cancel.
  *
  * Clicking the mask (the empty area around the dialog) dismisses it and runs
@@ -187,6 +263,7 @@ export const confirm = ({
     kind = 'info',
     okText = t('common.ok'),
     cancelText = t('common.cancel'),
+    pendingText,
     checkbox,
     width = FEEDBACK_WIDTH,
     onOk,
@@ -195,7 +272,7 @@ export const confirm = ({
     // A mini window hides this dialog entirely; see `attention.ts`.
     requestWindowAttention('confirm');
 
-    return getFeedbackAppApi().modal.confirm({
+    const base = {
         ...dialogMotionProps,
         className: dialogClassName(kind),
         title,
@@ -206,10 +283,35 @@ export const confirm = ({
         width,
         centered: true,
         mask: { closable: true },
-        onOk,
         onCancel,
         getContainer: getPopupContainer,
+    };
+
+    if (pendingText === undefined) {
+        return getFeedbackAppApi().modal.confirm({ ...base, onOk });
+    }
+
+    const control: { instance?: ReturnType<FeedbackAppApi['modal']['confirm']> } = {};
+    const close = (): void => {
+        control.instance?.destroy();
+    };
+    control.instance = getFeedbackAppApi().modal.confirm({
+        ...base,
+        footer: () => (
+            <PendingFooter
+                okText={okText}
+                cancelText={cancelText}
+                pendingText={pendingText}
+                onOk={onOk}
+                onCancel={onCancel}
+                close={close}
+                lock={() =>
+                    control.instance?.update({ mask: { closable: false }, keyboard: false })
+                }
+            />
+        ),
     });
+    return control.instance;
 };
 
 /**

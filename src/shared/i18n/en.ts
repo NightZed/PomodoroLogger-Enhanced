@@ -618,6 +618,7 @@ export const en = {
             `${restored} ${plural(restored, 'card', 'cards')} were restored before the failure: ` +
             detail,
         applySelected: (): string => `Apply`,
+        applying: 'Applying…',
         selected: (count: number): string => `${count} selected`,
         sessions: (count: number): string => `${count} ${plural(count, 'pomodoro', 'pomodoros')}`,
         noRecord: 'No time recorded',
@@ -699,6 +700,7 @@ export const en = {
         selected: (count: number): string =>
             `${count} ${plural(count, 'pomodoro', 'pomodoros')} selected`,
         apply: (): string => `Calibrate`,
+        applying: 'Calibrating…',
         confirmTitle: 'Calibrate these pomodoros?',
         confirmOver: (count: number): string =>
             `${count} ${plural(count, 'pomodoro', 'pomodoros')} will have their app time scaled down.`,

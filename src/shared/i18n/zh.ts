@@ -574,6 +574,7 @@ export const zh: CatalogShape<typeof en> = {
         restoreFailedDetail: (restored: number, detail: string): string =>
             `失败前已恢复 ${restored} 张卡片：${detail}`,
         applySelected: (): string => `处理`,
+        applying: '处理中…',
         selected: (count: number): string => `已选 ${count} 项`,
         sessions: (count: number): string => `${count} 个番茄`,
         noRecord: '未记录时长',
@@ -638,11 +639,12 @@ export const zh: CatalogShape<typeof en> = {
         selectGroup: '选择',
         selected: (count: number): string => `已选 ${count} 个番茄`,
         apply: (): string => `校准`,
+        applying: '校准中…',
         confirmTitle: '要校准这些番茄吗？',
         confirmOver: (count: number): string => `${count} 个番茄的应用时长会被按比例缩小。`,
         confirmUnder: (count: number): string => `${count} 个番茄的应用时长会被按比例放大。`,
         confirmNote: '番茄总时长、日历和看板统计都不会改变。',
-        confirmOk: '校准',
+        confirmOk: '确认校准',
         done: (repaired: number, skipped: number): string =>
             `已校准 ${repaired} 个番茄` + (skipped > 0 ? `，跳过 ${skipped} 个` : ''),
         failed: '应用时长校准失败',

@@ -261,6 +261,77 @@ describe('DataRepairDialog', () => {
         ).toBeTruthy();
     });
 
+    it('keeps the apply button unchanged and shows a disabled progress label only on the confirmation while a repair runs', async () => {
+        let resolveRepair: (value: any) => void = () => {};
+        repairData.mockReturnValue(
+            new Promise((resolve) => {
+                resolveRepair = resolve;
+            })
+        );
+        renderDialog();
+
+        fireEvent.click(applyButton());
+        const confirmation = dialogTitled('Apply these fixes?');
+        await act(async () => {
+            fireEvent.click(within(confirmation).getByRole('button', { name: 'Apply' }));
+        });
+
+        const mainDialog = dialogTitled('Check & Repair Data');
+        const mainApply = within(mainDialog).getByRole('button', { name: 'Apply' });
+        expect(within(mainDialog).queryByRole('button', { name: 'Applying…' })).toBeNull();
+        expect((mainApply as HTMLButtonElement).disabled).toBe(false);
+        const confirmApply = within(confirmation).getByRole('button', {
+            name: 'Applying…',
+        }) as HTMLButtonElement;
+        expect(confirmApply.disabled).toBe(true);
+        const cancel = within(confirmation).getByRole('button', {
+            name: 'Cancel',
+        }) as HTMLButtonElement;
+        expect(cancel.disabled).toBe(true);
+
+        await act(async () => {
+            resolveRepair({
+                removedCards: ['c1'],
+                removedLists: ['l1'],
+                updatedCards: {},
+                updatedLists: {},
+                updatedBoards: {},
+                removedMoves: 3,
+                repairedRefs: 2,
+            });
+        });
+
+        await waitFor(() =>
+            expect(screen.queryByRole('dialog', { name: 'Apply these fixes?' })).toBeNull()
+        );
+        const restored = within(dialogTitled('Check & Repair Data')).getByRole('button', {
+            name: 'Apply',
+        }) as HTMLButtonElement;
+        expect(restored.disabled).toBe(false);
+    });
+
+    it('closes the confirmation and restores Apply when the repair fails', async () => {
+        repairData.mockRejectedValue(new Error('disk full'));
+        renderDialog();
+
+        fireEvent.click(applyButton());
+        const confirmation = dialogTitled('Apply these fixes?');
+        await act(async () => {
+            fireEvent.click(within(confirmation).getByRole('button', { name: 'Apply' }));
+        });
+
+        await waitFor(() =>
+            expect(screen.queryByRole('dialog', { name: 'Apply these fixes?' })).toBeNull()
+        );
+        expect((await screen.findAllByText('Could Not Repair Data')).length).toBeGreaterThan(0);
+        expect(screen.getAllByText(/disk full/).length).toBeGreaterThan(0);
+        const restored = within(dialogTitled('Check & Repair Data')).getByRole('button', {
+            name: 'Apply',
+        }) as HTMLButtonElement;
+        expect(restored.disabled).toBe(false);
+        expect(onRescan).not.toHaveBeenCalled();
+    });
+
     it('confirms even when the selection only repairs references', () => {
         renderDialog({
             detachedCards: [],

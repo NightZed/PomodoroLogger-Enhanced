@@ -267,6 +267,7 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
                 </div>
             ),
             okText: t('appHours.confirmOk'),
+            pendingText: t('appHours.applying'),
             onOk: async () => {
                 setBusy(true);
                 try {
@@ -380,7 +381,6 @@ const AppHoursCalibrationDialogInner = (props: AppHoursCalibrationDialogProps) =
                         </Button>
                         <Button
                             type="primary"
-                            loading={busy}
                             disabled={selectedCount === 0 || loading || failed}
                             onClick={apply}
                         >

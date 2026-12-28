@@ -65,6 +65,14 @@ describe('translation catalogs', () => {
         expect(t('timer.notify.completedToday', 2)).toBe('今天已完成 2 个番茄。\n\n');
     });
 
+    it('names the confirmation and in-progress buttons after the action verb', () => {
+        const t = createTranslator('zh');
+        expect(t('dataRepair.confirmOk')).toBe('确认处理');
+        expect(t('appHours.confirmOk')).toBe('确认校准');
+        expect(t('dataRepair.applying')).toBe('处理中…');
+        expect(t('appHours.applying')).toBe('校准中…');
+    });
+
     it('falls back to the key itself instead of logging', () => {
         const t = createTranslator('en');
         expect(t('does.not.exist' as any)).toBe('does.not.exist');

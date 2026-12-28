@@ -58,11 +58,11 @@ export interface ConfirmCheckboxOptions {
 /**
  * The button action of a blocking dialog.
  *
- * Returning a promise keeps the button in its loading state and holds the
- * dialog open until it settles, which is what a multi-step operation (deleting
- * a database before restarting) needs. A rejected promise leaves the dialog
- * open and surfaces as an `unhandledrejection`, so callers handle their own
- * errors and resolve.
+ * Returning a promise keeps the dialog open until it settles; by default the
+ * button shows a loading spinner while it runs. With `pendingText` the dialog
+ * closes once the promise settles, whether it resolves or rejects. Either way
+ * a rejected promise surfaces as an `unhandledrejection`, so callers handle
+ * their own errors and resolve.
  */
 export type FeedbackAction = () => void | Promise<unknown>;
 
@@ -76,6 +76,14 @@ export interface ConfirmOptions {
     okText?: string;
     /** Defaults to `Cancel`. */
     cancelText?: string;
+    /**
+     * In-place progress label for the OK button. When given, a promise from
+     * `onOk` no longer shows the loading spinner: the OK button switches to
+     * this text and greys out, Cancel greys out too, and the mask and Esc are
+     * locked until the promise settles and the dialog closes. Without it the
+     * button keeps antd's default loading spinner.
+     */
+    pendingText?: string;
     checkbox?: ConfirmCheckboxOptions;
     /** Defaults to `FEEDBACK_WIDTH`. */
     width?: number;

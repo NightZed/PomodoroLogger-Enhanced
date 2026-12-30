@@ -865,7 +865,10 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                             },
                         ]}
                     >
-                        <Input ref={titleRef} placeholder={t('kanban.cardEditor.title')} />
+                        <Input
+                            ref={titleRef}
+                            placeholder={t('kanban.cardEditor.titlePlaceholder')}
+                        />
                     </Form.Item>
                     {!thisIsCreating && card && card.createdTime !== undefined ? (
                         <CreatedTime style={{ marginTop: -4, marginBottom: 8 }}>
@@ -951,7 +954,9 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                                                     ref={contentRef}
                                                     autoSize={{ minRows: 6, maxRows: 16 }}
                                                     style={{ transition: 'none' }}
-                                                    placeholder={t('kanban.cardEditor.description')}
+                                                    placeholder={t(
+                                                        'kanban.cardEditor.descriptionPlaceholder'
+                                                    )}
                                                     aria-label={t('kanban.cardEditor.description')}
                                                     onKeyDown={onContentKeyDown}
                                                     onChange={(e: any) =>

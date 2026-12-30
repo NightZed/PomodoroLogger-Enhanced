@@ -53,23 +53,23 @@ const createBoardForm = (
     return formRef.current!;
 };
 
-describe('EditKanbanForm board editor tab', () => {
-    const EditorHarness = (props: { visible: boolean; isCreating: boolean }) => {
-        const [form] = Form.useForm();
-        return (
-            <EditKanbanForm
-                boardId=""
-                form={form}
-                visible={props.visible}
-                isCreating={props.isCreating}
-                onSave={jest.fn()}
-                onCancel={jest.fn()}
-                onDelete={jest.fn()}
-                nameValidator={() => true}
-            />
-        );
-    };
+const EditorHarness = (props: { visible: boolean; isCreating: boolean }) => {
+    const [form] = Form.useForm();
+    return (
+        <EditKanbanForm
+            boardId=""
+            form={form}
+            visible={props.visible}
+            isCreating={props.isCreating}
+            onSave={jest.fn()}
+            onCancel={jest.fn()}
+            onDelete={jest.fn()}
+            nameValidator={() => true}
+        />
+    );
+};
 
+describe('EditKanbanForm board editor tab', () => {
     const activeTabLabel = () =>
         document.body.querySelector('.ant-tabs-tab-active')?.textContent?.trim();
 
@@ -97,6 +97,28 @@ describe('EditKanbanForm board editor tab', () => {
             expect(activeTabLabel()).toBe('Edit');
         }
     );
+});
+
+describe('EditKanbanForm field hints', () => {
+    afterEach(() => {
+        cleanup();
+        document.body.innerHTML = '';
+    });
+
+    it('guides empty fields with examples while keeping their labels', () => {
+        renderEditor(<EditorHarness visible={true} isCreating={false} />);
+
+        const name = screen.getByRole('textbox', { name: 'Name' });
+        const description = screen.getByRole('textbox', { name: 'Description' });
+
+        expect({
+            name: name.getAttribute('placeholder'),
+            description: description.getAttribute('placeholder'),
+        }).toEqual({
+            name: 'e.g. Reading notes',
+            description: 'What is this board for?',
+        });
+    });
 });
 
 describe('EditKanbanForm board name validation', () => {

@@ -235,7 +235,11 @@ export const EditKanbanForm = (props: FormProps) => {
                             { validator },
                         ]}
                     >
-                        <Input ref={nameRef} onKeyDown={onKeydown} />
+                        <Input
+                            ref={nameRef}
+                            placeholder={t('kanban.boardEditor.namePlaceholder')}
+                            onKeyDown={onKeydown}
+                        />
                     </Form.Item>
                     {!isCreating && createdTime !== undefined ? (
                         <CreatedTime style={{ marginTop: -4, marginBottom: 8 }}>
@@ -261,6 +265,9 @@ export const EditKanbanForm = (props: FormProps) => {
                                         <Form.Item name="description">
                                             <Input.TextArea
                                                 autoSize={{ minRows: 3, maxRows: 5 }}
+                                                placeholder={t(
+                                                    'kanban.boardEditor.descriptionPlaceholder'
+                                                )}
                                                 aria-label={t('kanban.boardEditor.description')}
                                                 onKeyDown={onKeydown}
                                             />

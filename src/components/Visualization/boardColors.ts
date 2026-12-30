@@ -30,6 +30,10 @@ export interface BoardColorOptions {
 }
 
 const OPAQUE_HEX = /^#[0-9a-f]{6}$/i;
+
+/** Whether a stored board colour is a usable opaque six-digit hex. */
+export const isManualBoardColor = (value: unknown): value is string =>
+    typeof value === 'string' && OPAQUE_HEX.test(value);
 /** WCAG AA for normal text; the first goal of the readable colour rule. */
 const MIN_TEXT_CONTRAST = 4.5;
 /** Minimum separation from the elevated surface, best effort within the text goal. */
@@ -149,7 +153,7 @@ const manualColorOf = (
     if (options?.useManualColors === false) {
         return undefined;
     }
-    if (typeof board.color !== 'string' || !OPAQUE_HEX.test(board.color)) {
+    if (!isManualBoardColor(board.color)) {
         return undefined;
     }
     return adaptBoardColor(board.color, tokens);

@@ -145,7 +145,7 @@ describe('EditKanbanForm board mark', () => {
         const tintPreview = screen
             .getByRole('button', { name: 'Tint background' })
             .querySelector('span[aria-hidden="true"]') as HTMLElement;
-        expect(getComputedStyle(tintPreview).backgroundColor).toBe('rgb(248, 247, 235)');
+        expect(getComputedStyle(tintPreview).backgroundColor).toBe('rgb(227, 221, 173)');
     });
 
     it('keeps the panel open while choosing icon, color and style', async () => {

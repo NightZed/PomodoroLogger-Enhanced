@@ -42,12 +42,12 @@ describe('board marks palette', () => {
         expect(resolved.visual.stripeColor).toBe('#112233');
     });
 
-    it('mixes the tint at 8% on a light surface and 15% on a dark one', () => {
+    it('mixes the tint at 32% on a light surface and 20% on a dark one', () => {
         const light = resolveBoardMarkVisual('#f2d600', 'tint', '#ffffff');
         const dark = resolveBoardMarkVisual('#f2d600', 'tint', '#1f1f1f');
 
-        expect(light.tintBackground).toBe('#fefceb');
-        expect(dark.tintBackground).toBe('#3f3a1a');
+        expect(light.tintBackground).toBe('#fbf2ad');
+        expect(dark.tintBackground).toBe('#494419');
     });
 
     it('mixes the border at 50% of the surface and the board color', () => {
@@ -62,7 +62,7 @@ describe('board marks palette', () => {
 
         const tinted = resolveBoardMarkVisual('#efd300', 'tint', '#ffffff');
         expect(tinted.iconColor).toBe('#efd300');
-        expect(tinted.tintBackground).toBe('#fefbeb');
+        expect(tinted.tintBackground).toBe('#faf1ad');
     });
 
     it('translates the style into a surface style without changing the colour for no style', () => {

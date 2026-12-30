@@ -32,8 +32,8 @@ import { isManualBoardColor } from '../../../components/Visualization/boardColor
 import { mix, parseHexColor, type Rgb, relativeLuminance, toHex } from './Card/labelPalette';
 
 /** How much of the board colour is mixed into the surface for the tint style. */
-const BOARD_TINT_ALPHA_LIGHT = 0.08;
-const BOARD_TINT_ALPHA_DARK = 0.15;
+const BOARD_TINT_ALPHA_LIGHT = 0.32;
+const BOARD_TINT_ALPHA_DARK = 0.2;
 /** How much of the board colour is mixed into the surface for the border style. */
 const BOARD_BORDER_ALPHA = 0.5;
 /** Width of the left stripe in pixels. */

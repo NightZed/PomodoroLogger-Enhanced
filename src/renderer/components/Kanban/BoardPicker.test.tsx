@@ -147,7 +147,7 @@ describe('BoardPicker board marks', () => {
 
         const marked = screen.getByRole('option', { name: /Marked/ }) as HTMLElement;
         expect(marked.querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
-        expect(marked.style.backgroundColor).toBe('rgb(248, 247, 235)');
+        expect(marked.style.backgroundColor).toBe('rgb(227, 221, 173)');
         // On the unselected bgElevated surface the bright yellow is darkened.
         expect((marked.querySelector('span[aria-hidden="true"]') as HTMLElement).style.color).toBe(
             'rgb(169, 149, 0)'

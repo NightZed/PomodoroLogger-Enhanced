@@ -368,7 +368,7 @@ describe('BoardBrief board marks', () => {
         const card = container.querySelector('[data-tour="kanban-brief-card"]') as HTMLElement;
 
         expect(card.querySelector('h1 span[aria-hidden="true"] svg')).not.toBeNull();
-        expect(card.style.backgroundColor).toBe('rgb(248, 247, 235)');
+        expect(card.style.backgroundColor).toBe('rgb(227, 221, 173)');
     });
 
     it('adapts the derived default color for the card surface when no color was picked', () => {

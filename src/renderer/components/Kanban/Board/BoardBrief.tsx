@@ -262,7 +262,7 @@ const Header = styled.div`
         min-width: 0;
         margin: 0;
         display: flex;
-        align-items: baseline;
+        align-items: center;
         font-size: 16px;
 
         .brief-title {

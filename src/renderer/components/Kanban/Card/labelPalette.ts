@@ -223,3 +223,14 @@ export function normalizeLabelColors(value: unknown): Array<string | null> {
         return parsed ? toHex(parsed) : fallback;
     });
 }
+
+/**
+ * Canonical form of the board palette stored in the settings table.
+ *
+ * Same slot rules as the label palette -- ten factory colours followed by
+ * five empty slots -- but a separate setting: editing a board colour slot
+ * never touches the label palette and vice versa.
+ */
+export function normalizeBoardColorPalette(value: unknown): Array<string | null> {
+    return normalizeLabelColors(value);
+}

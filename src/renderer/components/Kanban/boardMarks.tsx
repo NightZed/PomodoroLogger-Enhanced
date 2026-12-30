@@ -28,6 +28,7 @@ import {
 } from '@ant-design/icons';
 import type { BoardColorStyle } from './type';
 import type { PlainMessageKey } from '../../../shared/i18n';
+import { isManualBoardColor } from '../../../components/Visualization/boardColors';
 import { mix, parseHexColor, type Rgb, relativeLuminance, toHex } from './Card/labelPalette';
 
 /** How much of the board colour is mixed into the surface for the tint style. */
@@ -82,11 +83,8 @@ const BOARD_ICON_BY_KEY = new Map(BOARD_ICON_OPTIONS.map((option) => [option.key
 export const getBoardIconOption = (key: string | undefined): BoardIconOption | undefined =>
     key === undefined ? undefined : BOARD_ICON_BY_KEY.get(key);
 
-const OPAQUE_HEX = /^#[0-9a-f]{6}$/i;
-
 /** Validates a hand-picked board colour: opaque six-digit hex only. */
-export const isValidBoardColor = (value: unknown): value is string =>
-    typeof value === 'string' && OPAQUE_HEX.test(value);
+export const isValidBoardColor = (value: unknown): value is string => isManualBoardColor(value);
 
 export const normalizeBoardColor = (value: unknown): string | undefined =>
     isValidBoardColor(value) ? value.toLowerCase() : undefined;

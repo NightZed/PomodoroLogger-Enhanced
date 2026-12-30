@@ -25,6 +25,7 @@ import {
     normalizeBoardColor,
     normalizeBoardColorStyle,
 } from './boardMarks';
+import { normalizeBoardColorPalette } from './Card/labelPalette';
 import { BoardMarkPanel } from './BoardMarkPanel';
 
 /**
@@ -105,6 +106,9 @@ interface FormProps {
     icon?: string;
     color?: string;
     colorStyle?: BoardColorStyle;
+    /** The shared board colour palette, seeded into the editor and committed on save. */
+    boardColorPalette?: Array<string | null>;
+    onBoardColorPaletteChange?: (palette: Array<string | null>) => void;
     boards?: KanbanBoardState;
     onSave?: (values: {
         name: string;
@@ -141,9 +145,14 @@ export const EditKanbanForm = (props: FormProps) => {
         icon: savedIcon,
         color: savedColor,
         colorStyle: savedColorStyle,
+        boardColorPalette,
+        onBoardColorPaletteChange,
         boards = {},
     } = props;
     const { tokens } = useThemeTokens();
+    /** Palette slot edits are a draft; only Save / Create commits them. */
+    const [paletteDraft, setPaletteDraft] = useState<Array<string | null> | undefined>(undefined);
+    const palette = paletteDraft ?? normalizeBoardColorPalette(boardColorPalette);
     const [showMarkdownPreview, setShowMarkdownPreview] = useState(false);
     const [description, setDescription] = useState('');
     const nameRef = React.useRef<any>(null);
@@ -191,6 +200,11 @@ export const EditKanbanForm = (props: FormProps) => {
             setIcon(getBoardIconOption(savedIcon)?.key);
             setColor(normalizeBoardColor(savedColor));
             setColorStyle(normalizeBoardColorStyle(savedColorStyle));
+            setPaletteDraft(undefined);
+            setPanelOpen(false);
+        } else {
+            // Closing without saving drops the palette draft right away.
+            setPaletteDraft(undefined);
             setPanelOpen(false);
         }
     }, [visible, isCreating, savedHidden, savedIcon, savedColor, savedColorStyle]);
@@ -304,6 +318,8 @@ export const EditKanbanForm = (props: FormProps) => {
                     icon={icon}
                     color={color}
                     colorStyle={colorStyle}
+                    palette={palette}
+                    onPaletteChange={setPaletteDraft}
                     effectiveColor={effectiveColor}
                     surface={tokens.bgElevated}
                     onIconChange={setIcon}
@@ -378,6 +394,9 @@ export const EditKanbanForm = (props: FormProps) => {
                     onKeyDown={onKeydown}
                     onFinish={(values) => {
                         const savedColor = normalizeBoardColor(color);
+                        if (paletteDraft !== undefined) {
+                            onBoardColorPaletteChange?.(normalizeBoardColorPalette(paletteDraft));
+                        }
                         onSave?.({
                             ...values,
                             hidden,

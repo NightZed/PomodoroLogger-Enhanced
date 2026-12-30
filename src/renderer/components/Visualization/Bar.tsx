@@ -8,7 +8,6 @@ import type { List } from '../Kanban/type';
 
 interface ListCountBarProps {
     boardId: string;
-    width?: number | string;
     height?: number | string;
 }
 
@@ -32,13 +31,7 @@ const sameChartData = (a: ListCountBarStateProps, b: ListCountBarStateProps) =>
 
 type ListsCountBarInnerProps = ListCountBarProps & ListCountBarStateProps;
 
-const ListsCountBarInner = ({
-    values,
-    names,
-    manualColor,
-    width,
-    height,
-}: ListsCountBarInnerProps) => {
+const ListsCountBarInner = ({ values, names, manualColor, height }: ListsCountBarInnerProps) => {
     const { tokens } = useThemeTokens();
     // Without a hand-picked colour the chart keeps its old red bars; a valid
     // hand-picked colour paints the whole bar with the same effective colour
@@ -50,7 +43,6 @@ const ListsCountBarInner = ({
         <Bar
             values={values}
             names={names}
-            width={width}
             height={height}
             colors={color === undefined ? undefined : names.map(() => color)}
         />

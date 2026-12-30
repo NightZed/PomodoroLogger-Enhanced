@@ -206,6 +206,8 @@ interface Props extends KanbanState, KanbanActionTypes, BoardActionTypes, TimerA
      * long as the component.
      */
     currentTab: tabType;
+    /** Shared board colour palette, forwarded to the editor's colour panel. */
+    boardColorPalette: Array<string | null>;
     /** Writes a session-edit transaction's card state back into the store. */
     applyEdits: (result: SessionEditsResult) => void;
 }
@@ -870,6 +872,8 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                     colorStyle={
                         editingBoardId ? props.boards[editingBoardId]?.colorStyle : undefined
                     }
+                    boardColorPalette={props.boardColorPalette}
+                    onBoardColorPaletteChange={props.setBoardColorPalette}
                     boards={props.boards}
                     form={boardForm}
                     visible={visible}

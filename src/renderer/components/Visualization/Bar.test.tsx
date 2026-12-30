@@ -31,7 +31,7 @@ const mount = (color?: string) => {
     );
     return render(
         <Provider store={store}>
-            <ListsCountBar boardId="b1" width={100} height={26} />
+            <ListsCountBar boardId="b1" height={26} />
         </Provider>
     );
 };
@@ -57,13 +57,12 @@ describe('ListsCountBar', () => {
         expect(container.querySelectorAll('rect[fill="#e53935"]').length).toBe(0);
     });
 
-    it('falls back to red for an invalid colour and adapts the picked one to the theme', () => {
-        const invalid = mount('not-a-colour');
-        expect(invalid.container.querySelectorAll('rect[fill="#e53935"]').length).toBeGreaterThan(
-            0
-        );
-        invalid.unmount();
+    it('falls back to red for an invalid colour', () => {
+        const { container } = mount('not-a-colour');
+        expect(container.querySelectorAll('rect[fill="#e53935"]').length).toBeGreaterThan(0);
+    });
 
+    it('adapts the picked colour to the active theme', () => {
         const { container } = mount('#f2d600');
         try {
             act(() => {

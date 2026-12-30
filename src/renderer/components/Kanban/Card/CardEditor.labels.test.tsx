@@ -8,15 +8,28 @@
  * The card stores its label colour as a hex, so changing a palette slot must
  * not touch the card itself; only the dots in the editor follow the palette.
  */
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import {
     CARD,
     cleanupCardEditor,
+    closeCardEditor,
     openCardEditor,
     renderCardEditor,
 } from './CardEditor.testSupport';
 import { actions as timerActions } from '../../Timer/action';
+import { LABEL_COLORS } from './labelPalette';
+
+const openSlotPanel = async (slotLabel: string) => {
+    return screen.findByRole('group', { name: slotLabel });
+};
+
+const changeSlotColor = async (slotLabel: string, nextHex: string) => {
+    const panel = await openSlotPanel(slotLabel);
+    const hex = within(panel).getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(hex, { target: { value: nextHex } });
+    fireEvent.blur(hex);
+};
 
 const LABELLED_CARD = {
     ...CARD,
@@ -47,5 +60,38 @@ describe('CardEditor label palette', () => {
         expect(screen.getByRole('button', { name: 'Edit color #abcdef' })).toBeTruthy();
         // The palette slot moved; the label on the card did not.
         expect(store.getState().kanban.cards['card-1'].labels[0].color).toBe('#eb5a46');
+    });
+
+    it('commits palette edits only when the card is saved', async () => {
+        await openCardEditor(store, 'card-1');
+        fireEvent.click(screen.getByText('bug'));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit color #eb5a46' }));
+        await changeSlotColor('Color slot 4', '123456');
+
+        // Still a draft: the shared palette has not moved yet.
+        expect(store.getState().timer.labelColors[3]).toBe(LABEL_COLORS[3]);
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        });
+
+        await waitFor(() => expect(store.getState().timer.labelColors[3]).toBe('#123456'));
+    });
+
+    it('discards palette edits when the card editor is closed without saving', async () => {
+        await openCardEditor(store, 'card-1');
+        fireEvent.click(screen.getByText('bug'));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit color #eb5a46' }));
+        await changeSlotColor('Color slot 4', '123456');
+
+        expect(store.getState().timer.labelColors[3]).toBe(LABEL_COLORS[3]);
+
+        await closeCardEditor(store, 'card-1');
+        await openCardEditor(store, 'card-1');
+        fireEvent.click(screen.getByText('bug'));
+
+        // Reopening starts from the stored palette, not the discarded draft.
+        expect(screen.getByRole('button', { name: 'Edit color #eb5a46' })).toBeTruthy();
+        expect(store.getState().timer.labelColors[3]).toBe(LABEL_COLORS[3]);
     });
 });

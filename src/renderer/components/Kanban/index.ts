@@ -13,6 +13,7 @@ import type { SessionEditsResult } from '../../../shared/sessionEdits';
 const mapStateToProps = (state: RootState) => {
     return {
         ...state.kanban,
+        boardColorPalette: state.timer.boardColorPalette,
         timerManager: state.timer.timerManager,
         isFocusingOnChosenBoard: state.timer.boardId === state.kanban.kanban.chosenBoardId,
         isTimerRunning: state.timer.isRunning && state.timer.isFocusing,

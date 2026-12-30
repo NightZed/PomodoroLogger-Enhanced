@@ -1,7 +1,7 @@
 import { createAction, createReducer } from '@reduxjs/toolkit';
 import { Dispatch } from 'redux';
 import { actions as kanbanActions } from '../Kanban/action';
-import { normalizeLabelColors } from '../Kanban/Card/labelPalette';
+import { normalizeBoardColorPalette, normalizeLabelColors } from '../Kanban/Card/labelPalette';
 import { actions as historyActions } from '../History/action';
 import { applyFinishedSession } from '../Kanban/finishedSession';
 import { t } from '../../i18n';
@@ -209,6 +209,12 @@ export interface Setting {
      * already store the old hex, and clearing a slot does not touch them.
      */
     labelColors: Array<string | null>;
+    /**
+     * Board-wide palette shared by every board's colour panel. Same fifteen
+     * slots as `labelColors` but stored separately: editing a board colour
+     * slot never touches the label palette and vice versa.
+     */
+    boardColorPalette: Array<string | null>;
     calendarBaseColor: string;
     /**
      * When on, hand-picked board colours are used by the time treemap and the
@@ -415,6 +421,9 @@ export const setChosenRecord = createAction(
 );
 export const setDistractingList = createAction<DistractingRow[]>('[Setting]SET_DISTRACTING_LIST');
 export const setLabelColors = createAction<Array<string | null>>('[Setting]SET_LABEL_COLORS');
+export const setBoardColorPalette = createAction<Array<string | null>>(
+    '[Setting]SET_BOARD_COLOR_PALETTE'
+);
 export const extendCurrentSession = createAction<number>('[Timer]EXTEND_CURRENT_SESSION');
 export const setLongBreakDuration = createAction(
     '[Timer]SET_LONG_BREAK',
@@ -559,6 +568,10 @@ export const actions = {
             // `defaultState`'s factory array instead of resetting the palette
             // on every launch. Stored values are normalized on the way in.
             ['labelColors', (value: unknown) => setLabelColors(normalizeLabelColors(value))],
+            [
+                'boardColorPalette',
+                (value: unknown) => setBoardColorPalette(normalizeBoardColorPalette(value)),
+            ],
             ['autoUpdate', setAutoUpdate],
             ['autoDownload', setAutoDownload],
             ['calendarBaseColor', setCalendarBaseColor],
@@ -704,6 +717,16 @@ export const actions = {
             { upsert: true }
         );
     },
+    setBoardColorPalette:
+        (boardColorPalette: Array<string | null>) => async (dispatch: Dispatch) => {
+            const next = normalizeBoardColorPalette(boardColorPalette);
+            dispatch(setBoardColorPalette(next));
+            await settingDB.update(
+                { name: 'setting' },
+                { $set: { boardColorPalette: next } },
+                { upsert: true }
+            );
+        },
     setRestDuration: (restDuration: number) => (dispatch: Dispatch) => {
         dispatch(setRestDuration(restDuration));
         persistSettingWithDebounce('restDuration', restDuration);
@@ -1230,6 +1253,10 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
         .addCase(setLabelColors, (state, { payload }) => ({
             ...state,
             labelColors: payload,
+        }))
+        .addCase(setBoardColorPalette, (state, { payload }) => ({
+            ...state,
+            boardColorPalette: payload,
         }))
         .addCase(setChosenRecord, (state, { payload: { record } }) => ({
             ...state,

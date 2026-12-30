@@ -1,6 +1,6 @@
 import React, { FC, useState } from 'react';
 import styled, { createGlobalStyle } from 'styled-components';
-import { AutoComplete, Button, ColorPicker, Input, Popover } from 'antd';
+import { AutoComplete, Button, Input, Popover } from 'antd';
 import { AntdIcon as Icon } from '../../antdIcon';
 import { feedback, FEEDBACK_MESSAGES } from '../../feedback';
 import { getPopupContainer } from '../../popupLayer';
@@ -9,6 +9,7 @@ import { getLabelSuggestions } from './labelSuggestion';
 import { LABEL_COLORS, normalizeLabelColors } from './labelPalette';
 import { useLabelStyle } from './labelPaletteContext';
 import { useI18n } from '../../../i18n';
+import { ColorDots, getNestedPopupContainer, slotForColor, usePaletteSlots } from '../ColorPalette';
 import { Hint } from '../../../../components/common/Hint/Hint';
 import { pressable } from '../../../../components/common/pressable';
 
@@ -114,48 +115,6 @@ const ChipRemove = styled.span`
     }
 `;
 
-const ColorDot = styled.span<{ $color: string; $selected: boolean }>`
-    display: inline-block;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background-color: ${(props) => props.$color};
-    cursor: pointer;
-    margin-right: 4px;
-    /* Selection ring follows the theme: the old hard-coded #333 was invisible
-       on the dark theme (#1f1f1f) popover surface. The --pl-text token keeps
-       the old dark look in the light theme (rgba(0,0,0,0.85)) and turns it
-       into a light ring on a dark surface (rgba(255,255,255,0.85)). */
-    border: ${(props) => (props.$selected ? '2px solid var(--pl-text)' : '2px solid transparent')};
-    box-sizing: border-box;
-`;
-
-/**
- * An empty slot: a dashed ring with a plus. It is not a colour, so it never
- * takes the selected state; clicking it opens the picker straight away.
- */
-const EmptyDot = styled.span`
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    box-sizing: border-box;
-    margin-right: 4px;
-    border: 1px dashed var(--pl-text-tertiary);
-    border-radius: 50%;
-    color: var(--pl-text-tertiary);
-    font-size: 12px;
-    line-height: 1;
-    cursor: pointer;
-    user-select: none;
-
-    &:hover {
-        border-color: var(--pl-text);
-        color: var(--pl-text);
-    }
-`;
-
 const ColorGroup = styled.div`
     display: flex;
     flex-wrap: wrap;
@@ -174,24 +133,6 @@ const ColorGroupLabel = styled.span`
     color: var(--pl-text-secondary);
     font-size: 0.8rem;
     margin-right: 4px;
-`;
-
-/**
- * Positioning anchor for the slot editor. `Hint` is a plain function component
- * (it does not forward refs), so it cannot be the child of an antd `Popover`;
- * this span is the trigger instead, and the dot keeps its own hover hint
- * inside it.
- */
-const DotAnchor = styled.span`
-    display: inline-flex;
-    align-items: center;
-`;
-
-/** Reset row under the picker, inside the same surface as the colour controls. */
-const SlotActions = styled.div`
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 8px;
 `;
 
 /** Layout box of the edit popover: name field + palette + save. */
@@ -243,245 +184,6 @@ const EditActions = styled.div`
 `;
 
 type ColorRow = 'new' | 'edit';
-
-/**
- * Which slot currently holds `color`. Slot identity is the position in the
- * palette, so two slots may share a colour and the first match wins; a label
- * whose colour is not in the palette (an older card, or a suggestion that kept
- * its own hex) has no slot at all and therefore no highlighted dot.
- */
-const slotForColor = (colors: Array<string | null>, color: string): number | null => {
-    const normalized = color.trim().toLowerCase();
-    const index = colors.findIndex((candidate) => candidate !== null && candidate === normalized);
-    return index === -1 ? null : index;
-};
-
-/**
- * Wrapper around antd's ColorPicker panel: it gives the slot an accessible
- * name and puts the reset action on the same surface as the picker, so one
- * click on a selected dot is all it takes to change or reset that slot.
- *
- * Esc must not bubble to the label popover's own handler, which would close
- * the whole editor; the focus is handed back to the dot after closing.
- */
-const SlotPanel: FC<{
-    label: string;
-    resetLabel: string;
-    onReset: () => void;
-    onClose: () => void;
-    children: React.ReactNode;
-}> = ({ label, resetLabel, onReset, onClose, children }) => {
-    const ref = React.useRef<HTMLDivElement>(null);
-    React.useEffect(() => {
-        // The picker's first input is the hex field; focusing it puts a
-        // keyboard user straight on the value they came here to change.
-        ref.current?.querySelector('input')?.focus();
-    }, []);
-
-    return (
-        <div
-            ref={ref}
-            role="group"
-            aria-label={label}
-            onKeyDown={(event) => {
-                if (event.key === 'Escape' || event.keyCode === 27) {
-                    event.stopPropagation();
-                    onClose();
-                }
-            }}
-        >
-            {children}
-            <SlotActions>
-                <Button size="small" onClick={onReset}>
-                    {resetLabel}
-                </Button>
-            </SlotActions>
-        </div>
-    );
-};
-
-interface ColorDotsProps {
-    colors: Array<string | null>;
-    row: ColorRow;
-    selectedSlot: number | null;
-    editingSlot: { row: ColorRow; index: number } | null;
-    onActivate: (row: ColorRow, index: number) => void;
-    onSlotColorChange: (row: ColorRow, index: number, color: string) => void;
-    onSlotReset: (row: ColorRow, index: number) => void;
-    onSlotClose: (row: ColorRow, index: number) => void;
-    popupContainer: (triggerNode?: HTMLElement) => HTMLElement;
-}
-
-/**
- * One row of palette dots. The first click selects the slot's colour; clicking
- * the already-selected dot opens its colour panel. `select` and `edit` are
- * therefore the same handler: what changes is the dot's position in the state
- * machine, not the event.
- *
- * The selected state is the slot index, not the colour value: two slots may
- * hold the same colour, and comparing values would light both of them.
- * `key` is the index for the same reason (two equal colours cannot share a
- * React key).
- */
-const ColorDots: FC<ColorDotsProps> = ({
-    colors,
-    row,
-    selectedSlot,
-    editingSlot,
-    onActivate,
-    onSlotColorChange,
-    onSlotReset,
-    onSlotClose,
-    popupContainer,
-}) => {
-    const { t } = useI18n();
-    const dotRefs = React.useRef<Array<HTMLSpanElement | null>>([]);
-    // Index of the dot a click just selected. Entering the selected state adds
-    // the Hint wrapper, which remounts the dot; the effect below hands the
-    // focus to the new node so the second Enter/Space still lands on it.
-    const focusSlotRef = React.useRef<number | null>(null);
-    // Index of the dot a just-closed panel should return the focus to. A
-    // filled extra slot and an empty one are different DOM nodes, so the node
-    // that opened the panel may be gone by the time it closes.
-    const pendingFocusRef = React.useRef<number | null>(null);
-
-    React.useEffect(() => {
-        if (focusSlotRef.current === null) {
-            return;
-        }
-        const target = dotRefs.current[focusSlotRef.current];
-        focusSlotRef.current = null;
-        target?.focus();
-    }, [selectedSlot]);
-
-    React.useEffect(() => {
-        if (editingSlot !== null) {
-            return;
-        }
-        const index = pendingFocusRef.current;
-        if (index === null) {
-            return;
-        }
-        pendingFocusRef.current = null;
-        dotRefs.current[index]?.focus();
-    }, [editingSlot]);
-
-    return (
-        <>
-            {colors.map((color, index) => {
-                const empty = color === null;
-                const selected = !empty && selectedSlot === index;
-                const open = editingSlot?.row === row && editingSlot.index === index;
-                const dot = empty ? (
-                    <EmptyDot
-                        ref={(element) => {
-                            dotRefs.current[index] = element;
-                        }}
-                        aria-label={t('kanban.labelEditor.addColor', index + 1)}
-                        {...pressable()}
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            onActivate(row, index);
-                        }}
-                    >
-                        +
-                    </EmptyDot>
-                ) : (
-                    <ColorDot
-                        ref={(element) => {
-                            dotRefs.current[index] = element;
-                        }}
-                        $color={color}
-                        $selected={selected}
-                        aria-pressed={selected}
-                        aria-label={
-                            selected
-                                ? t('kanban.labelEditor.editColor', color)
-                                : t('kanban.labelEditor.selectColor', color)
-                        }
-                        {...pressable()}
-                        onClick={(event) => {
-                            if (!selected) {
-                                focusSlotRef.current = index;
-                            }
-                            // The picker's own click trigger would toggle its
-                            // internal visibility after this handler ran and
-                            // close the panel the second click just opened.
-                            // Opening is entirely state-driven; outside clicks
-                            // still close through the popup.
-                            event.stopPropagation();
-                            onActivate(row, index);
-                        }}
-                    />
-                );
-
-                return (
-                    <ColorPicker
-                        key={index}
-                        value={color ?? LABEL_COLORS[0]}
-                        open={open}
-                        trigger="click"
-                        format="hex"
-                        // Only opaque six-digit hex reaches the palette:
-                        // `labelPalette` cannot parse `rgba()` and would fall
-                        // back to a colourless pill.
-                        disabledAlpha
-                        disabledFormat
-                        destroyOnHidden
-                        placement="bottom"
-                        // Only the close half is ours: opening is decided by
-                        // `onActivate`, so a first click on an unselected dot
-                        // selects a colour without also opening its panel.
-                        onOpenChange={(next) => {
-                            if (!next) {
-                                onSlotClose(row, index);
-                            }
-                        }}
-                        getPopupContainer={popupContainer}
-                        onChangeComplete={(value) =>
-                            onSlotColorChange(row, index, value.toHexString().toLowerCase())
-                        }
-                        panelRender={(panel) => (
-                            <SlotPanel
-                                label={t('kanban.labelEditor.colorSlot', index + 1)}
-                                resetLabel={
-                                    index < LABEL_COLORS.length
-                                        ? t('kanban.labelEditor.restoreDefault')
-                                        : t('kanban.labelEditor.clearColor')
-                                }
-                                onReset={() => {
-                                    onSlotReset(row, index);
-                                    // An extra slot has no factory colour to go
-                                    // back to; clearing it leaves nothing to
-                                    // edit, so close the panel and return the
-                                    // focus to the now-empty slot.
-                                    if (index >= LABEL_COLORS.length) {
-                                        pendingFocusRef.current = index;
-                                        onSlotClose(row, index);
-                                    }
-                                }}
-                                onClose={() => {
-                                    pendingFocusRef.current = index;
-                                    onSlotClose(row, index);
-                                }}
-                            >
-                                {panel}
-                            </SlotPanel>
-                        )}
-                    >
-                        <DotAnchor>
-                            {selected ? (
-                                <Hint label={t('kanban.labelEditor.editColorHint')}>{dot}</Hint>
-                            ) : (
-                                dot
-                            )}
-                        </DotAnchor>
-                    </ColorPicker>
-                );
-            })}
-        </>
-    );
-};
 
 const SuggestionChip = styled.span`
     display: inline-block;
@@ -583,34 +285,6 @@ const LabelSuggestDropdownStyle = createGlobalStyle`
         filter: brightness(0.94);
     }
 `;
-
-/**
- * Container for popups opened from inside the edit popover.
- *
- * The AutoComplete dropdown and the colour-slot panel normally portal into the
- * shared popup layer (popupLayer.ts) so they fade with the page. Inside the
- * edit popover that would put them OUTSIDE the popover's popup node, and
- * rc-trigger closes a click-triggered popover on any mousedown outside it --
- * pressing a suggestion or the colour input would collapse the popover before
- * the interaction landed. Mount them inside the popover element instead; the
- * popover itself already lives in the popup layer, so they stay in the opacity
- * layer too.
- *
- * `node` is whatever the trigger library hands to getPopupContainer (a DOM node
- * in practice; the antd typing says React.ReactNode). The activeElement
- * fallback covers a non-DOM argument: the popover input is focused while its
- * dropdown opens.
- */
-const getNestedPopupContainer = (node: any): HTMLElement => {
-    const fromNode: Element | null =
-        node && typeof node.closest === 'function' ? (node as Element) : null;
-    const active = document.activeElement;
-    const fromActive: Element | null =
-        active && typeof active.closest === 'function' ? active : null;
-    const start = fromNode || fromActive;
-    const popover = start ? start.closest('.ant-popover') : null;
-    return popover ? (popover as HTMLElement) : getPopupContainer();
-};
 
 /**
  * Is a suggestion chip currently highlighted in the visible dropdown?
@@ -736,65 +410,36 @@ export const LabelEditor: FC<Props> = ({
         }
     }, [colors, editSlot, editColor]);
 
-    /** First click selects the slot; clicking the selected dot opens its panel. */
-    const activateDot = (row: ColorRow, index: number) => {
-        const color = colors[index];
-
-        // An empty slot has no colour to select: the click belongs to the
-        // picker, so open it directly.
-        if (color === null) {
-            setEditingSlot({ row, index });
-            return;
-        }
-
-        if (editingSlot?.row === row && editingSlot.index === index) {
-            setEditingSlot(null);
-            return;
-        }
-
-        const selectedSlot = row === 'new' ? newSlot : editSlot;
-        if (selectedSlot !== index) {
-            if (row === 'new') {
-                setNewSlot(index);
-                setNewColor(color);
+    const newSlots = usePaletteSlots({
+        colors,
+        selectedSlot: newSlot,
+        editingSlot: editingSlot?.row === 'new' ? editingSlot.index : null,
+        onSelectedSlotChange: (slot) => {
+            setNewSlot(slot);
+            if (slot !== null) {
                 setColorTouched(true);
-            } else {
-                setEditSlot(index);
-                setEditColor(color);
+            }
+        },
+        onEditingSlotChange: (index) =>
+            setEditingSlot(index === null ? null : { row: 'new', index }),
+        onColorChange: setNewColor,
+        onPaletteChange,
+    });
+    const editSlots = usePaletteSlots({
+        colors,
+        selectedSlot: editSlot,
+        editingSlot: editingSlot?.row === 'edit' ? editingSlot.index : null,
+        onSelectedSlotChange: (slot) => {
+            setEditSlot(slot);
+            if (slot !== null) {
                 setEditColorTouched(true);
             }
-            setEditingSlot(null);
-            return;
-        }
-
-        setEditingSlot({ row, index });
-    };
-
-    const setSlotColor = (_row: ColorRow, index: number, color: string) => {
-        if (!onPaletteChange) {
-            return;
-        }
-        const next = colors.slice();
-        next[index] = color;
-        onPaletteChange(next);
-    };
-
-    const resetSlot = (_row: ColorRow, index: number) => {
-        if (!onPaletteChange) {
-            return;
-        }
-        const next = colors.slice();
-        // Default slots go back to their factory colour; the extra five have
-        // no factory colour and go back to empty.
-        next[index] = index < LABEL_COLORS.length ? LABEL_COLORS[index] : null;
-        onPaletteChange(next);
-    };
-
-    const closeSlot = (row: ColorRow, index: number) => {
-        setEditingSlot((current) =>
-            current && current.row === row && current.index === index ? null : current
-        );
-    };
+        },
+        onEditingSlotChange: (index) =>
+            setEditingSlot(index === null ? null : { row: 'edit', index }),
+        onColorChange: setEditColor,
+        onPaletteChange,
+    });
 
     // Keep the palette highlight in sync with the color that will actually be
     // adopted, so the shown color always matches the applied one (WYSIWYG).
@@ -1031,13 +676,14 @@ export const LabelEditor: FC<Props> = ({
                                     </ColorGroupLabel>
                                     <ColorDots
                                         colors={colors}
-                                        row="edit"
                                         selectedSlot={editSlot}
-                                        editingSlot={editingSlot}
-                                        onActivate={activateDot}
-                                        onSlotColorChange={setSlotColor}
-                                        onSlotReset={resetSlot}
-                                        onSlotClose={closeSlot}
+                                        editingSlot={
+                                            editingSlot?.row === 'edit' ? editingSlot.index : null
+                                        }
+                                        onActivate={editSlots.activateSlot}
+                                        onSlotColorChange={editSlots.setSlotColor}
+                                        onSlotReset={editSlots.resetSlot}
+                                        onSlotClose={editSlots.closeSlot}
                                         popupContainer={getNestedPopupContainer}
                                     />
                                 </EditColorRow>
@@ -1111,13 +757,12 @@ export const LabelEditor: FC<Props> = ({
                     <ColorGroupLabel>{t('kanban.labelEditor.color')}</ColorGroupLabel>
                     <ColorDots
                         colors={colors}
-                        row="new"
                         selectedSlot={newSlot}
-                        editingSlot={editingSlot}
-                        onActivate={activateDot}
-                        onSlotColorChange={setSlotColor}
-                        onSlotReset={resetSlot}
-                        onSlotClose={closeSlot}
+                        editingSlot={editingSlot?.row === 'new' ? editingSlot.index : null}
+                        onActivate={newSlots.activateSlot}
+                        onSlotColorChange={newSlots.setSlotColor}
+                        onSlotReset={newSlots.resetSlot}
+                        onSlotClose={newSlots.closeSlot}
                         popupContainer={getPopupContainer}
                     />
                 </ColorGroup>

@@ -981,6 +981,98 @@ describe('label palette setting', () => {
     });
 });
 
+describe('board colour palette setting', () => {
+    const factory = [...LABEL_COLORS, null, null, null, null, null];
+    const run = () => {
+        let state: TimerState = { ...defaultState };
+        const dispatch = ((action: any) => {
+            state = reducer(state, action);
+        }) as unknown as Dispatch;
+        return { state: () => state, dispatch };
+    };
+
+    it('starts with the ten factory colours and five empty slots', () => {
+        expect(defaultState.boardColorPalette).toEqual(factory);
+    });
+
+    it('persists and restores the board palette independently from the label palette', async () => {
+        const { state, dispatch } = run();
+        const next = factory.slice();
+        next[0] = '#112233';
+        next[10] = '#abcdef';
+
+        await actions.setBoardColorPalette(next)(dispatch);
+
+        expect({
+            slot0: state().boardColorPalette[0],
+            slot10: state().boardColorPalette[10],
+        }).toEqual({
+            slot0: '#112233',
+            slot10: '#abcdef',
+        });
+        expect(state().labelColors).toEqual(defaultState.labelColors);
+        const stored = await dbs.settingDB.findOne({ name: 'setting' });
+        expect(stored.boardColorPalette).toEqual(state().boardColorPalette);
+
+        // Changing the label palette must not touch the board palette.
+        const boardBefore = state().boardColorPalette;
+        await actions.setLabelColors(['#445566'])(dispatch);
+        expect(state().boardColorPalette).toEqual(boardBefore);
+        expect(state().boardColorPalette[0]).toBe('#112233');
+
+        let reloaded: TimerState = { ...defaultState };
+        const reloadDispatch = ((action: any) => {
+            reloaded = reducer(reloaded, action);
+        }) as unknown as Dispatch;
+        await actions.fetchSettings()(reloadDispatch);
+        expect(reloaded.boardColorPalette).toEqual(state().boardColorPalette);
+    });
+
+    it('normalizes a hand-edited board palette when reading it back', async () => {
+        await dbs.settingDB.update(
+            { name: 'setting' },
+            { $set: { boardColorPalette: ['#ABC', 'rgba(1, 2, 3, 1)'] } },
+            { upsert: true }
+        );
+        let state: TimerState = { ...defaultState };
+        const dispatch = ((action: any) => {
+            state = reducer(state, action);
+        }) as unknown as Dispatch;
+
+        await actions.fetchSettings()(dispatch);
+
+        expect({
+            slot0: state.boardColorPalette[0],
+            slot1: state.boardColorPalette[1],
+            slot10: state.boardColorPalette[10],
+            length: state.boardColorPalette.length,
+        }).toEqual({
+            slot0: '#aabbcc',
+            slot1: LABEL_COLORS[1],
+            slot10: null,
+            length: LABEL_COLOR_SLOTS,
+        });
+    });
+
+    it('restores the factory board palette on reset', async () => {
+        const mainProcess = stubMainProcessSettingsApi();
+        const dispatch = (() => undefined) as unknown as Dispatch;
+        try {
+            const next = factory.slice();
+            next[0] = '#112233';
+            await actions.setBoardColorPalette(next)(dispatch);
+            await actions.resetSettings()(dispatch, () => ({
+                timer: { ...defaultState, compact: false },
+            }));
+
+            const stored = await dbs.settingDB.findOne({ name: 'setting' });
+            expect(stored.boardColorPalette).toEqual(factory);
+        } finally {
+            mainProcess.restore();
+        }
+    });
+});
+
 describe('autoDownload setting', () => {
     // The default is the background download magpie starts as soon as it finds
     // a release; switching to opt-in has to change this expectation on purpose.

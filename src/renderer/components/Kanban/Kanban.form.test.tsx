@@ -80,7 +80,7 @@ describe('Kanban board form', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Board mark' }));
         fireEvent.click(await screen.findByRole('button', { name: 'Reading' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Preset color 2' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Use color #f2d600' }));
         fireEvent.click(screen.getByRole('button', { name: 'Left stripe' }));
         fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Marked' } });
         fireEvent.click(screen.getByRole('button', { name: 'Create' }));

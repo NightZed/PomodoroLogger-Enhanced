@@ -163,6 +163,14 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
      * that session, and remounting is how they are dropped before the next one.
      */
     const [labelEditorSession, setLabelEditorSession] = useState(0);
+    /**
+     * Palette edits made in this editing session. `undefined` means the user
+     * has not touched the palette, so the editor keeps following the store's
+     * palette; saving commits the draft, cancelling discards it.
+     */
+    const [labelPaletteDraft, setLabelPaletteDraft] = useState<Array<string | null> | undefined>(
+        undefined
+    );
     const [estimateUnit, setEstimateUnit] = useState<EstimateUnit>(rememberedEstimateUnit);
     const estimateInputRef = useRef<any>(null);
     const refocusEstimateRef = useRef(false);
@@ -195,8 +203,10 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                 initializedOpen.current = false;
                 // The half-typed label name, pending colour and open edit
                 // panel are drafts of that session; the key remounts the
-                // editor so they cannot reach the next one.
+                // editor so they cannot reach the next one. Palette edits made
+                // during the session are drafts too and are dropped here.
                 setLabelEditorSession((session) => session + 1);
+                setLabelPaletteDraft(undefined);
                 // The title error is the session's too. `setFieldsValue` alone
                 // would not clear it: antd only drops errors when the seeded
                 // value differs, so two empty titles (a blank card, then a new
@@ -216,6 +226,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             return;
         }
         initializedOpen.current = true;
+        setLabelPaletteDraft(undefined);
 
         if (card) {
             setShowMarkdownPreview(false);
@@ -520,6 +531,11 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
     };
 
     const saveValues = async ({ title, content, estimatedMinutes, completedTime }: FormData) => {
+        // Palette slot edits are part of this editing session: only a save
+        // commits them to the shared label palette.
+        if (labelPaletteDraft !== undefined) {
+            setLabelColors(labelPaletteDraft);
+        }
         const time = minutesToHours(estimatedMinutes);
         // NOTE: no setCardContent here - the preview text is already kept in
         // sync by the textarea onChange / tab switch / link insertion paths,
@@ -1098,8 +1114,8 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                             labels={cardLabels}
                             onChange={setCardLabels}
                             suggestions={labelSuggestions}
-                            palette={labelColors}
-                            onPaletteChange={setLabelColors}
+                            palette={labelPaletteDraft ?? labelColors}
+                            onPaletteChange={setLabelPaletteDraft}
                         />
                     </Form.Item>
                 </Form>

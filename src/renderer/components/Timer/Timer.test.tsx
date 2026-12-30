@@ -1970,7 +1970,7 @@ describe('Timer page', () => {
         expect(actions.setWarnBeforeFocusStart).toHaveBeenCalledWith(false);
     });
 
-    it('shows the focused board icon and style in the sider heading', async () => {
+    it('shows the focused board icon without styling the sider heading', async () => {
         const markedBoards = {
             b1: {
                 ...boards.b1,
@@ -1987,6 +1987,7 @@ describe('Timer page', () => {
         const heading = within(aside).getByText('Board One').closest('h1') as HTMLElement;
 
         expect(heading.querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
-        expect(heading.style.backgroundColor).toBe('rgb(233, 230, 217)');
+        expect(heading.style.backgroundColor).toBe('');
+        expect(heading.style.boxShadow).toBe('');
     });
 });

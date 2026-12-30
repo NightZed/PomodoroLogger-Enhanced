@@ -1,6 +1,5 @@
 import {
     BOARD_ICON_OPTIONS,
-    boardMarkCellStyle,
     boardMarkSurfaceStyle,
     getBoardIconOption,
     normalizeBoardColor,
@@ -78,13 +77,5 @@ describe('board marks palette', () => {
         expect(boardMarkSurfaceStyle(visual, 'stripe')).toEqual({
             boxShadow: `inset 5px 0 0 0 ${visual.stripeColor}`,
         });
-
-        expect(boardMarkCellStyle(visual, 'tint', { first: false, last: false })).toEqual({
-            backgroundColor: visual.tintBackground,
-        });
-        expect(boardMarkCellStyle(visual, 'stripe', { first: true, last: false })).toEqual({
-            boxShadow: `inset 5px 0 0 0 ${visual.stripeColor}`,
-        });
-        expect(boardMarkCellStyle(visual, 'stripe', { first: false, last: false })).toEqual({});
     });
 });

@@ -178,40 +178,6 @@ export function boardMarkSurfaceStyle(
     return {};
 }
 
-/**
- * Table cells receive the mark individually: a tinted row fills every cell,
- * while stripe and border draw per-cell edges (the outer columns close the
- * ring). Inline `boxShadow` keeps the layout unchanged.
- */
-export function boardMarkCellStyle(
-    visual: BoardMarkVisual,
-    style: BoardColorStyle | undefined,
-    edge: { first: boolean; last: boolean }
-): React.CSSProperties {
-    if (style === 'tint') {
-        return { backgroundColor: visual.tintBackground };
-    }
-    if (style === 'stripe') {
-        return edge.first
-            ? { boxShadow: `inset ${BOARD_STRIPE_WIDTH}px 0 0 0 ${visual.stripeColor}` }
-            : {};
-    }
-    if (style === 'border') {
-        const shadows: string[] = [
-            `inset 0 ${BOARD_BORDER_WIDTH}px 0 0 ${visual.borderColor}`,
-            `inset 0 -${BOARD_BORDER_WIDTH}px 0 0 ${visual.borderColor}`,
-        ];
-        if (edge.first) {
-            shadows.push(`inset ${BOARD_BORDER_WIDTH}px 0 0 0 ${visual.borderColor}`);
-        }
-        if (edge.last) {
-            shadows.push(`inset -${BOARD_BORDER_WIDTH}px 0 0 0 ${visual.borderColor}`);
-        }
-        return { boxShadow: shadows.join(', ') };
-    }
-    return {};
-}
-
 export interface ResolvedBoardMark {
     style: BoardColorStyle | undefined;
     visual: BoardMarkVisual;

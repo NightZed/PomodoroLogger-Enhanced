@@ -104,7 +104,7 @@ describe('Kanban board marks', () => {
         colorStyle: 'tint',
     };
 
-    it('shows the board icon and row style in the overview table', () => {
+    it('shows the board icon in the overview table without styling the row', () => {
         renderKanban({ boards: { b1: markedBoard } });
 
         fireEvent.click(screen.getByRole('radio', { name: 'Table' }));
@@ -112,10 +112,11 @@ describe('Kanban board marks', () => {
 
         expect(table.querySelector('td span[aria-hidden="true"] svg')).not.toBeNull();
         const firstCell = table.querySelector('tbody td') as HTMLElement;
-        expect(firstCell.style.backgroundColor).toBe('rgb(254, 251, 235)');
+        expect(firstCell.style.backgroundColor).toBe('');
+        expect(firstCell.style.boxShadow).toBe('');
     });
 
-    it('shows the board icon and style in the board page header', () => {
+    it('shows the board icon in the board page header without styling the header', () => {
         const { container } = renderKanban({
             boards: { b1: markedBoard },
             minimize: true,
@@ -132,6 +133,7 @@ describe('Kanban board marks', () => {
 
         const header = container.querySelector('h1')?.parentElement as HTMLElement;
         expect(header.querySelector('h1 span[aria-hidden="true"] svg')).not.toBeNull();
-        expect(header.style.backgroundColor).toBe('rgb(240, 238, 224)');
+        expect(header.style.backgroundColor).toBe('');
+        expect(header.style.boxShadow).toBe('');
     });
 });

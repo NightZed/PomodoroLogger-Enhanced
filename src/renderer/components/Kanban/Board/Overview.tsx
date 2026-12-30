@@ -16,7 +16,7 @@ import { formatPercentageError } from './accuracy';
 import { useI18n } from '../../../i18n';
 import { useThemeTokens } from '../../../theme/useThemeTokens';
 import { createBoardColorOf } from '../../../../components/Visualization/boardColors';
-import { BoardMarkIcon, boardMarkCellStyle, resolveBoardMark } from '../boardMarks';
+import { BoardMarkIcon } from '../boardMarks';
 
 const Container = styled.div``;
 
@@ -206,52 +206,31 @@ const OverviewTableInner: FC<Props & InputProps> = (props: Props & InputProps) =
 
     const tableColumns = React.useMemo(() => {
         const colorOf = createBoardColorOf(props.boards, tokens);
-        const markOf = (record: AggBoardInfo) => {
-            const board = props.boards[record._id];
-            if (!board) {
-                return undefined;
-            }
-            const mark = resolveBoardMark(board, colorOf, tokens.bgElevated);
-            return { style: mark.style, visual: mark.visual, icon: board.icon };
-        };
 
-        return columns.map(({ titleKey, ...column }, index) => {
-            const first = index === 0;
-            const last = index === columns.length - 1;
-            return {
-                ...column,
-                title: t(titleKey),
-                ...(column.key === 'name'
-                    ? {
-                          render: (text: string, record: AggBoardInfo) => {
-                              const mark = markOf(record);
-                              const icon = mark?.icon;
-                              return (
-                                  <BoardNameCell>
-                                      {icon ? (
-                                          <BoardMarkIcon
-                                              icon={icon}
-                                              color={mark!.visual.iconColor}
-                                              size={17}
-                                          />
-                                      ) : undefined}
-                                      <BoardNameText>{text}</BoardNameText>
-                                  </BoardNameCell>
-                              );
-                          },
-                      }
-                    : {}),
-                onCell: (record: AggBoardInfo) => {
-                    const mark = markOf(record);
-                    if (!mark) {
-                        return {};
-                    }
-                    return {
-                        style: boardMarkCellStyle(mark.visual, mark.style, { first, last }),
-                    };
-                },
-            };
-        });
+        return columns.map(({ titleKey, ...column }) => ({
+            ...column,
+            title: t(titleKey),
+            ...(column.key === 'name'
+                ? {
+                      render: (text: string, record: AggBoardInfo) => {
+                          const board = props.boards[record._id];
+                          const icon = board?.icon;
+                          return (
+                              <BoardNameCell>
+                                  {icon ? (
+                                      <BoardMarkIcon
+                                          icon={icon}
+                                          color={colorOf(board.name)}
+                                          size={17}
+                                      />
+                                  ) : undefined}
+                                  <BoardNameText>{text}</BoardNameText>
+                              </BoardNameCell>
+                          );
+                      },
+                  }
+                : {}),
+        }));
     }, [props.boards, t, tokens]);
 
     return (

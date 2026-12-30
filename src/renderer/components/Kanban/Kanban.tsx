@@ -36,7 +36,7 @@ import { dragActivity } from './dragActivity';
 import { useI18n } from '../../i18n';
 import { useThemeTokens } from '../../theme/useThemeTokens';
 import { createBoardColorOf } from '../../../components/Visualization/boardColors';
-import { BoardMarkIcon, resolveBoardMark } from './boardMarks';
+import { BoardMarkIcon } from './boardMarks';
 import type { PlainMessageKey } from '../../../shared/i18n';
 import type { SessionEditsResult } from '../../../shared/sessionEdits';
 
@@ -233,22 +233,10 @@ export const Kanban: FunctionComponent<Props> = React.memo(
         const { tokens } = useThemeTokens();
         const { chosenBoardId, sortDirection } = props.kanban;
         const chosenBoard = chosenBoardId === undefined ? undefined : props.boards[chosenBoardId];
-        const chosenMark =
+        const chosenColor =
             chosenBoard === undefined
                 ? undefined
-                : resolveBoardMark(
-                      chosenBoard,
-                      createBoardColorOf(props.boards, tokens),
-                      tokens.bg
-                  );
-        const headerMarkStyle = chosenMark
-            ? {
-                  ...chosenMark.surfaceStyle,
-                  ...(chosenMark.style
-                      ? { padding: '6px 10px', borderRadius: 8, marginBottom: 6 }
-                      : {}),
-              }
-            : undefined;
+                : createBoardColorOf(props.boards, tokens)(chosenBoard.name);
         const searchRegex = !!props.kanban.searchRegex;
         const searchInvalid = React.useMemo(
             () => compileCardSearch(props.kanban.searchReg, searchRegex).invalid,
@@ -549,7 +537,7 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                     backgroundColor: 'transparent',
                 }}
             >
-                <Header style={headerMarkStyle}>
+                <Header>
                     {/* Bound only while this pane is the active page; see
                         `Props.currentTab`. The 10-minute grace keeps this
                         component mounted after a tab switch, and bindings
@@ -566,7 +554,7 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                                 {chosenBoard?.icon ? (
                                     <BoardMarkIcon
                                         icon={chosenBoard.icon}
-                                        color={chosenMark!.visual.iconColor}
+                                        color={chosenColor ?? tokens.text}
                                         size={22}
                                     />
                                 ) : undefined}

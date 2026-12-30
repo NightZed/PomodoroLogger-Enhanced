@@ -29,7 +29,7 @@ import { PomodoroTimeTreemap } from '../Visualization/PomodoroTimeTreemap';
 import { BoardTimeline } from '../../../components/Visualization/BoardTimeline';
 import { useThemeTokens } from '../../theme/useThemeTokens';
 import { createBoardColorOf } from '../../../components/Visualization/boardColors';
-import { BoardMarkIcon, resolveBoardMark } from '../Kanban/boardMarks';
+import { BoardMarkIcon } from '../Kanban/boardMarks';
 import type { KanbanBoard } from '../Kanban/type';
 import { AsyncWordCloud } from '../Visualization/WordCloud';
 import { deriveWindowMode } from '../pageUnload';
@@ -319,16 +319,12 @@ const TimerSider: React.FC<{
 }) {
     const { t: translate } = useI18n();
     const { tokens } = useThemeTokens();
-    const mark = resolveBoardMark(
-        { name: boardName ?? '', color: board?.color, colorStyle: board?.colorStyle },
-        createBoardColorOf(boards, tokens),
-        tokens.bgSunken
-    );
+    const iconColor = createBoardColorOf(boards, tokens)(boardName ?? board?.name);
     return (
         <MySider style={{ marginLeft: showSider ? 0 : -300 }}>
-            <KanbanName onClick={openBoard} style={mark.surfaceStyle}>
+            <KanbanName onClick={openBoard}>
                 {board?.icon ? (
-                    <BoardMarkIcon icon={board.icon} color={mark.visual.iconColor} size={17} />
+                    <BoardMarkIcon icon={board.icon} color={iconColor} size={17} />
                 ) : undefined}
                 <KanbanNameText>{boardName}</KanbanNameText>
                 <Hint label={translate('timer.sider.openBoard')}>

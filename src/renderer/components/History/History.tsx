@@ -192,6 +192,7 @@ interface Props extends HistoryActionCreatorTypes, HistoryState {
     chooseRecord: (r: PomodoroRecord) => void;
     getCardsByBoardId: (boardId: string | undefined) => CardState[];
     calendarBaseColor: string;
+    chartUsesBoardColors: boolean;
 }
 
 export const History: React.FunctionComponent<Props> = React.memo((props: Props) => {
@@ -784,6 +785,7 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                                 records={shownPomodoros ?? NO_RECORDS}
                                 timeOfDay={targetDate == null ? aggInfo.timeOfDay : undefined}
                                 boards={props.boards}
+                                useManualBoardColors={props.chartUsesBoardColors}
                                 onChooseRecord={props.chooseRecord}
                             />
                         </TimelineSlot>
@@ -806,6 +808,7 @@ export const History: React.FunctionComponent<Props> = React.memo((props: Props)
                                         width={calendarWidth}
                                         onBoardClick={onBoardClick}
                                         boards={props.boards}
+                                        useManualBoardColors={props.chartUsesBoardColors}
                                     />
                                     <WordCloud
                                         weights={shownWordWeights || []}

@@ -127,6 +127,7 @@ const props = (): any => ({
     startOnBoot: false,
     distractingList: [],
     calendarBaseColor: '#aceebb',
+    chartUsesBoardColors: true,
     language: 'system',
     logLevel: 'info',
     setFocusDuration: jest.fn(),
@@ -162,6 +163,7 @@ const props = (): any => ({
     setDesktopNotification: jest.fn(),
     setStartOnBoot: jest.fn(),
     setCalendarBaseColor: jest.fn(),
+    setChartUsesBoardColors: jest.fn(),
     setLanguage: jest.fn(),
     setLogLevel: jest.fn(),
     resetSettings: jest.fn(),
@@ -1990,5 +1992,34 @@ describe('calendar colour', () => {
         fireEvent.click(screen.getByRole('button', { name: t('common.reset') }));
 
         expect(p.setCalendarBaseColor).toHaveBeenCalledWith('#aceebb');
+    });
+});
+
+describe('charts use board colors setting', () => {
+    it('shows the appearance switch on by default and persists a toggle', () => {
+        const setChartUsesBoardColors = jest.fn();
+        render(
+            <AntdApp>
+                <FeedbackContextBridge />
+                <Provider store={store}>
+                    <Setting
+                        {...props()}
+                        chartUsesBoardColors={true}
+                        setChartUsesBoardColors={setChartUsesBoardColors}
+                    />
+                </Provider>
+            </AntdApp>
+        );
+        const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+        fireEvent.click(within(nav).getByRole('button', { name: /Appearance/ }));
+
+        const toggle = screen.getByRole('switch', {
+            name: t('settings.appearance.chartUsesBoardColors'),
+        });
+        expect(toggle.getAttribute('aria-checked')).toBe('true');
+        expect(screen.getByText(t('settings.appearance.chartUsesBoardColorsHint'))).toBeTruthy();
+
+        fireEvent.click(toggle);
+        expect(setChartUsesBoardColors).toHaveBeenCalledWith(false);
     });
 });

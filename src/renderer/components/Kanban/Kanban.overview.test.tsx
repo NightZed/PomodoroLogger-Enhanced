@@ -84,3 +84,54 @@ describe('Kanban overview header', () => {
         expect(await screen.findByText('No pomodoros are missing a board')).toBeTruthy();
     });
 });
+
+describe('Kanban board marks', () => {
+    beforeAll(mockKanbanLayout);
+    afterAll(resetKanbanLayout);
+    beforeEach(mockUnassignedSessions);
+
+    afterEach(() => {
+        cleanup();
+        document.body.innerHTML = '';
+        jest.clearAllTimers();
+        jest.restoreAllMocks();
+    });
+
+    const markedBoard = {
+        ...board,
+        icon: 'read',
+        color: '#f2d600',
+        colorStyle: 'tint',
+    };
+
+    it('shows the board icon and row style in the overview table', () => {
+        renderKanban({ boards: { b1: markedBoard } });
+
+        fireEvent.click(screen.getByRole('radio', { name: 'Table' }));
+        const table = screen.getByRole('table');
+
+        expect(table.querySelector('td span[aria-hidden="true"] svg')).not.toBeNull();
+        const firstCell = table.querySelector('tbody td') as HTMLElement;
+        expect(firstCell.style.backgroundColor).toBe('rgb(254, 251, 235)');
+    });
+
+    it('shows the board icon and style in the board page header', () => {
+        const { container } = renderKanban({
+            boards: { b1: markedBoard },
+            minimize: true,
+            kanban: {
+                chosenBoardId: 'b1',
+                configuringBoardId: undefined,
+                sortedBy: 'recent',
+                sortDirection: 'asc',
+                searchReg: undefined,
+                searchRegex: false,
+                unassignedRevision: 0,
+            },
+        });
+
+        const header = container.querySelector('h1')?.parentElement as HTMLElement;
+        expect(header.querySelector('h1 span[aria-hidden="true"] svg')).not.toBeNull();
+        expect(header.style.backgroundColor).toBe('rgb(240, 238, 224)');
+    });
+});

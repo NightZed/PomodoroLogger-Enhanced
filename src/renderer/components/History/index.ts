@@ -50,6 +50,7 @@ const mapStateToProps = (state: RootState) => ({
     boards: state.kanban.boards,
     getCardsByBoardId: getCardsGetter(state),
     calendarBaseColor: state.timer.calendarBaseColor,
+    chartUsesBoardColors: state.timer.chartUsesBoardColors,
 });
 const mapDispatchToProps = genMapDispatchToProp<
     HistoryActionCreatorTypes & { chooseRecord: (r: PomodoroRecord) => void }

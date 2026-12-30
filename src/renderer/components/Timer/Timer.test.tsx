@@ -1969,4 +1969,24 @@ describe('Timer page', () => {
         expect(actions.startTimer).toHaveBeenCalled();
         expect(actions.setWarnBeforeFocusStart).toHaveBeenCalledWith(false);
     });
+
+    it('shows the focused board icon and style in the sider heading', async () => {
+        const markedBoards = {
+            b1: {
+                ...boards.b1,
+                icon: 'read',
+                color: '#f2d600',
+                colorStyle: 'tint',
+            },
+        };
+        const { container } = await renderTimer(
+            { boardId: 'b1', isFocusing: true },
+            { boards: markedBoards }
+        );
+        const aside = container.querySelector('aside') as HTMLElement;
+        const heading = within(aside).getByText('Board One').closest('h1') as HTMLElement;
+
+        expect(heading.querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
+        expect(heading.style.backgroundColor).toBe('rgb(233, 230, 217)');
+    });
 });

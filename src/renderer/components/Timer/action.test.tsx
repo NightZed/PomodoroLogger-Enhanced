@@ -1040,3 +1040,57 @@ describe('autoDownload setting', () => {
         expect(state.settingsLoaded).toBe(true);
     });
 });
+
+describe('chartUsesBoardColors setting', () => {
+    it('is on by default and persists the toggle', async () => {
+        expect(defaultState.chartUsesBoardColors).toBe(true);
+
+        let state: TimerState = { ...defaultState };
+        const dispatch = ((action: any) => {
+            state = reducer(state, action);
+        }) as unknown as Dispatch;
+
+        await actions.setChartUsesBoardColors(false)(dispatch);
+        expect(state.chartUsesBoardColors).toBe(false);
+        expect((await dbs.settingDB.findOne({ name: 'setting' })).chartUsesBoardColors).toBe(false);
+
+        await actions.fetchSettings()(dispatch);
+        expect(state.chartUsesBoardColors).toBe(false);
+    });
+
+    it('resets to on without touching board marks', async () => {
+        const mainProcess = stubMainProcessSettingsApi();
+        const boardId = `reset-marks-${Date.now()}`;
+        try {
+            await dbs.kanbanDB.insert({
+                _id: boardId,
+                name: 'Marked board',
+                description: '',
+                lists: [],
+                focusedList: '',
+                doneList: '',
+                relatedSessions: [],
+                spentHours: 0,
+                icon: 'read',
+                color: '#f2d600',
+                colorStyle: 'stripe',
+            } as any);
+            await actions.setChartUsesBoardColors(false)((() => undefined) as unknown as Dispatch);
+            await actions.resetSettings()((() => undefined) as unknown as Dispatch, () => ({
+                timer: { ...defaultState, compact: false },
+            }));
+
+            const stored = await dbs.settingDB.findOne({ name: 'setting' });
+            expect(stored.chartUsesBoardColors).toBe(true);
+            const board = await dbs.kanbanDB.findOne({ _id: boardId });
+            expect({
+                icon: board.icon,
+                color: board.color,
+                colorStyle: board.colorStyle,
+            }).toEqual({ icon: 'read', color: '#f2d600', colorStyle: 'stripe' });
+        } finally {
+            await dbs.kanbanDB.remove({ _id: boardId });
+            mainProcess.restore();
+        }
+    });
+});

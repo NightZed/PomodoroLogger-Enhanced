@@ -175,6 +175,68 @@ describe('Data Merger', () => {
         ).toBe('full');
     });
 
+    it('asks for board marks as conflicts and keeps the selected side', () => {
+        const a = emptyData({
+            ...legacyBoard(),
+            icon: 'read',
+            color: '#f2d600',
+            colorStyle: 'stripe',
+        });
+        const b = emptyData({
+            ...legacyBoard(),
+            icon: 'code',
+            color: '#eb5a46',
+            colorStyle: 'tint',
+        });
+
+        const preview = previewMerge(a, b);
+        expect(preview.conflicts.map((conflict) => conflict.id).sort()).toEqual([
+            'board-field:board:color',
+            'board-field:board:colorStyle',
+            'board-field:board:icon',
+        ]);
+
+        const imported = mergeWithChoices(a, b, decision(preview.conflicts, 'import')).merged.boards
+            .board;
+        expect({
+            icon: imported.icon,
+            color: imported.color,
+            colorStyle: imported.colorStyle,
+        }).toEqual({ icon: 'code', color: '#eb5a46', colorStyle: 'tint' });
+
+        const local = mergeWithChoices(a, b, decision(preview.conflicts, 'local')).merged.boards
+            .board;
+        expect({
+            icon: local.icon,
+            color: local.color,
+            colorStyle: local.colorStyle,
+        }).toEqual({ icon: 'read', color: '#f2d600', colorStyle: 'stripe' });
+    });
+
+    it('can clear a mark by choosing the side that has none', () => {
+        const marked = emptyData({
+            ...legacyBoard(),
+            name: 'board',
+            description: '',
+        });
+        const plain = emptyData(legacyBoard());
+        marked.boards.board.icon = 'read';
+        marked.boards.board.color = '#f2d600';
+        marked.boards.board.colorStyle = 'tint';
+
+        const preview = previewMerge(marked, plain);
+        expect(preview.conflicts.map((conflict) => conflict.id).sort()).toEqual([
+            'board-field:board:color',
+            'board-field:board:colorStyle',
+            'board-field:board:icon',
+        ]);
+        const cleared = mergeWithChoices(marked, plain, decision(preview.conflicts, 'import'))
+            .merged.boards.board;
+        expect('icon' in cleared).toBe(false);
+        expect('color' in cleared).toBe(false);
+        expect('colorStyle' in cleared).toBe(false);
+    });
+
     // Regression: the old merger re-homed cards from move records and reported
     // them as repaired; merges must leave local-only cards where they are.
     it('does not auto-rehome cards from move rows anymore', () => {

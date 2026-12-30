@@ -21,6 +21,10 @@ import { Markdown } from '../style/Markdown';
 import { ListsCountBar } from '../../Visualization/Bar';
 import { PomodoroDot } from '../../Visualization/PomodoroDot';
 import { KanbanBoard, ListsState } from '../type';
+import { useThemeTokens } from '../../../theme/useThemeTokens';
+import { createBoardColorOf } from '../../../../components/Visualization/boardColors';
+import { BoardMarkIcon, resolveBoardMark } from '../boardMarks';
+import type { KanbanBoardState } from './action';
 import { memorizeDispatchToProps } from '../../../utils';
 import { PlayPauseButton } from './PlayPauseButton';
 import { Pin } from '../../../../components/common/Pin/Pin';
@@ -233,6 +237,13 @@ const BriefDescription = styled(Markdown)`
     }
 `;
 
+const TitleIcon = styled.span`
+    display: inline-flex;
+    align-items: center;
+    margin-right: 4px;
+    flex: none;
+`;
+
 const Header = styled.div`
     margin-top: 6px;
     margin-bottom: 4px;
@@ -270,6 +281,8 @@ interface InputProps {
 }
 
 interface Props extends KanbanBoard, InputProps {
+    /** All boards, needed for the stable derived colour of this board. */
+    allBoards?: KanbanBoardState;
     setCurrentBoardAsFocusingTarget: () => void;
     timerManager?: TimerManager;
     isTimerRunning: boolean;
@@ -293,7 +306,22 @@ const _BoardBrief: React.FC<Props> = React.memo((props: Props) => {
         setCurrentBoardAsFocusingTarget,
         setPin,
         pin,
+        icon,
+        color: manualColor,
+        colorStyle: savedColorStyle,
+        allBoards,
     } = props;
+    const { tokens } = useThemeTokens();
+    const surface = tokens.bgElevated;
+    const mark = React.useMemo(
+        () =>
+            resolveBoardMark(
+                { name, color: manualColor, colorStyle: savedColorStyle },
+                createBoardColorOf(allBoards, tokens),
+                surface
+            ),
+        [allBoards, tokens, name, manualColor, savedColorStyle, surface]
+    );
     // Keep the hook order stable even while a removed board is still being
     // rendered with an undefined id. The early return now happens after every
     // hook below.
@@ -473,10 +501,20 @@ const _BoardBrief: React.FC<Props> = React.memo((props: Props) => {
             onMouseEnter={onMouseEnter}
             className={'kanban-brief-card'}
             data-tour={'kanban-brief-card'}
+            style={mark.surfaceStyle}
         >
             <Header>
                 <div className="header-left">
                     <h1>
+                        {icon ? (
+                            <TitleIcon>
+                                <BoardMarkIcon
+                                    icon={icon}
+                                    color={mark.visual.iconColor}
+                                    size={17}
+                                />
+                            </TitleIcon>
+                        ) : undefined}
                         <Hint kind="live" label={name}>
                             <span className="brief-title">{name}</span>
                         </Hint>
@@ -576,6 +614,7 @@ const memorizedMapping = memorizeDispatchToProps(
 export const BoardBrief = connect(
     (state: RootState, props: InputProps) => ({
         ...state.kanban.boards[props.boardId],
+        allBoards: state.kanban.boards,
         listsById: state.kanban.lists,
         cardsById: state.kanban.cards,
         isFocusingOnThisBoard: state.timer.boardId === props.boardId,

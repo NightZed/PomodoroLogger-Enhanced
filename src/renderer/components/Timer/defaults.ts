@@ -83,6 +83,7 @@ export function createDefaultSettings(): Omit<Setting, NullableSettingKey | 'wal
         // array: the store, the settings row and a reset must not share one.
         labelColors: normalizeLabelColors(undefined),
         calendarBaseColor: '#aceebb',
+        chartUsesBoardColors: true,
         // Light is the theme the app ships with; following the OS is on, so
         // `themeId` only decides what a system that reports neither light nor
         // dark falls back to. The two palette preferences remember the chosen

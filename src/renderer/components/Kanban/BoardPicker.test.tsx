@@ -130,3 +130,47 @@ describe('BoardPicker', () => {
         expect(onClosed).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('BoardPicker board marks', () => {
+    it('shows each board icon and applies its style to the option', () => {
+        renderPicker([
+            board({
+                _id: 'marked',
+                name: 'Marked',
+                createdTime: 1,
+                icon: 'read',
+                color: '#f2d600',
+                colorStyle: 'tint',
+            }),
+            board({ _id: 'plain', name: 'Plain', createdTime: 2 }),
+        ]);
+
+        const marked = screen.getByRole('option', { name: /Marked/ }) as HTMLElement;
+        expect(marked.querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
+        expect(marked.style.backgroundColor).toBe('rgb(254, 251, 235)');
+
+        const plain = screen.getByRole('option', { name: /Plain/ }) as HTMLElement;
+        expect(plain.querySelector('span[aria-hidden="true"]')).toBeNull();
+        expect(plain.style.backgroundColor).toBe('');
+    });
+
+    it('keeps the selected accent background for a tinted board', () => {
+        renderPicker(
+            [
+                board({
+                    _id: 'marked',
+                    name: 'Marked',
+                    icon: 'read',
+                    color: '#f2d600',
+                    colorStyle: 'tint',
+                }),
+            ],
+            { value: 'marked' }
+        );
+
+        const selected = screen.getByRole('option', { name: /Marked/ }) as HTMLElement;
+        expect(selected.querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
+        expect(selected.style.backgroundColor).toBe('');
+        expect(selected.getAttribute('aria-selected')).toBe('true');
+    });
+});

@@ -57,6 +57,35 @@ describe('export header', () => {
         expect(meta.exportedAt).toBe(date.getTime());
         expect(meta.exportedAtText).toBe('2026-10-04 15:04:05');
     });
+
+    it('keeps board marks across an export/import round trip', () => {
+        const marked: SourceData = {
+            ...emptyData,
+            boards: {
+                b1: {
+                    _id: 'b1',
+                    name: 'Marked',
+                    description: '',
+                    lists: [],
+                    focusedList: '',
+                    doneList: '',
+                    relatedSessions: [],
+                    spentHours: 0,
+                    icon: 'read',
+                    color: '#f2d600',
+                    colorStyle: 'stripe',
+                },
+            },
+        };
+        const payload = buildExportPayload(marked, date);
+        const { data } = unwrapImportPayload(JSON.parse(JSON.stringify(payload)));
+
+        expect((data as SourceData).boards.b1).toMatchObject({
+            icon: 'read',
+            color: '#f2d600',
+            colorStyle: 'stripe',
+        });
+    });
 });
 
 describe('reading an import file', () => {

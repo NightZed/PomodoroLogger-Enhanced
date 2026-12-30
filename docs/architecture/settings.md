@@ -84,6 +84,8 @@ tooltip 已移除：实测它的弹层链占一次快速拖动主线程时间的
 
 每次设置写入都会在自己的 WAL 提交里重写整张 `settings` 表，所以每事件持久化就是每个指针事件一次 fsync。
 
+外观分区的「图表使用看板颜色」（`chartUsesBoardColors`，默认开）只是一个普通布尔设置：关掉后时间树图和时间轴忽略手选的看板颜色、回到派生色板，不影响看板界面自身的标识；它加入 `Timer/action.ts` 的 `uiStateNames`，切换后已渲染的图表立即按新值重取色。
+
 日历热力色走同一条规则：antd `ColorPicker` 只在 `onChangeComplete` 提交一次。不要改回原生 `<input type="color">`——它的 `input` 事件在系统取色器拖动时每个指针事件都会触发，`setCalendarBaseColor` 会因此每事件重写一次整表。这个颜色决定的是热力图的色相和饱和度，亮度由当天番茄数计算（`GridCalendar` 的 `getBaseGridFill`），所以文案是「日历热力色」而不是「基础色」。
 
 ## 默认值与「恢复默认设置」

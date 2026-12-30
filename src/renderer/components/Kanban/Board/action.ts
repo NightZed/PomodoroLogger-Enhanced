@@ -16,7 +16,8 @@ import { actions as timerActions, DistractingRow } from '../../Timer/action';
 import { RootState } from '../../../reducers';
 import { workers } from '../../../workers';
 import { PomodoroRecord } from '../../../monitor/type';
-import { AggInfo, Card, CardView, KanbanBoard, List, MoveInfo } from '../type';
+import { AggInfo, BoardColorStyle, Card, CardView, KanbanBoard, List, MoveInfo } from '../type';
+import { getBoardIconOption, normalizeBoardColor, normalizeBoardColorStyle } from '../boardMarks';
 import type { ListsState } from '../type';
 import type { CardsState } from '../Card/action';
 
@@ -41,6 +42,37 @@ export const defaultBoard: KanbanBoard = {
 
 export type KanbanBoardState = { [_id: string]: KanbanBoard };
 
+/** The optional identifier fields of a board, as drafted in the editor. */
+export interface BoardMarksFields {
+    icon?: string;
+    color?: string;
+    colorStyle?: BoardColorStyle;
+}
+
+/**
+ * Keeps only the values a board should store: unknown icons, malformed
+ * colours and unknown styles are dropped instead of being persisted.
+ */
+const normalizeBoardMarks = (marks: BoardMarksFields | undefined): BoardMarksFields => {
+    const result: BoardMarksFields = {};
+    if (marks === undefined) {
+        return result;
+    }
+    const icon = getBoardIconOption(marks.icon)?.key;
+    if (icon !== undefined) {
+        result.icon = icon;
+    }
+    const color = normalizeBoardColor(marks.color);
+    if (color !== undefined) {
+        result.color = color;
+    }
+    const colorStyle = normalizeBoardColorStyle(marks.colorStyle);
+    if (colorStyle !== undefined) {
+        result.colorStyle = colorStyle;
+    }
+    return result;
+};
+
 /**
  * Boards stored before `cardView` existed (and boards created by an older
  * backup import) have no value; `full` is the default view. `collapsed` is
@@ -58,8 +90,11 @@ const addBoard = createAction(
         lists: string[],
         focusedList: string,
         doneList: string,
-        createdTime: number
-    ) => ({ payload: { _id, name, description, lists, focusedList, doneList, createdTime } })
+        createdTime: number,
+        marks?: BoardMarksFields
+    ) => ({
+        payload: { _id, name, description, lists, focusedList, doneList, createdTime, marks },
+    })
 );
 
 const moveList = createAction(
@@ -83,8 +118,14 @@ const setLastVisitTime = createAction('[Board]SET_LAST_VISIT_TIME', (_id, time) 
 
 const editBoard = createAction(
     '[Board]EDIT',
-    (_id: string, name: string, description: string, hidden: boolean) => ({
-        payload: { _id, name, description, hidden },
+    (
+        _id: string,
+        name: string,
+        description: string,
+        hidden: boolean,
+        marks?: BoardMarksFields
+    ) => ({
+        payload: { _id, name, description, hidden, marks },
     })
 );
 
@@ -111,7 +152,18 @@ export const boardReducer = createReducer<KanbanBoardState>({}, (builder) => {
             addBoard,
             (
                 state,
-                { payload: { _id, name, description, lists, focusedList, doneList, createdTime } }
+                {
+                    payload: {
+                        _id,
+                        name,
+                        description,
+                        lists,
+                        focusedList,
+                        doneList,
+                        createdTime,
+                        marks,
+                    },
+                }
             ) => ({
                 ...state,
                 [_id]: {
@@ -123,6 +175,7 @@ export const boardReducer = createReducer<KanbanBoardState>({}, (builder) => {
                     focusedList,
                     doneList,
                     createdTime,
+                    ...marks,
                 },
             })
         )
@@ -219,15 +272,35 @@ export const boardReducer = createReducer<KanbanBoardState>({}, (builder) => {
                 },
             };
         })
-        .addCase(editBoard, (state, { payload: { _id, name, description, hidden } }) => ({
-            ...state,
-            [_id]: {
+        .addCase(editBoard, (state, { payload: { _id, name, description, hidden, marks } }) => {
+            const next: KanbanBoard = {
                 ...state[_id],
                 name,
                 description,
                 hidden,
-            },
-        }))
+            };
+            if (marks !== undefined) {
+                if (marks.icon !== undefined) {
+                    next.icon = marks.icon;
+                } else {
+                    delete next.icon;
+                }
+                if (marks.color !== undefined) {
+                    next.color = marks.color;
+                } else {
+                    delete next.color;
+                }
+                if (marks.colorStyle !== undefined) {
+                    next.colorStyle = marks.colorStyle;
+                } else {
+                    delete next.colorStyle;
+                }
+            }
+            return {
+                ...state,
+                [_id]: next,
+            };
+        })
         .addCase(setDistractionList, (state, { payload: { _id, distractionList } }) => ({
             ...state,
             [_id]: {
@@ -491,9 +564,10 @@ export const actions = {
     },
 
     addBoard:
-        (_id: string, name: string, description: string = '') =>
+        (_id: string, name: string, description: string = '', marks?: BoardMarksFields) =>
         async (dispatch: Dispatch) => {
             const createdTime = new Date().getTime();
+            const normalizedMarks = normalizeBoardMarks(marks);
             const lists = [];
             // Written into the database in the language active at creation
             // time: an existing board keeps its names across a language switch.
@@ -508,7 +582,18 @@ export const actions = {
                 await listActions.addList(listId, name)(dispatch);
                 lists.push(listId);
             }
-            dispatch(addBoard(_id, name, description, lists, lists[2], lists[3], createdTime));
+            dispatch(
+                addBoard(
+                    _id,
+                    name,
+                    description,
+                    lists,
+                    lists[2],
+                    lists[3],
+                    createdTime,
+                    normalizedMarks
+                )
+            );
 
             const cardId = uid();
             await cardActions.addCard(
@@ -527,6 +612,7 @@ export const actions = {
                 lastVisitTime: new Date().getTime(),
                 focusedList: lists[2],
                 doneList: lists[3],
+                ...normalizedMarks,
             } as KanbanBoard);
         },
 
@@ -549,10 +635,36 @@ export const actions = {
         },
 
     editBoard:
-        (_id: string, name: string, description: string, hidden: boolean) =>
+        (
+            _id: string,
+            name: string,
+            description: string,
+            hidden: boolean,
+            marks?: BoardMarksFields
+        ) =>
         async (dispatch: Dispatch) => {
-            dispatch(editBoard(_id, name, description, hidden));
-            await db.update({ _id }, { $set: { name, description, hidden } });
+            const normalizedMarks = marks === undefined ? undefined : normalizeBoardMarks(marks);
+            dispatch(editBoard(_id, name, description, hidden, normalizedMarks));
+            const update: { $set: any; $unset?: any } = {
+                $set: { name, description, hidden },
+            };
+            if (normalizedMarks !== undefined) {
+                const unset: any = {};
+                const applyMark = (field: keyof BoardMarksFields) => {
+                    if (normalizedMarks[field] !== undefined) {
+                        update.$set[field] = normalizedMarks[field];
+                    } else {
+                        unset[field] = '';
+                    }
+                };
+                applyMark('icon');
+                applyMark('color');
+                applyMark('colorStyle');
+                if (Object.keys(unset).length > 0) {
+                    update.$unset = unset;
+                }
+            }
+            await db.update({ _id }, update);
         },
 
     setPin: (_id: string, pin: boolean) => async (dispatch: Dispatch) => {

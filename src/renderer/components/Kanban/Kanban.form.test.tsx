@@ -72,6 +72,28 @@ describe('Kanban board form', () => {
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
 
+    it('creates a board with the icon, color and style chosen in the mark panel', async () => {
+        const { actions } = renderKanban();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Create a new board' }));
+        await screen.findByRole('dialog');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Board mark' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Reading' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Preset color 2' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Left stripe' }));
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Marked' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+        await waitFor(() =>
+            expect(actions.addBoard).toHaveBeenCalledWith(expect.any(String), 'Marked', '', {
+                icon: 'read',
+                color: '#f2d600',
+                colorStyle: 'stripe',
+            })
+        );
+    });
+
     it('edits and deletes the chosen board through the settings form', async () => {
         const { actions } = openBoard();
 

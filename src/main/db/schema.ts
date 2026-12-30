@@ -68,6 +68,9 @@ export const boardSpec: TableSpec = {
         f('cardView', 'card_view', 'text', 'full'),
         f('distractionList', 'distraction_list', 'json'),
         f('hidden', 'hidden', 'boolean', false),
+        f('icon', 'icon', 'text'),
+        f('color', 'color', 'text'),
+        f('colorStyle', 'color_style', 'text'),
     ],
 };
 
@@ -170,6 +173,9 @@ export function createSchema(db: Database) {
             card_view         TEXT,
             distraction_list  TEXT,
             hidden            INTEGER NOT NULL DEFAULT 0,
+            icon              TEXT,
+            color             TEXT,
+            color_style       TEXT,
             doc               TEXT NOT NULL
         );
 

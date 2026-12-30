@@ -658,6 +658,7 @@ const settingUiStates = [
     'startOnBoot',
     'distractingList',
     'calendarBaseColor',
+    'chartUsesBoardColors',
     'themeId',
     'lightThemeId',
     'darkThemeId',
@@ -722,6 +723,7 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
             setAutoUpdate,
             setAutoDownload,
             setCalendarBaseColor,
+            setChartUsesBoardColors,
             setContentOpacity,
             setThemeBackgroundOpacity,
             setWallpaperOpacity,
@@ -1945,6 +1947,23 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                                         {t('common.reset')}
                                                     </Button>
                                                 </>
+                                            }
+                                        />
+                                        <SettingsRow
+                                            title={t('settings.appearance.chartUsesBoardColors')}
+                                            description={t(
+                                                'settings.appearance.chartUsesBoardColorsHint'
+                                            )}
+                                            control={
+                                                <SettingSwitch
+                                                    checked={props.chartUsesBoardColors}
+                                                    onChange={(value) =>
+                                                        setChartUsesBoardColors(value)
+                                                    }
+                                                    label={t(
+                                                        'settings.appearance.chartUsesBoardColors'
+                                                    )}
+                                                />
                                             }
                                         />
                                     </Card>

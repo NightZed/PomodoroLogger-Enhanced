@@ -45,6 +45,12 @@ export interface Tag {
  */
 export type CardView = 'title' | 'preview' | 'full';
 
+/**
+ * How the board colour is attached to the board's surfaces. Missing means no
+ * style: legacy boards and new boards look exactly like before.
+ */
+export type BoardColorStyle = 'stripe' | 'tint' | 'border';
+
 export interface KanbanBoard {
     _id: string;
     name: string;
@@ -61,6 +67,12 @@ export interface KanbanBoard {
     pin?: boolean;
     cardView?: CardView;
     distractionList?: DistractingRow[];
+    /** Built-in icon key; missing or unknown renders no icon. */
+    icon?: string;
+    /** Opaque #rrggbb colour chosen by hand; missing falls back to the derived palette colour. */
+    color?: string;
+    /** How the colour is attached to the board surfaces; missing means no style. */
+    colorStyle?: BoardColorStyle;
     /**
      * Hidden from the overview and from the Timer's board picker. The board
      * still exists, so its sessions keep their board name in History.

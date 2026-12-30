@@ -49,7 +49,7 @@ export const LABEL_COLORS = [
 /** Ten default slots plus five that start empty. */
 export const LABEL_COLOR_SLOTS = 15;
 
-interface Rgb {
+export interface Rgb {
     r: number;
     g: number;
     b: number;
@@ -58,17 +58,7 @@ interface Rgb {
 const BLACK: Rgb = { r: 0, g: 0, b: 0 };
 const WHITE: Rgb = { r: 255, g: 255, b: 255 };
 
-/**
- * Fallback for a colour we cannot parse (or a surface that is not a hex
- * colour): draw the pill with the inherited text colour and no fill, which is
- * always legible, instead of guessing.
- */
-const FALLBACK_STYLE: LabelPaletteStyle = {
-    backgroundColor: 'transparent',
-    color: 'inherit',
-};
-
-const parseHexColor = (value: string): Rgb | null => {
+export const parseHexColor = (value: string): Rgb | null => {
     const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());
     if (!match) {
         return null;
@@ -85,7 +75,7 @@ const parseHexColor = (value: string): Rgb | null => {
     return { r: (parsed >> 16) & 255, g: (parsed >> 8) & 255, b: parsed & 255 };
 };
 
-const toHex = ({ r, g, b }: Rgb): string =>
+export const toHex = ({ r, g, b }: Rgb): string =>
     '#' +
     [r, g, b]
         .map((channel) =>
@@ -96,7 +86,7 @@ const toHex = ({ r, g, b }: Rgb): string =>
         .join('');
 
 /** Channel-wise mix in sRGB space: `amount` is the share of `over`. */
-const mix = (under: Rgb, over: Rgb, amount: number): Rgb => ({
+export const mix = (under: Rgb, over: Rgb, amount: number): Rgb => ({
     r: under.r + (over.r - under.r) * amount,
     g: under.g + (over.g - under.g) * amount,
     b: under.b + (over.b - under.b) * amount,
@@ -107,11 +97,11 @@ const channelToLinear = (channel: number): number => {
     return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
 };
 
-const relativeLuminance = ({ r, g, b }: Rgb): number =>
+export const relativeLuminance = ({ r, g, b }: Rgb): number =>
     0.2126 * channelToLinear(r) + 0.7152 * channelToLinear(g) + 0.0722 * channelToLinear(b);
 
 /** WCAG contrast ratio between two colours. */
-const rgbContrast = (a: Rgb, b: Rgb): number => {
+export const rgbContrast = (a: Rgb, b: Rgb): number => {
     const la = relativeLuminance(a);
     const lb = relativeLuminance(b);
     return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
@@ -128,7 +118,7 @@ const quantizedContrast = (color: Rgb, surface: Rgb): number =>
  * reaches 4.5:1 but white does not, and would leave a custom surface with
  * unreadable text. All pills on one surface still move in the same direction.
  */
-const toneForContrast = (base: Rgb, surface: Rgb, target: number): Rgb => {
+export const toneForContrast = (base: Rgb, surface: Rgb, target: number): Rgb => {
     // Compare against the surface as it will actually be painted (8-bit
     // rounded), not the float mix: the difference decides the last decimal of
     // the ratio the test measures.
@@ -159,6 +149,11 @@ const toneForContrast = (base: Rgb, surface: Rgb, target: number): Rgb => {
     }
 
     return result;
+};
+
+export const FALLBACK_STYLE: LabelPaletteStyle = {
+    backgroundColor: 'transparent',
+    color: 'inherit',
 };
 
 export function labelPalette(color: string, surface: string): LabelPaletteStyle {

@@ -357,3 +357,37 @@ describe('BoardBrief', () => {
         });
     });
 });
+
+describe('BoardBrief board marks', () => {
+    afterEach(cleanup);
+
+    it('shows the board icon and applies the tint style to the card', () => {
+        const { container } = renderBrief({
+            board: { icon: 'read', color: '#f2d600', colorStyle: 'tint' },
+        });
+        const card = container.querySelector('[data-tour="kanban-brief-card"]') as HTMLElement;
+
+        expect(card.querySelector('h1 span[aria-hidden="true"] svg')).not.toBeNull();
+        expect(card.style.backgroundColor).toBe('rgb(254, 251, 235)');
+    });
+
+    it('leaves an old board without any mark or style', () => {
+        const { container } = renderBrief();
+        const card = container.querySelector('[data-tour="kanban-brief-card"]') as HTMLElement;
+
+        expect(card.querySelector('h1 span[aria-hidden="true"]')).toBeNull();
+        expect(card.style.backgroundColor).toBe('');
+        expect(card.style.boxShadow).toBe('');
+    });
+
+    it('ignores an unknown icon and invalid style', () => {
+        const { container } = renderBrief({
+            board: { icon: 'nope', color: 'oops', colorStyle: 'weird' as any },
+        });
+        const card = container.querySelector('[data-tour="kanban-brief-card"]') as HTMLElement;
+
+        expect(card.querySelector('h1 span[aria-hidden="true"]')).toBeNull();
+        expect(card.style.backgroundColor).toBe('');
+        expect(card.style.boxShadow).toBe('');
+    });
+});

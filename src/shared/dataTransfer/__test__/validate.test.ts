@@ -54,6 +54,27 @@ describe('a valid export', () => {
         expect(result.ok).toBe(true);
     });
 
+    it('accepts unrecognised board marks and lets the display fall back', () => {
+        const raw = clone();
+        const boardId = Object.keys(validData.boards)[0];
+        raw.boards[boardId] = {
+            ...raw.boards[boardId],
+            icon: 'not-a-real-icon',
+            color: 'rgb(1, 2, 3)',
+            colorStyle: 'weird',
+        };
+
+        const result = validateSourceData(raw);
+        expect(result.ok).toBe(true);
+        if (result.ok) {
+            expect(result.data.boards[boardId]).toMatchObject({
+                icon: 'not-a-real-icon',
+                color: 'rgb(1, 2, 3)',
+                colorStyle: 'weird',
+            });
+        }
+    });
+
     it('accepts the optional record fields being absent', () => {
         const raw = clone();
         delete raw.records[0].apps;

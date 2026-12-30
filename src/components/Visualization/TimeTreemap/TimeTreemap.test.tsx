@@ -164,6 +164,22 @@ describe('TimeTreemap option', () => {
         );
     });
 
+    it('uses hand-picked board colors unless the switch is turned off', () => {
+        const boards = { a: { name: 'Board A', createdTime: 1, color: '#f2d600' } };
+        const boardData = [{ name: 'Board A', value: 10 }];
+        const colorOfBlock = (option: any, name: string) =>
+            option.series[0].data.find((item: any) => item.name === name).itemStyle.color;
+
+        const withColor = getOption(props({ boards, boardData }), lightTokens) as any;
+        const withoutColor = getOption(
+            props({ boards, boardData, useManualBoardColors: false }),
+            lightTokens
+        ) as any;
+
+        expect(colorOfBlock(withColor, 'Board A')).toBe('#efd300');
+        expect(colorOfBlock(withoutColor, 'Board A')).not.toBe('#efd300');
+    });
+
     it('titles each panel with its total hours', () => {
         const option = getOption(props(), darkTokens) as any;
 

@@ -43,6 +43,8 @@ export interface Props {
      * when the board's rank (and therefore its position) changes.
      */
     boards?: BoardColorSource;
+    /** Whether hand-picked board colours override the derived palette. */
+    useManualBoardColors?: boolean;
 }
 
 interface TreemapItem {
@@ -279,7 +281,11 @@ export function getOption(
     // informational and were never tied to a board. Without a board map there
     // is nothing to key colors on, so the position-based levels stay in charge.
     const boardColorOf =
-        props.boards === undefined ? undefined : createBoardColorOf(props.boards, tokens);
+        props.boards === undefined
+            ? undefined
+            : createBoardColorOf(props.boards, tokens, {
+                  useManualColors: props.useManualBoardColors,
+              });
 
     return {
         title: [
@@ -360,6 +366,7 @@ export const TimeTreemap: React.FC<Props> = (props: Props) => {
                     height,
                     showAllApplications,
                     boards: props.boards,
+                    useManualBoardColors: props.useManualBoardColors,
                 },
                 tokens,
                 language
@@ -371,6 +378,7 @@ export const TimeTreemap: React.FC<Props> = (props: Props) => {
             appTotal,
             props.pomodoroCount,
             props.boards,
+            props.useManualBoardColors,
             width,
             height,
             showAllApplications,

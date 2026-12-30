@@ -361,6 +361,8 @@ export interface BoardTimelineProps {
     timeOfDay?: number[];
     /** Used for board names and colors; omit to render everything neutral. */
     boards?: BoardColorSource;
+    /** Whether hand-picked board colours override the derived palette. */
+    useManualBoardColors?: boolean;
     /** Clicking a block opens the same view as clicking a pomodoro dot. */
     onChooseRecord?: (record: PomodoroRecord) => void;
 }
@@ -378,7 +380,9 @@ export interface BoardTimelineProps {
 const BoardTimelineImpl: React.FC<BoardTimelineProps> = (props: BoardTimelineProps) => {
     const { records, timeOfDay, boards, onChooseRecord } = props;
     const { t } = useI18n();
-    const colorOf = useBoardColors(boards);
+    const colorOf = useBoardColors(boards, {
+        useManualColors: props.useManualBoardColors,
+    });
     const container = React.useRef<HTMLDivElement | null>(null);
     const [width, setWidth] = React.useState(0);
 

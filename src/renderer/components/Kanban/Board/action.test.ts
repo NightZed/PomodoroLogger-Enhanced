@@ -82,6 +82,54 @@ describe('board actions', () => {
         expect(await db.findOne({ _id })).toStrictEqual(state[_id]);
     });
 
+    it('persists board marks and removes cleared fields', async () => {
+        const _id = uid();
+        let state: KanbanBoardState = {};
+        // @ts-ignore
+        const dispatch: Dispatch = (action: any) => {
+            state = boardReducer(state, action);
+        };
+
+        await actions.addBoard(_id, 'Marked', '', {
+            icon: 'read',
+            color: '#F2D600',
+            colorStyle: 'stripe',
+        })(dispatch);
+        expect({
+            icon: state[_id].icon,
+            color: state[_id].color,
+            colorStyle: state[_id].colorStyle,
+        }).toEqual({ icon: 'read', color: '#f2d600', colorStyle: 'stripe' });
+
+        await actions.editBoard(_id, 'Marked', '', false, { color: '#EB5A46' })(dispatch);
+        const doc: KanbanBoard = await db.findOne({ _id });
+        expect({ icon: doc.icon, color: doc.color, colorStyle: doc.colorStyle }).toEqual({
+            icon: undefined,
+            color: '#eb5a46',
+            colorStyle: undefined,
+        });
+        expect('icon' in doc).toBe(false);
+        expect('colorStyle' in doc).toBe(false);
+        delete doc.lastVisitTime;
+        expect(doc).toStrictEqual(state[_id]);
+    });
+
+    it('drops unknown icons, colors and styles instead of storing them', async () => {
+        const _id = uid();
+        // @ts-ignore
+        const dispatch: Dispatch = jest.fn();
+        await actions.addBoard(_id, 'Broken', '', {
+            icon: 'not-an-icon',
+            color: 'not-a-color',
+            colorStyle: 'none' as any,
+        })(dispatch);
+        const doc: KanbanBoard = await db.findOne({ _id });
+
+        expect('icon' in doc).toBe(false);
+        expect('color' in doc).toBe(false);
+        expect('colorStyle' in doc).toBe(false);
+    });
+
     it('removes the board from the state', async () => {
         const _id = uid();
         let state: KanbanBoardState = {};

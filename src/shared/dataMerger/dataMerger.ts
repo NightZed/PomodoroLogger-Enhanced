@@ -78,6 +78,9 @@ const BOARD_FIELDS = [
     'doneList',
     'focusedList',
     'cardView',
+    'icon',
+    'color',
+    'colorStyle',
     'pin',
     'distractionList',
 ] as const;

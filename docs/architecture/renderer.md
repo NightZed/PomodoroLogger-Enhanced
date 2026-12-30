@@ -82,6 +82,8 @@
 
 `TimeTreemap` 的看板面板和 `BoardTimeline` 都从这里取色。不要退回用 `levels.color` 按 data 顺序上色：同一个看板换个排名就会换颜色，还会和旁边引用它的图对不上。没有传 `boards` 时树图仍走 `levels` 兜底。
 
+看板界面（总览卡片/表格、页头、选择器、计时侧栏）的标识配色与统计图共用 `createBoardColorOf`：合法的手选 `board.color` 优先于派生槽位，但手选色仍然占用它的槽位（清除后回到原派生色，后面的看板不挪位）。设置 `chartUsesBoardColors` 关闭时，两个图表传 `useManualBoardColors={false}`（对应 `createBoardColorOf` 的 `useManualColors: false`），只用派生色板；看板界面自己的颜色不受开关影响。
+
 ### 当日时间轴
 
 `BoardTimeline`（同目录）是历史页与计时页「今日统计」共用的 24 小时时间轴，横轴固定 0–24，用百分比定位、自己量宽度，标签步长按实测宽度取 2h 或 3h（最窄按 670px 设计）。

@@ -30,10 +30,13 @@ import { Search } from '../../../components/common/Search/Search';
 import { getBoardSearchTags } from './boardTags';
 import { compileCardSearch } from './search';
 import { PomodoroRecord } from '../../monitor/type';
-import { CardView } from './type';
+import { BoardColorStyle, CardView } from './type';
 import { debounce } from 'lodash';
 import { dragActivity } from './dragActivity';
 import { useI18n } from '../../i18n';
+import { useThemeTokens } from '../../theme/useThemeTokens';
+import { createBoardColorOf } from '../../../components/Visualization/boardColors';
+import { BoardMarkIcon, resolveBoardMark } from './boardMarks';
 import type { PlainMessageKey } from '../../../shared/i18n';
 import type { SessionEditsResult } from '../../../shared/sessionEdits';
 
@@ -150,11 +153,19 @@ const Title = styled.h1`
     color: var(--pl-text);
     max-width: calc(100vw - 380px);
     overflow: hidden;
-    text-overflow: ellipsis;
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     margin: 0;
     font-size: 22px;
     vertical-align: bottom;
+`;
+
+const TitleText = styled.span`
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 `;
 
 const Header = styled.div`
@@ -172,6 +183,9 @@ interface FormValue {
     name: string;
     description: string;
     hidden?: boolean;
+    icon?: string;
+    color?: string;
+    colorStyle?: BoardColorStyle;
 }
 
 interface Props extends KanbanState, KanbanActionTypes, BoardActionTypes, TimerActionTypes {
@@ -216,7 +230,25 @@ export const Kanban: FunctionComponent<Props> = React.memo(
         // Read through a hook, not through props: the `React.memo` comparator
         // below does not compare the language.
         const { t } = useI18n();
+        const { tokens } = useThemeTokens();
         const { chosenBoardId, sortDirection } = props.kanban;
+        const chosenBoard = chosenBoardId === undefined ? undefined : props.boards[chosenBoardId];
+        const chosenMark =
+            chosenBoard === undefined
+                ? undefined
+                : resolveBoardMark(
+                      chosenBoard,
+                      createBoardColorOf(props.boards, tokens),
+                      tokens.bg
+                  );
+        const headerMarkStyle = chosenMark
+            ? {
+                  ...chosenMark.surfaceStyle,
+                  ...(chosenMark.style
+                      ? { padding: '6px 10px', borderRadius: 8, marginBottom: 6 }
+                      : {}),
+              }
+            : undefined;
         const searchRegex = !!props.kanban.searchRegex;
         const searchInvalid = React.useMemo(
             () => compileCardSearch(props.kanban.searchReg, searchRegex).invalid,
@@ -348,12 +380,34 @@ export const Kanban: FunctionComponent<Props> = React.memo(
             dragActivity.reset();
             setDragEpoch((epoch) => epoch + 1);
         }, [currentTab]);
-        const valueHandler: (values: FormValue) => void = ({ name, description, hidden }) => {
+        const valueHandler: (values: FormValue) => void = ({
+            name,
+            description,
+            hidden,
+            icon,
+            color,
+            colorStyle,
+        }) => {
+            const marks = { icon, color, colorStyle };
             if (editingBoardId === undefined) {
-                props.addBoard(uid(), name, description);
+                if (icon || color || colorStyle) {
+                    props.addBoard(uid(), name, description, marks);
+                } else {
+                    props.addBoard(uid(), name, description);
+                }
             } else {
-                // Edit board
-                props.editBoard(editingBoardId, name, description, !!hidden);
+                const current = props.boards[editingBoardId];
+                const marksChanged =
+                    current === undefined ||
+                    current.icon !== icon ||
+                    current.color !== color ||
+                    current.colorStyle !== colorStyle;
+                if (marksChanged) {
+                    props.editBoard(editingBoardId, name, description, !!hidden, marks);
+                } else {
+                    // Edit board
+                    props.editBoard(editingBoardId, name, description, !!hidden);
+                }
             }
         };
         const handleSave = (values: FormValue) => {
@@ -495,7 +549,7 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                     backgroundColor: 'transparent',
                 }}
             >
-                <Header>
+                <Header style={headerMarkStyle}>
                     {/* Bound only while this pane is the active page; see
                         `Props.currentTab`. The 10-minute grace keeps this
                         component mounted after a tab switch, and bindings
@@ -508,7 +562,16 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                     )}
                     {props.kanban.chosenBoardId ? (
                         <>
-                            <Title>{props.boards[props.kanban.chosenBoardId]?.name}</Title>
+                            <Title>
+                                {chosenBoard?.icon ? (
+                                    <BoardMarkIcon
+                                        icon={chosenBoard.icon}
+                                        color={chosenMark!.visual.iconColor}
+                                        size={22}
+                                    />
+                                ) : undefined}
+                                <TitleText>{chosenBoard?.name}</TitleText>
+                            </Title>
                             <Hint label={t('common.back')}>
                                 <Button
                                     style={{ paddingLeft: 10, paddingRight: 10, marginLeft: 10 }}
@@ -529,7 +592,9 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                         </>
                     ) : (
                         <>
-                            <Title>{t('kanban.page.overviewTitle')}</Title>
+                            <Title>
+                                <TitleText>{t('kanban.page.overviewTitle')}</TitleText>
+                            </Title>
                             <Hint label={t('kanban.page.addBoard')}>
                                 <Button
                                     style={{
@@ -812,6 +877,12 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                     boardId={editingBoardId || ''}
                     boardName={editingBoardId ? props.boards[editingBoardId]?.name : undefined}
                     hidden={editingBoardId ? !!props.boards[editingBoardId]?.hidden : false}
+                    icon={editingBoardId ? props.boards[editingBoardId]?.icon : undefined}
+                    color={editingBoardId ? props.boards[editingBoardId]?.color : undefined}
+                    colorStyle={
+                        editingBoardId ? props.boards[editingBoardId]?.colorStyle : undefined
+                    }
+                    boards={props.boards}
                     form={boardForm}
                     visible={visible}
                     onSave={handleSave}

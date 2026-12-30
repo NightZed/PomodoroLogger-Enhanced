@@ -1,6 +1,6 @@
 import type { KanbanBoardState } from './action';
 import type { CardsState } from '../Card/action';
-import type { Card, ListsState } from '../type';
+import type { BoardColorStyle, Card, ListsState } from '../type';
 import { cardPercentageError } from './accuracy';
 
 export interface AggBoardInfo {
@@ -10,6 +10,9 @@ export interface AggBoardInfo {
     actualTimeSum: number;
     pomodoroCount: number;
     meanPercentageError?: number;
+    icon?: string;
+    color?: string;
+    colorStyle?: BoardColorStyle;
 }
 
 /**
@@ -22,7 +25,7 @@ export const aggregateBoardRows = (
     cardsById: CardsState
 ): AggBoardInfo[] =>
     Object.values(boards).map((board) => {
-        const { name, lists, relatedSessions, spentHours, _id } = board;
+        const { name, lists, relatedSessions, spentHours, _id, icon, color, colorStyle } = board;
         const cards: { card: Card; isDone: boolean }[] = [];
         for (const listId of lists) {
             const list = listsById[listId];
@@ -66,5 +69,8 @@ export const aggregateBoardRows = (
             actualTimeSum: spentHours ?? 0,
             meanPercentageError: n ? errorSum / n : undefined,
             pomodoroCount: (relatedSessions ?? []).length,
+            ...(icon !== undefined ? { icon } : {}),
+            ...(color !== undefined ? { color } : {}),
+            ...(colorStyle !== undefined ? { colorStyle } : {}),
         };
     });

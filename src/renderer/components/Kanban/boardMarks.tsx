@@ -119,9 +119,10 @@ export interface BoardMarkVisual {
 /**
  * Turns a board colour and style into the concrete colours painted on a given
  * surface. The caller passes the already-adapted effective colour (see
- * `adaptBoardColor`), so the icon and the stripe use it as-is; only the tinted
- * background and the border mix it with the surface. Only the surface has to
- * be supplied, so light, dark and custom themes all go through the same rule.
+ * `adaptBoardMarkColor`), so the icon and the stripe use it as-is; only the
+ * tinted background and the border mix it with the surface. Only the surface
+ * has to be supplied, so light, dark and custom themes all go through the
+ * same rule.
  */
 export function resolveBoardMarkVisual(
     color: string,

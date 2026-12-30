@@ -11,7 +11,7 @@ import type { RootState } from '../../reducers';
 import type { KanbanBoard } from './type';
 import { LAYER } from '../layers';
 import { useThemeTokens } from '../../theme/useThemeTokens';
-import { createBoardColorOf } from '../../../components/Visualization/boardColors';
+import { createBoardMarkColorOf } from '../../../components/Visualization/boardColors';
 import { BoardMarkIcon, resolveBoardMark } from './boardMarks';
 
 const { Option } = Select;
@@ -166,7 +166,11 @@ const BoardPickerBodyInner = (props: BodyProps) => {
     const { t } = useI18n();
     const { tokens } = useThemeTokens();
     const colorOf = React.useMemo(
-        () => createBoardColorOf(props.boards, tokens),
+        () => createBoardMarkColorOf(props.boards, tokens, tokens.bgElevated),
+        [props.boards, tokens]
+    );
+    const selectedColorOf = React.useMemo(
+        () => createBoardMarkColorOf(props.boards, tokens, tokens.accent),
         [props.boards, tokens]
     );
     const [keyword, setKeyword] = React.useState('');
@@ -220,7 +224,7 @@ const BoardPickerBodyInner = (props: BodyProps) => {
                         const selected = board._id === props.value;
                         const mark = resolveBoardMark(
                             board,
-                            colorOf,
+                            selected ? selectedColorOf : colorOf,
                             selected ? tokens.accent : tokens.bgElevated
                         );
                         const optionStyle =

@@ -53,7 +53,7 @@ describe('ListsCountBar', () => {
     it('paints the whole bar with the effective colour once a colour is picked', () => {
         const { container } = mount('#f2d600');
 
-        expect(container.querySelectorAll('rect[fill="#efd300"]').length).toBeGreaterThan(0);
+        expect(container.querySelectorAll('rect[fill="#a99500"]').length).toBeGreaterThan(0);
         expect(container.querySelectorAll('rect[fill="#e53935"]').length).toBe(0);
     });
 
@@ -68,7 +68,7 @@ describe('ListsCountBar', () => {
             act(() => {
                 applyTheme(darkTokens, 'dark');
             });
-            expect(container.querySelectorAll('rect[fill="#7b6c00"]').length).toBeGreaterThan(0);
+            expect(container.querySelectorAll('rect[fill="#b9a300"]').length).toBeGreaterThan(0);
         } finally {
             act(() => {
                 applyTheme(lightTokens, 'light');

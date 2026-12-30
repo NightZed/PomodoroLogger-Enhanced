@@ -35,7 +35,7 @@ import { debounce } from 'lodash';
 import { dragActivity } from './dragActivity';
 import { useI18n } from '../../i18n';
 import { useThemeTokens } from '../../theme/useThemeTokens';
-import { createBoardColorOf } from '../../../components/Visualization/boardColors';
+import { createBoardMarkColorOf } from '../../../components/Visualization/boardColors';
 import { BoardMarkIcon } from './boardMarks';
 import type { PlainMessageKey } from '../../../shared/i18n';
 import type { SessionEditsResult } from '../../../shared/sessionEdits';
@@ -238,7 +238,7 @@ export const Kanban: FunctionComponent<Props> = React.memo(
         const chosenColor =
             chosenBoard === undefined
                 ? undefined
-                : createBoardColorOf(props.boards, tokens)(chosenBoard.name);
+                : createBoardMarkColorOf(props.boards, tokens, tokens.bg)(chosenBoard.name);
         const searchRegex = !!props.kanban.searchRegex;
         const searchInvalid = React.useMemo(
             () => compileCardSearch(props.kanban.searchReg, searchRegex).invalid,

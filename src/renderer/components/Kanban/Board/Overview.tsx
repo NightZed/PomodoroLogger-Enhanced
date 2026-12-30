@@ -15,7 +15,7 @@ import { AggBoardInfo, aggregateBoardRows } from './tableAggregation';
 import { formatPercentageError } from './accuracy';
 import { useI18n } from '../../../i18n';
 import { useThemeTokens } from '../../../theme/useThemeTokens';
-import { createBoardColorOf } from '../../../../components/Visualization/boardColors';
+import { createBoardMarkColorOf } from '../../../../components/Visualization/boardColors';
 import { BoardMarkIcon } from '../boardMarks';
 
 const Container = styled.div``;
@@ -205,7 +205,7 @@ const OverviewTableInner: FC<Props & InputProps> = (props: Props & InputProps) =
     );
 
     const tableColumns = React.useMemo(() => {
-        const colorOf = createBoardColorOf(props.boards, tokens);
+        const colorOf = createBoardMarkColorOf(props.boards, tokens, tokens.bg);
 
         return columns.map(({ titleKey, ...column }) => ({
             ...column,

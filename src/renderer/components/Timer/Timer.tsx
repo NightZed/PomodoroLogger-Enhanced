@@ -28,7 +28,7 @@ import { COMPACT_TITLE_BAR_HEIGHT, TITLE_BAR_HEIGHT } from '../AppTitleBar/token
 import { PomodoroTimeTreemap } from '../Visualization/PomodoroTimeTreemap';
 import { BoardTimeline } from '../../../components/Visualization/BoardTimeline';
 import { useThemeTokens } from '../../theme/useThemeTokens';
-import { createBoardColorOf } from '../../../components/Visualization/boardColors';
+import { createBoardMarkColorOf } from '../../../components/Visualization/boardColors';
 import { BoardMarkIcon } from '../Kanban/boardMarks';
 import type { KanbanBoard } from '../Kanban/type';
 import { AsyncWordCloud } from '../Visualization/WordCloud';
@@ -319,7 +319,11 @@ const TimerSider: React.FC<{
 }) {
     const { t: translate } = useI18n();
     const { tokens } = useThemeTokens();
-    const iconColor = createBoardColorOf(boards, tokens)(boardName ?? board?.name);
+    const iconColor = createBoardMarkColorOf(
+        boards,
+        tokens,
+        tokens.bgSunken
+    )(boardName ?? board?.name);
     return (
         <MySider style={{ marginLeft: showSider ? 0 : -300 }}>
             <KanbanName onClick={openBoard}>

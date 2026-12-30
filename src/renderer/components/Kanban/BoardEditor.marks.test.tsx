@@ -118,6 +118,36 @@ describe('EditKanbanForm board mark', () => {
         expect(screen.getByRole('button', { name: 'Tinted border' })).toBeTruthy();
     });
 
+    it('previews the derived default color and the picked color with the board mark rule', () => {
+        const first = renderEditor(<Harness icon="code" />);
+        const defaultTrigger = screen.getByRole('button', { name: 'Board mark · Code' });
+        expect(
+            (defaultTrigger.querySelector('span[aria-hidden="true"]') as HTMLElement).style.color
+        ).toBe('rgb(201, 129, 136)');
+        first.unmount();
+
+        renderEditor(<Harness icon="code" color="#f2d600" />);
+        const markedTrigger = screen.getByRole('button', { name: 'Board mark · Code' });
+        expect(
+            (markedTrigger.querySelector('span[aria-hidden="true"]') as HTMLElement).style.color
+        ).toBe('rgb(169, 149, 0)');
+    });
+
+    it('shows the adapted color in the style preview while palette swatches stay raw', async () => {
+        renderEditor(<Harness icon="code" color="#f2d600" colorStyle="tint" />);
+        openPanel('Board mark · Code');
+
+        // Swatch keeps the palette's raw yellow.
+        const swatch = screen.getByRole('button', { name: 'Edit color #f2d600' });
+        expect(getComputedStyle(swatch).backgroundColor).toBe('rgb(242, 214, 0)');
+
+        // The tint preview mixes the adapted colour (#a99500) with the panel surface.
+        const tintPreview = screen
+            .getByRole('button', { name: 'Tint background' })
+            .querySelector('span[aria-hidden="true"]') as HTMLElement;
+        expect(getComputedStyle(tintPreview).backgroundColor).toBe('rgb(248, 247, 235)');
+    });
+
     it('keeps the panel open while choosing icon, color and style', async () => {
         renderEditor(<Harness />);
         openPanel();

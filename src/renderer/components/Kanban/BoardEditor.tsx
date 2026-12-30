@@ -16,7 +16,10 @@ import { Markdown } from './style/Markdown';
 import { AntdIcon as Icon } from '../antdIcon';
 import { useI18n } from '../../i18n';
 import { useThemeTokens } from '../../theme/useThemeTokens';
-import { adaptBoardColor, createBoardColorOf } from '../../../components/Visualization/boardColors';
+import {
+    adaptBoardMarkColor,
+    createBoardMarkColorOf,
+} from '../../../components/Visualization/boardColors';
 import type { BoardColorStyle, KanbanBoard } from './type';
 import type { KanbanBoardState } from './Board/action';
 import {
@@ -276,23 +279,27 @@ export const EditKanbanForm = (props: FormProps) => {
         if (boardId && boards[boardId] !== undefined) {
             // The preview of "Default" must be the derived palette slot, even
             // when the board currently stores a hand-picked colour.
-            return createBoardColorOf(boards, tokens, { useManualColors: false })(
-                boards[boardId].name
-            );
+            return createBoardMarkColorOf(boards, tokens, tokens.bgElevated, {
+                useManualColors: false,
+            })(boards[boardId].name);
         }
         const previewName = '__boardMarkPreview';
         const newest = Object.values(boards).reduce(
             (max, board: KanbanBoard) => Math.max(max, board.createdTime ?? 0),
             0
         );
-        return createBoardColorOf(
+        return createBoardMarkColorOf(
             { ...boards, [previewName]: { name: previewName, createdTime: newest + 1 } },
             tokens,
+            tokens.bgElevated,
             { useManualColors: false }
         )(previewName);
     }, [boardId, boards, tokens]);
 
-    const effectiveColor = color ? adaptBoardColor(color, tokens) : derivedColor;
+    const normalizedColor = normalizeBoardColor(color);
+    const effectiveColor = normalizedColor
+        ? adaptBoardMarkColor(normalizedColor, tokens.bgElevated)
+        : derivedColor;
     const selectedIcon = getBoardIconOption(icon);
     const triggerLabel = selectedIcon
         ? t('kanban.boardMarks.triggerWithIcon', t(selectedIcon.labelKey))

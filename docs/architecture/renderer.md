@@ -82,7 +82,7 @@
 
 `TimeTreemap` 的看板面板和 `BoardTimeline` 都从这里取色。不要退回用 `levels.color` 按 data 顺序上色：同一个看板换个排名就会换颜色，还会和旁边引用它的图对不上。没有传 `boards` 时树图仍走 `levels` 兜底。
 
-看板界面（总览卡片/表格、页头、选择器、计时侧栏）的标识配色与统计图共用 `createBoardColorOf`：合法的手选 `board.color` 经 `adaptBoardColor(color, tokens)` 按主题文字色改写为有效颜色，仍在调色板里占用原来的派生槽位（清除手选色后回到同一派生色，后面的看板不挪位）；派生色本身不做改写。图标与色条直接用有效颜色；色条/淡底/边框只由 `boardMarkSurfaceStyle` 提供给总览卡片和 `BoardPicker`。设置 `chartUsesBoardColors` 关闭时，两个图表传 `useManualBoardColors={false}`（对应 `createBoardColorOf` 的 `useManualColors: false`），只用派生色板；看板界面自己的颜色不受开关影响。
+看板界面与统计图共用槽位分配规则（按 `createdTime` 占位，手选色仍占槽），但颜色改写分成两套：统计图用 `createBoardColorOf` / `adaptBoardColor(color, tokens)`（以 `tokens.text` 4.5:1 与 `tokens.bgElevated` 1.5:1 为准，派生槽位原样）；看板标识（总览卡片、表格、页头、选择器、计时侧栏、编辑器预览与列表柱状图）用 `createBoardMarkColorOf(boards, tokens, surface)` / `adaptBoardMarkColor(color, surface)`，把源色（手选色或派生槽位色）与标识实际所在表面的对比度夹在 3:1 ~ 7:1。各界面传自己的表面：卡片/编辑器/`BoardPicker` 未选中项 `bgElevated`，`BoardPicker` 选中项 `accent`，表格与页头 `bg`，计时侧栏 `bgSunken`。图标与色条直接用有效颜色；色条/淡底/边框只由 `boardMarkSurfaceStyle` 提供给总览卡片和 `BoardPicker`。设置 `chartUsesBoardColors` 关闭时，两个图表传 `useManualBoardColors={false}`（对应 `createBoardColorOf` 的 `useManualColors: false`），只用派生色板；看板界面自己的颜色不受开关影响。
 
 ### 当日时间轴
 

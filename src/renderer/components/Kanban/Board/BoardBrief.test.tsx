@@ -368,7 +368,17 @@ describe('BoardBrief board marks', () => {
         const card = container.querySelector('[data-tour="kanban-brief-card"]') as HTMLElement;
 
         expect(card.querySelector('h1 span[aria-hidden="true"] svg')).not.toBeNull();
-        expect(card.style.backgroundColor).toBe('rgb(254, 251, 235)');
+        expect(card.style.backgroundColor).toBe('rgb(248, 247, 235)');
+    });
+
+    it('adapts the derived default color for the card surface when no color was picked', () => {
+        const { container } = renderBrief({ board: { icon: 'read' } });
+        const card = container.querySelector('[data-tour="kanban-brief-card"]') as HTMLElement;
+        const iconBox = card.querySelector('h1 span[aria-hidden="true"]') as HTMLElement;
+
+        // First light-theme slot is #FFA3AC; on the white card it is darkened
+        // into the 3:1-7:1 band instead of keeping the pastel slot colour.
+        expect(iconBox.style.color).toBe('rgb(201, 129, 136)');
     });
 
     it('leaves an old board without any mark or style', () => {

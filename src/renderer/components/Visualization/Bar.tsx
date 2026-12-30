@@ -2,7 +2,10 @@ import * as React from 'react';
 import { connect } from 'react-redux';
 import { RootState } from '../../reducers';
 import { Bar } from '../../../components/Visualization/Bar';
-import { adaptBoardColor, isManualBoardColor } from '../../../components/Visualization/boardColors';
+import {
+    adaptBoardMarkColor,
+    isManualBoardColor,
+} from '../../../components/Visualization/boardColors';
 import { useThemeTokens } from '../../theme/useThemeTokens';
 import type { List } from '../Kanban/type';
 
@@ -35,9 +38,9 @@ const ListsCountBarInner = ({ values, names, manualColor, height }: ListsCountBa
     const { tokens } = useThemeTokens();
     // Without a hand-picked colour the chart keeps its old red bars; a valid
     // hand-picked colour paints the whole bar with the same effective colour
-    // the board mark uses for the active theme.
+    // the board mark uses on the card surface for the active theme.
     const color = isManualBoardColor(manualColor)
-        ? adaptBoardColor(manualColor, tokens)
+        ? adaptBoardMarkColor(manualColor, tokens.bgElevated)
         : undefined;
     return (
         <Bar

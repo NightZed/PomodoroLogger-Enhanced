@@ -1987,6 +1987,9 @@ describe('Timer page', () => {
         const heading = within(aside).getByText('Board One').closest('h1') as HTMLElement;
 
         expect(heading.querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
+        expect((heading.querySelector('span[aria-hidden="true"]') as HTMLElement).style.color).toBe(
+            'rgb(151, 134, 0)'
+        );
         expect(heading.style.backgroundColor).toBe('');
         expect(heading.style.boxShadow).toBe('');
     });

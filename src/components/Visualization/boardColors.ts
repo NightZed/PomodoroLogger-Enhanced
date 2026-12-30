@@ -43,6 +43,10 @@ const WHITE: Rgb = { r: 255, g: 255, b: 255 };
 
 const quantize = (color: Rgb): Rgb => parseHexColor(toHex(color)) as Rgb;
 
+/** The extreme (black or white) that contrasts most with `surface`. */
+const farSideOf = (surface: Rgb): Rgb =>
+    rgbContrast(BLACK, surface) >= rgbContrast(WHITE, surface) ? BLACK : WHITE;
+
 /**
  * Moves `base` towards black or white until it reaches `target` contrast
  * against `against`. The direction with more headroom against `against` is
@@ -54,7 +58,7 @@ const toneAwayFrom = (base: Rgb, against: Rgb, target: number): Rgb => {
     if (rgbContrast(rendered, against) >= target) {
         return rendered;
     }
-    const direction = rgbContrast(BLACK, against) >= rgbContrast(WHITE, against) ? BLACK : WHITE;
+    const direction = farSideOf(against);
     let low = 0;
     let high = 1;
     for (let i = 0; i < 28; i += 1) {
@@ -74,12 +78,14 @@ const toneAwayFrom = (base: Rgb, against: Rgb, target: number): Rgb => {
 };
 
 /**
- * The colour a hand-picked board colour is shown with in the active theme.
+ * The colour a hand-picked board colour is shown with on the treemap and the
+ * timeline blocks.
  *
- * The first goal is keeping text on a colour block readable: the result meets
- * WCAG AA (4.5:1) against `tokens.text`. As a second goal it is kept at least
- * 1.5:1 away from the elevated surface so the block does not melt into its
- * page, but text readability wins whenever the two goals conflict.
+ * This is the chart rule, not the board-mark rule: the first goal is keeping
+ * text on a colour block readable (WCAG AA 4.5:1 against `tokens.text`); as a
+ * second goal the colour is kept at least 1.5:1 away from the elevated
+ * surface so the block does not melt into its page, but text readability wins
+ * whenever the two goals conflict. Derived slot colours are never passed here.
  *
  * Colours are stored as the raw hex the user picked; this only affects how
  * they are displayed, so switching themes never rewrites the database.
@@ -97,7 +103,7 @@ export function adaptBoardColor(color: string, tokens: ThemeTokens): string {
         return toHex(result);
     }
 
-    const direction = rgbContrast(BLACK, surface) >= rgbContrast(WHITE, surface) ? BLACK : WHITE;
+    const direction = farSideOf(surface);
     const textHolds = (amount: number) =>
         rgbContrast(quantize(mix(result, direction, amount)), text) >= MIN_TEXT_CONTRAST;
     let low = 0;
@@ -145,9 +151,8 @@ export function adaptBoardColor(color: string, tokens: ThemeTokens): string {
     return toHex(result);
 }
 
-const manualColorOf = (
+const manualSourceOf = (
     board: BoardColorEntry,
-    tokens: ThemeTokens,
     options?: BoardColorOptions
 ): string | undefined => {
     if (options?.useManualColors === false) {
@@ -156,7 +161,132 @@ const manualColorOf = (
     if (!isManualBoardColor(board.color)) {
         return undefined;
     }
-    return adaptBoardColor(board.color, tokens);
+    return board.color.toLowerCase();
+};
+
+/** Contrast band a board mark (icon, stripe, mark chart) has to keep with its surface. */
+const BOARD_MARK_MIN_CONTRAST = 3;
+const BOARD_MARK_MAX_CONTRAST = 7;
+
+/**
+ * Mixes `base` towards `target` until `reached` holds for the contrast against
+ * `against`, returning the least-moved quantized colour. The caller guarantees
+ * `reached` is false at the start and true at the far end.
+ */
+const mixUntilContrast = (
+    base: Rgb,
+    target: Rgb,
+    against: Rgb,
+    reached: (contrast: number) => boolean
+): Rgb => {
+    let low = 0;
+    let high = 1;
+    for (let i = 0; i < 28; i += 1) {
+        const middle = (low + high) / 2;
+        if (reached(rgbContrast(quantize(mix(base, target, middle)), against))) {
+            high = middle;
+        } else {
+            low = middle;
+        }
+    }
+    let amount = high;
+    let result = quantize(mix(base, target, amount));
+    for (let step = 0; step < 200 && !reached(rgbContrast(result, against)); step += 1) {
+        amount = Math.min(1, amount + 0.002);
+        result = quantize(mix(base, target, amount));
+    }
+    return result;
+};
+
+/**
+ * The colour a board mark (icon, stripe, summary bar) is shown with on `surface`.
+ *
+ * Unlike the chart rule, the goal here is that the mark itself stands out and
+ * does not glare: only lightness moves (the hue is kept by mixing with black
+ * or white) until the WCAG contrast against `surface` sits in the 3:1-7:1
+ * band. On a light surface the colour is pushed darker, on a dark surface
+ * lighter, and a colour already inside the band is returned unchanged.
+ */
+export function adaptBoardMarkColor(color: string, surface: string): string {
+    const ink = parseHexColor(color);
+    const background = parseHexColor(surface);
+    if (!ink || !background) {
+        return color.toLowerCase();
+    }
+    const rendered = quantize(ink);
+    const current = rgbContrast(rendered, background);
+    if (current >= BOARD_MARK_MIN_CONTRAST && current <= BOARD_MARK_MAX_CONTRAST) {
+        return toHex(rendered);
+    }
+    // The far side is the extreme with more contrast against the surface:
+    // black on a light surface, white on a dark surface. Moving towards it
+    // makes the mark stand out; moving towards the opposite extreme pulls an
+    // over-contrasting colour back under the ceiling.
+    const farSide = farSideOf(background);
+    if (current < BOARD_MARK_MIN_CONTRAST) {
+        return toHex(
+            mixUntilContrast(
+                rendered,
+                farSide,
+                background,
+                (contrast) => contrast >= BOARD_MARK_MIN_CONTRAST
+            )
+        );
+    }
+    const nearSide = farSide === BLACK ? WHITE : BLACK;
+    return toHex(
+        mixUntilContrast(
+            rendered,
+            nearSide,
+            background,
+            (contrast) => contrast <= BOARD_MARK_MAX_CONTRAST
+        )
+    );
+}
+
+interface BoardColorSlot {
+    color: string;
+    manual: boolean;
+}
+
+/**
+ * Assigns every board name its source colour: a valid hand-picked colour when
+ * present and allowed, otherwise the palette slot it owns. Boards are ordered
+ * by creation time (name breaks ties) and every board - manual colour or not -
+ * consumes its slot, so a duplicate name never shifts the next board and
+ * clearing a manual colour later returns the same derived slot.
+ */
+const collectBoardSources = (
+    boards: BoardColorSource | undefined,
+    tokens: ThemeTokens,
+    options?: BoardColorOptions
+): Map<string, BoardColorSlot> => {
+    const palette =
+        tokens.treemapColors ??
+        (tokens.base === 'dark' ? DARK_TREEMAP_COLORS : LIGHT_TREEMAP_COLORS);
+    const sources = new Map<string, BoardColorSlot>();
+    if (boards === undefined) {
+        return sources;
+    }
+    const ordered = Object.values(boards)
+        .filter((board): board is BoardColorEntry => board != null)
+        .sort(
+            (a, b) => (a.createdTime ?? 0) - (b.createdTime ?? 0) || a.name.localeCompare(b.name)
+        );
+    for (const board of ordered) {
+        if (sources.has(board.name)) {
+            continue;
+        }
+        const slotColor = palette[sources.size % palette.length];
+        const manual = manualSourceOf(board, options);
+        sources.set(
+            board.name,
+            manual === undefined
+                ? { color: slotColor, manual: false }
+                : { color: manual, manual: true }
+        );
+    }
+    return sources;
 };
 
 /**
@@ -191,37 +321,41 @@ export function createBoardColorOf(
     tokens: ThemeTokens,
     options?: BoardColorOptions
 ): BoardColorOf {
-    const palette =
-        tokens.treemapColors ??
-        (tokens.base === 'dark' ? DARK_TREEMAP_COLORS : LIGHT_TREEMAP_COLORS);
+    const sources = collectBoardSources(boards, tokens, options);
     const colors = new Map<string, string>();
-
-    if (boards !== undefined) {
-        const ordered = Object.values(boards)
-            .filter((board): board is BoardColorEntry => board != null)
-            .sort(
-                (a, b) =>
-                    (a.createdTime ?? 0) - (b.createdTime ?? 0) || a.name.localeCompare(b.name)
-            );
-        for (const board of ordered) {
-            if (colors.has(board.name)) {
-                continue;
-            }
-            // `size` instead of the loop index: a duplicated name must not eat a
-            // palette slot, or every board after it would shift. A board with a
-            // hand-picked colour still consumes its slot, so clearing that colour
-            // later falls back to the same derived colour and no other board moves.
-            const slotColor = palette[colors.size % palette.length];
-            colors.set(board.name, manualColorOf(board, tokens, options) ?? slotColor);
-        }
+    for (const [name, source] of sources) {
+        // The treemap rule adapts hand-picked colours only; derived slots are
+        // already tuned for their theme.
+        colors.set(name, source.manual ? adaptBoardColor(source.color, tokens) : source.color);
     }
 
     // Unassigned sessions and sessions of a deleted board share one neutral
     // fill; the treemap already calls both of them "Unknown board".
+    const fallback = tokens.textTertiary;
     return (boardName) =>
-        boardName === undefined
-            ? tokens.textTertiary
-            : (colors.get(boardName) ?? tokens.textTertiary);
+        boardName === undefined ? fallback : (colors.get(boardName) ?? fallback);
+}
+
+/**
+ * The board-mark palette: each board resolves, for `surface`, to the colour
+ * its icon, stripe and summary bar are drawn with. Derived slot colours go
+ * through the same 3:1-7:1 rule as hand-picked ones (the treemap keeps them
+ * raw, which is why this is a separate resolver).
+ */
+export function createBoardMarkColorOf(
+    boards: BoardColorSource | undefined,
+    tokens: ThemeTokens,
+    surface: string,
+    options?: BoardColorOptions
+): BoardColorOf {
+    const sources = collectBoardSources(boards, tokens, options);
+    const colors = new Map<string, string>();
+    for (const [name, source] of sources) {
+        colors.set(name, adaptBoardMarkColor(source.color, surface));
+    }
+    const fallback = adaptBoardMarkColor(tokens.textTertiary, surface);
+    return (boardName) =>
+        boardName === undefined ? fallback : (colors.get(boardName) ?? fallback);
 }
 
 /** Theme-aware variant for components that render the color directly. */

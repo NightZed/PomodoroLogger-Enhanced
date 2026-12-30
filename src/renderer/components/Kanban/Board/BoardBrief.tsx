@@ -22,7 +22,7 @@ import { ListsCountBar } from '../../Visualization/Bar';
 import { PomodoroDot } from '../../Visualization/PomodoroDot';
 import { KanbanBoard, ListsState } from '../type';
 import { useThemeTokens } from '../../../theme/useThemeTokens';
-import { createBoardColorOf } from '../../../../components/Visualization/boardColors';
+import { createBoardMarkColorOf } from '../../../../components/Visualization/boardColors';
 import { BoardMarkIcon, resolveBoardMark } from '../boardMarks';
 import type { KanbanBoardState } from './action';
 import { memorizeDispatchToProps } from '../../../utils';
@@ -317,7 +317,7 @@ const _BoardBrief: React.FC<Props> = React.memo((props: Props) => {
         () =>
             resolveBoardMark(
                 { name, color: manualColor, colorStyle: savedColorStyle },
-                createBoardColorOf(allBoards, tokens),
+                createBoardMarkColorOf(allBoards, tokens, surface),
                 surface
             ),
         [allBoards, tokens, name, manualColor, savedColorStyle, surface]

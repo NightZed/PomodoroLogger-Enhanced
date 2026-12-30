@@ -111,6 +111,9 @@ describe('Kanban board marks', () => {
         const table = screen.getByRole('table');
 
         expect(table.querySelector('td span[aria-hidden="true"] svg')).not.toBeNull();
+        expect(
+            (table.querySelector('td span[aria-hidden="true"]') as HTMLElement).style.color
+        ).toBe('rgb(158, 139, 0)');
         const firstCell = table.querySelector('tbody td') as HTMLElement;
         expect(firstCell.style.backgroundColor).toBe('');
         expect(firstCell.style.boxShadow).toBe('');
@@ -133,6 +136,9 @@ describe('Kanban board marks', () => {
 
         const header = container.querySelector('h1')?.parentElement as HTMLElement;
         expect(header.querySelector('h1 span[aria-hidden="true"] svg')).not.toBeNull();
+        expect(
+            (header.querySelector('h1 span[aria-hidden="true"]') as HTMLElement).style.color
+        ).toBe('rgb(158, 139, 0)');
         expect(header.style.backgroundColor).toBe('');
         expect(header.style.boxShadow).toBe('');
     });

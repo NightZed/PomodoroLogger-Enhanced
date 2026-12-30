@@ -147,7 +147,11 @@ describe('BoardPicker board marks', () => {
 
         const marked = screen.getByRole('option', { name: /Marked/ }) as HTMLElement;
         expect(marked.querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
-        expect(marked.style.backgroundColor).toBe('rgb(254, 251, 235)');
+        expect(marked.style.backgroundColor).toBe('rgb(248, 247, 235)');
+        // On the unselected bgElevated surface the bright yellow is darkened.
+        expect((marked.querySelector('span[aria-hidden="true"]') as HTMLElement).style.color).toBe(
+            'rgb(169, 149, 0)'
+        );
 
         const plain = screen.getByRole('option', { name: /Plain/ }) as HTMLElement;
         expect(plain.querySelector('span[aria-hidden="true"]')).toBeNull();
@@ -171,6 +175,11 @@ describe('BoardPicker board marks', () => {
         const selected = screen.getByRole('option', { name: /Marked/ }) as HTMLElement;
         expect(selected.querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
         expect(selected.style.backgroundColor).toBe('');
+        // The selected option sits on the accent surface, where the same yellow
+        // is already inside the band and stays unchanged.
+        expect(
+            (selected.querySelector('span[aria-hidden="true"]') as HTMLElement).style.color
+        ).toBe('rgb(242, 214, 0)');
         expect(selected.getAttribute('aria-selected')).toBe('true');
     });
 });

@@ -13,7 +13,9 @@ import {
     DARK_THEME_ID,
     LIGHT_THEME_ID,
     ROSE_PINE_MAIN_THEME_ID,
+    lightTokens,
 } from '../../theme/tokens';
+import { contrastRatio } from '../../../../test/colorContrast';
 import { scaleMs, timeScale } from '../../../config';
 import { DEFAULT_SOUND_URL, soundUrl } from '../../sound';
 import { announceWindowHideIntent } from '../windowHideIntent';
@@ -1979,17 +1981,14 @@ describe('Timer page', () => {
                 colorStyle: 'tint',
             },
         };
-        const { container } = await renderTimer(
-            { boardId: 'b1', isFocusing: true },
-            { boards: markedBoards }
-        );
-        const aside = container.querySelector('aside') as HTMLElement;
-        const heading = within(aside).getByText('Board One').closest('h1') as HTMLElement;
+        await renderTimer({ boardId: 'b1', isFocusing: true }, { boards: markedBoards });
+        const sider = screen.getByRole('complementary');
+        const heading = within(sider).getByRole('heading', { name: 'Board One' });
+        const icon = within(heading).getByRole('img', { name: 'read', hidden: true });
+        const shown = getComputedStyle(icon).color;
 
-        expect(heading.querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
-        expect((heading.querySelector('span[aria-hidden="true"]') as HTMLElement).style.color).toBe(
-            'rgb(151, 134, 0)'
-        );
+        expect(contrastRatio(shown, lightTokens.bgSunken)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(shown, lightTokens.bgSunken)).toBeLessThanOrEqual(7);
         expect(heading.style.backgroundColor).toBe('');
         expect(heading.style.boxShadow).toBe('');
     });

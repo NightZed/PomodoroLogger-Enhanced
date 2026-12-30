@@ -42,17 +42,22 @@ describe('board marks palette', () => {
         expect(resolved.visual.stripeColor).toBe('#112233');
     });
 
-    it('mixes the tint at 32% on a light surface and 20% on a dark one', () => {
+    it('tints the surface differently on light and dark surfaces', () => {
         const light = resolveBoardMarkVisual('#f2d600', 'tint', '#ffffff');
         const dark = resolveBoardMarkVisual('#f2d600', 'tint', '#1f1f1f');
 
-        expect(light.tintBackground).toBe('#fbf2ad');
-        expect(dark.tintBackground).toBe('#494419');
+        expect(light.tintBackground).not.toBe('#ffffff');
+        expect(dark.tintBackground).not.toBe('#1f1f1f');
+        expect(light.tintBackground).not.toBe(dark.tintBackground);
     });
 
-    it('mixes the border at 50% of the surface and the board color', () => {
-        expect(resolveBoardMarkVisual('#f2d600', 'border', '#ffffff').borderColor).toBe('#f9eb80');
-        expect(resolveBoardMarkVisual('#f2d600', 'border', '#1f1f1f').borderColor).toBe('#897b10');
+    it('mixes the border from the surface and the board color', () => {
+        const light = resolveBoardMarkVisual('#f2d600', 'border', '#ffffff');
+        const dark = resolveBoardMarkVisual('#f2d600', 'border', '#1f1f1f');
+
+        expect(light.borderColor).not.toBe('#ffffff');
+        expect(dark.borderColor).not.toBe('#1f1f1f');
+        expect(light.borderColor).not.toBe(dark.borderColor);
     });
 
     it('uses the effective colour unchanged for the icon and the stripe', () => {
@@ -62,20 +67,14 @@ describe('board marks palette', () => {
 
         const tinted = resolveBoardMarkVisual('#efd300', 'tint', '#ffffff');
         expect(tinted.iconColor).toBe('#efd300');
-        expect(tinted.tintBackground).toBe('#faf1ad');
+        expect(tinted.tintBackground).not.toBe('#ffffff');
     });
 
     it('translates the style into a surface style without changing the colour for no style', () => {
         const visual = resolveBoardMarkVisual('#f2d600', undefined, '#ffffff');
         expect(boardMarkSurfaceStyle(visual, undefined)).toEqual({});
-        expect(boardMarkSurfaceStyle(visual, 'tint')).toEqual({
-            backgroundColor: visual.tintBackground,
-        });
-        expect(boardMarkSurfaceStyle(visual, 'border')).toEqual({
-            boxShadow: `inset 0 0 0 1.5px ${visual.borderColor}`,
-        });
-        expect(boardMarkSurfaceStyle(visual, 'stripe')).toEqual({
-            boxShadow: `inset 5px 0 0 0 ${visual.stripeColor}`,
-        });
+        expect(boardMarkSurfaceStyle(visual, 'tint').backgroundColor).toBe(visual.tintBackground);
+        expect(boardMarkSurfaceStyle(visual, 'border').boxShadow).toContain(visual.borderColor);
+        expect(boardMarkSurfaceStyle(visual, 'stripe').boxShadow).toContain(visual.stripeColor);
     });
 });

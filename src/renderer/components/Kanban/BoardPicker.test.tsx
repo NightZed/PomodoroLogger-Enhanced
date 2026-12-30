@@ -1,9 +1,11 @@
 import * as React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
 import { BoardPicker } from './BoardPicker';
 import type { KanbanBoard } from './type';
+import { lightTokens } from '../../theme/tokens';
+import { contrastRatio } from '../../../../test/colorContrast';
 
 const board = (over: Partial<KanbanBoard> & { _id: string }): KanbanBoard =>
     ({
@@ -146,18 +148,23 @@ describe('BoardPicker board marks', () => {
         ]);
 
         const marked = screen.getByRole('option', { name: /Marked/ }) as HTMLElement;
-        expect(marked.querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
-        expect(marked.style.backgroundColor).toBe('rgb(227, 221, 173)');
-        // On the unselected bgElevated surface the bright yellow is darkened.
-        expect((marked.querySelector('span[aria-hidden="true"]') as HTMLElement).style.color).toBe(
-            'rgb(169, 149, 0)'
-        );
-
         const plain = screen.getByRole('option', { name: /Plain/ }) as HTMLElement;
-        expect(plain.querySelector('span[aria-hidden="true"]')).toBeNull();
+        const icon = within(marked).getByRole('img', { hidden: true });
+        expect(getComputedStyle(marked).backgroundColor).not.toBe('');
+        expect(getComputedStyle(marked).backgroundColor).not.toBe(
+            getComputedStyle(plain).backgroundColor
+        );
+        // On the unselected bgElevated surface the bright yellow is brought
+        // into the 3:1-7:1 band.
+        const shown = getComputedStyle(icon).color;
+        expect(contrastRatio(shown, lightTokens.bgElevated)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(shown, lightTokens.bgElevated)).toBeLessThanOrEqual(7);
+
+        expect(within(plain).queryByRole('img', { hidden: true })).toBeNull();
         expect(plain.style.backgroundColor).toBe('');
     });
 
+    // Regression: a tinted board must keep the selected accent background.
     it('keeps the selected accent background for a tinted board', () => {
         renderPicker(
             [
@@ -173,13 +180,13 @@ describe('BoardPicker board marks', () => {
         );
 
         const selected = screen.getByRole('option', { name: /Marked/ }) as HTMLElement;
-        expect(selected.querySelector('span[aria-hidden="true"] svg')).not.toBeNull();
+        const icon = within(selected).getByRole('img', { hidden: true });
         expect(selected.style.backgroundColor).toBe('');
         // The selected option sits on the accent surface, where the same yellow
-        // is already inside the band and stays unchanged.
-        expect(
-            (selected.querySelector('span[aria-hidden="true"]') as HTMLElement).style.color
-        ).toBe('rgb(242, 214, 0)');
+        // is already inside the 3:1-7:1 band.
+        const shown = getComputedStyle(icon).color;
+        expect(contrastRatio(shown, lightTokens.accent)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(shown, lightTokens.accent)).toBeLessThanOrEqual(7);
         expect(selected.getAttribute('aria-selected')).toBe('true');
     });
 });

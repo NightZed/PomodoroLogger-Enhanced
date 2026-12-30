@@ -1,6 +1,7 @@
 import React from 'react';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import {
+    KanbanHarness,
     mockKanbanLayout,
     mockUnassignedSessions,
     openBoard,
@@ -70,6 +71,26 @@ describe('Kanban board form', () => {
         expect(actions.addBoard.mock.calls[0][0]).toMatch(/^[\w-]+$/);
 
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    // Regression: the page memo whitelist dropped external palette changes, so
+    // an open editor kept showing the old palette after reset/import.
+    it('shows a palette change made outside the editor', async () => {
+        const view = openBoard();
+        fireEvent.click(screen.getByRole('button', { name: 'Edit board' }));
+        await screen.findByRole('dialog');
+        fireEvent.click(screen.getByRole('button', { name: 'Board mark' }));
+        await screen.findByRole('button', { name: 'Use color #61bd4f' });
+
+        const palette = ['#112233', null, null, null, null, null];
+        view.rerender(
+            <KanbanHarness
+                props={{ ...view.props, boardColorPalette: palette }}
+                store={view.store}
+            />
+        );
+
+        expect(await screen.findByRole('button', { name: 'Use color #112233' })).toBeTruthy();
     });
 
     it('creates a board with the icon, color and style chosen in the mark panel', async () => {

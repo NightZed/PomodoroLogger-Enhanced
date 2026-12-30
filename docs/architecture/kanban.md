@@ -280,7 +280,7 @@ dnd 的落位动画期间卡片会在指针下方移动约 0.1s，浏览器会�
 
 每块看板可以带三个可选字段：`icon`（内置图标 key）、`color`（不透明 `#rrggbb`）和 `colorStyle`（`stripe` / `tint` / `border`）。缺省表示沿用旧外观：无法识别的图标 key、非法颜色和非法样式在解析时统一降级为无图标 / 派生色 / 无样式，不会导致看板不可用，也不会拒绝导入文件。清除标识字段时从文档中删除该键（`$unset`），不要写 `undefined` 或空字符串占位。
 
-- 图标注册表、颜色校验、样式解析与颜色混色在 `components/Kanban/boardMarks.tsx`；十五槽圆点、槽位取色器与 `slotForColor` 抽到 `components/Kanban/ColorPalette.tsx`，供标签编辑器和看板颜色面板共用，不要在 `BoardMarkPanel` 再写一套。图标是装饰性元素（`aria-hidden`），不替代看板名称的可访问名称；无样式时只要选了图标仍会显示并按有效颜色着色。
+- 图标注册表、颜色校验、样式解析与淡色底/边框混色比例在 `components/Kanban/boardMarks.tsx`（颜色工具来自 `components/Kanban/Card/labelPalette.ts`）；十五槽圆点、槽位取色器与 `slotForColor` 抽到 `components/Kanban/ColorPalette.tsx`，供标签编辑器和看板颜色面板共用，不要在 `BoardMarkPanel` 再写一套。图标是装饰性元素（`aria-hidden`），不替代看板名称的可访问名称；无样式时只要选了图标仍会显示并按有效颜色着色。
 - **有效颜色（看板标识）**：合法的手选 `color` 与没有手选色时按 `createdTime` 从 `tokens.treemapColors` 派生的槽位色，都经 `boardColors.ts` 的 `adaptBoardMarkColor(color, surface)` 按**标识实际所在表面**（`surface`）解析后再显示：只在亮度方向与黑/白混色（保持色相），使结果与 `surface` 的 WCAG 对比度落在 **3:1 ~ 7:1** 区间内——浅色表面偏深、深色表面偏浅；源色已在区间内原样返回，纯黑/纯白等极端色会被夹回区间。`createBoardMarkColorOf(boards, tokens, surface)` 仍按既有规则排序和占用槽位（同名不占位、手选色仍占槽）。数据库里存的始终是用户选的原始 hex，切主题不会写库。
 - **基准表面**：看板总览卡片（含卡片内列表柱状图）与编辑器触发按钮/面板预览用 `tokens.bgElevated`；看板总览表格与看板页头用 `tokens.bg`；看板选择器未选中项用 `tokens.bgElevated`、选中项用 `tokens.accent`；计时侧栏看板入口用 `tokens.bgSunken`。各组件按实际表面调用 `createBoardMarkColorOf`，不要把表面统一成一个。
 - 有效颜色是看板侧的显示色：用于看板标识（图标、色条、淡色底/边框的混色基色、编辑器预览）与总览卡片列表柱状图（仅手选色时）。图标和左侧色条直接使用有效颜色，不要再对所在表面做二次对比度改写；淡色底按表面浅色 32% / 深色 20% 混色；淡色边框按表面 50% 混色、1.5px 内描边；左侧色条 5px 内描边。样式一律用内联 `backgroundColor` / `boxShadow`，不改变盒子尺寸、圆角或现有悬停逻辑（旧看板无样式时输出空样式，外观逐像素一致）。颜色面板的槽位圆点仍显示调色板原始 hex；「默认」预览按新规则解析默认槽位色。

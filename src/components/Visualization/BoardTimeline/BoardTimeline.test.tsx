@@ -199,6 +199,7 @@ describe('BoardTimeline board color switch', () => {
             ).style.backgroundColor;
 
         const view = renderTimeline();
+        // Tree colors keep their own readable-text rule: slightly dimmed yellow.
         expect(barColor()).toBe('rgb(239, 211, 0)');
 
         view.rerender(

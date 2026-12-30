@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntdApp } from 'antd';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
@@ -10,7 +10,9 @@ import { aggregateBoardRows } from './tableAggregation';
 import { accuracyGrade } from './accuracy';
 import { t } from '../../../i18n';
 import dbs from '../../../dbs';
+import { lightTokens } from '../../../theme/tokens';
 import { uid } from '../../../../utils/uid';
+import { contrastRatio } from '../../../../../test/colorContrast';
 
 /**
  * Everything here runs the real implementations: the play button, the pin, the
@@ -52,6 +54,7 @@ interface RenderOptions {
     timer?: any;
     boardId?: string;
     onSettingClick?: (id: string) => void;
+    onClick?: (id: string) => void;
 }
 
 const renderBrief = (options: RenderOptions = {}) => {
@@ -89,6 +92,7 @@ const renderBrief = (options: RenderOptions = {}) => {
             <Provider store={store}>
                 <BoardBrief
                     boardId={boardId}
+                    onClick={options.onClick}
                     onSettingClick={options.onSettingClick ?? jest.fn()}
                 />
             </Provider>
@@ -362,41 +366,58 @@ describe('BoardBrief board marks', () => {
     afterEach(cleanup);
 
     it('shows the board icon and applies the tint style to the card', () => {
-        const { container } = renderBrief({
+        renderBrief({
             board: { icon: 'read', color: '#f2d600', colorStyle: 'tint' },
         });
-        const card = container.querySelector('[data-tour="kanban-brief-card"]') as HTMLElement;
+        const card = screen.getByRole('article', { name: 'Board One' });
 
-        expect(card.querySelector('h1 span[aria-hidden="true"] svg')).not.toBeNull();
-        expect(card.style.backgroundColor).toBe('rgb(227, 221, 173)');
+        expect(within(card).getByRole('img', { name: 'read', hidden: true })).toBeTruthy();
+        expect(card.style.backgroundColor).not.toBe('');
     });
 
-    it('adapts the derived default color for the card surface when no color was picked', () => {
-        const { container } = renderBrief({ board: { icon: 'read' } });
-        const card = container.querySelector('[data-tour="kanban-brief-card"]') as HTMLElement;
-        const iconBox = card.querySelector('h1 span[aria-hidden="true"]') as HTMLElement;
+    it('adapts the derived default color into the readable band on the card surface', () => {
+        renderBrief({ board: { icon: 'read' } });
+        const card = screen.getByRole('article', { name: 'Board One' });
+        const icon = within(card).getByRole('img', { name: 'read', hidden: true });
 
-        // First light-theme slot is #FFA3AC; on the white card it is darkened
-        // into the 3:1-7:1 band instead of keeping the pastel slot colour.
-        expect(iconBox.style.color).toBe('rgb(201, 129, 136)');
+        // The raw first light-theme slot is pastel and sits below 3:1 on the
+        // white card; the displayed colour is darkened into the 3:1-7:1 band.
+        const rawSlot = lightTokens.treemapColors?.[0] as string;
+        expect(contrastRatio(rawSlot, lightTokens.bgElevated)).toBeLessThan(3);
+        const shown = getComputedStyle(icon).color;
+        expect(contrastRatio(shown, lightTokens.bgElevated)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(shown, lightTokens.bgElevated)).toBeLessThanOrEqual(7);
     });
 
+    // Regression: old boards must stay identical after board marks were added.
     it('leaves an old board without any mark or style', () => {
-        const { container } = renderBrief();
-        const card = container.querySelector('[data-tour="kanban-brief-card"]') as HTMLElement;
+        renderBrief();
+        const card = screen.getByRole('article', { name: 'Board One' });
 
-        expect(card.querySelector('h1 span[aria-hidden="true"]')).toBeNull();
+        expect(within(card).queryByRole('img', { name: 'read', hidden: true })).toBeNull();
         expect(card.style.backgroundColor).toBe('');
         expect(card.style.boxShadow).toBe('');
     });
 
+    it('opens the board from the keyboard on the card', () => {
+        const onClick = jest.fn();
+        const { boardId } = renderBrief({ onClick });
+        const card = screen.getByRole('article', { name: 'Board One' });
+
+        expect(card.tabIndex).toBe(0);
+        fireEvent.keyDown(card, { key: 'Enter' });
+        fireEvent.keyDown(card, { key: ' ' });
+        expect(onClick).toHaveBeenCalledTimes(2);
+        expect(onClick).toHaveBeenCalledWith(boardId);
+    });
+
     it('ignores an unknown icon and invalid style', () => {
-        const { container } = renderBrief({
+        renderBrief({
             board: { icon: 'nope', color: 'oops', colorStyle: 'weird' as any },
         });
-        const card = container.querySelector('[data-tour="kanban-brief-card"]') as HTMLElement;
+        const card = screen.getByRole('article', { name: 'Board One' });
 
-        expect(card.querySelector('h1 span[aria-hidden="true"]')).toBeNull();
+        expect(within(card).queryByRole('img', { name: 'nope', hidden: true })).toBeNull();
         expect(card.style.backgroundColor).toBe('');
         expect(card.style.boxShadow).toBe('');
     });

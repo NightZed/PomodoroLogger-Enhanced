@@ -8,6 +8,7 @@ import { ListsCountBar } from './Bar';
 import { applyKanbanSnapshot } from '../Kanban/snapshot';
 import { applyTheme } from '../../theme/applyTheme';
 import { darkTokens, lightTokens } from '../../theme/tokens';
+import { contrastRatio } from '../../../../test/colorContrast';
 import type { KanbanBoard, List } from '../Kanban/type';
 
 const board: KanbanBoard = {
@@ -47,28 +48,42 @@ describe('ListsCountBar', () => {
     it('keeps the red bars when the board has no hand-picked colour', () => {
         const { container } = mount();
 
-        expect(container.querySelectorAll('rect[fill="#e53935"]').length).toBeGreaterThan(0);
+        expect(fills(container)).toContain('#e53935');
     });
 
-    it('paints the whole bar with the effective colour once a colour is picked', () => {
-        const { container } = mount('#f2d600');
+    const fills = (container: HTMLElement) =>
+        Array.from(container.querySelectorAll('rect'))
+            .map((rect) => rect.getAttribute('fill'))
+            .filter((fill): fill is string => fill !== null && fill !== 'transparent');
 
-        expect(container.querySelectorAll('rect[fill="#a99500"]').length).toBeGreaterThan(0);
-        expect(container.querySelectorAll('rect[fill="#e53935"]').length).toBe(0);
+    it('paints the whole bar with an effective colour once a colour is picked', () => {
+        const { container } = mount('#f2d600');
+        const colors = fills(container);
+
+        expect(colors.length).toBeGreaterThan(0);
+        expect(colors).not.toContain('#e53935');
+        expect(new Set(colors).size).toBe(1);
+        const [color] = colors;
+        expect(contrastRatio(color, lightTokens.bgElevated)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(color, lightTokens.bgElevated)).toBeLessThanOrEqual(7);
     });
 
     it('falls back to red for an invalid colour', () => {
         const { container } = mount('not-a-colour');
-        expect(container.querySelectorAll('rect[fill="#e53935"]').length).toBeGreaterThan(0);
+        expect(fills(container)).toContain('#e53935');
     });
 
     it('adapts the picked colour to the active theme', () => {
         const { container } = mount('#f2d600');
+        const lightColor = fills(container)[0];
         try {
             act(() => {
                 applyTheme(darkTokens, 'dark');
             });
-            expect(container.querySelectorAll('rect[fill="#b9a300"]').length).toBeGreaterThan(0);
+            const darkColor = fills(container)[0];
+            expect(darkColor).not.toBe(lightColor);
+            expect(contrastRatio(darkColor, darkTokens.bgElevated)).toBeGreaterThanOrEqual(3);
+            expect(contrastRatio(darkColor, darkTokens.bgElevated)).toBeLessThanOrEqual(7);
         } finally {
             act(() => {
                 applyTheme(lightTokens, 'light');

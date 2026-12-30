@@ -29,6 +29,7 @@ import { memorizeDispatchToProps } from '../../../utils';
 import { PlayPauseButton } from './PlayPauseButton';
 import { Pin } from '../../../../components/common/Pin/Pin';
 import { Hint } from '../../../../components/common/Hint/Hint';
+import { pressable } from '../../../../components/common/pressable';
 
 const BriefCard = styled.div<{ $dimmed?: boolean }>`
     word-break: break-word;
@@ -307,7 +308,6 @@ const _BoardBrief: React.FC<Props> = React.memo((props: Props) => {
         setPin,
         pin,
         icon,
-        color: manualColor,
         colorStyle: savedColorStyle,
         allBoards,
     } = props;
@@ -316,11 +316,11 @@ const _BoardBrief: React.FC<Props> = React.memo((props: Props) => {
     const mark = React.useMemo(
         () =>
             resolveBoardMark(
-                { name, color: manualColor, colorStyle: savedColorStyle },
+                { name, colorStyle: savedColorStyle },
                 createBoardMarkColorOf(allBoards, tokens, surface),
                 surface
             ),
-        [allBoards, tokens, name, manualColor, savedColorStyle, surface]
+        [allBoards, tokens, name, savedColorStyle, surface]
     );
     // Keep the hook order stable even while a removed board is still being
     // rendered with an undefined id. The early return now happens after every
@@ -492,10 +492,29 @@ const _BoardBrief: React.FC<Props> = React.memo((props: Props) => {
     if (props._id === undefined) {
         return <></>;
     }
+    const cardKeyboard = onClick
+        ? {
+              ...pressable(),
+              role: 'article',
+              onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+                  if (event.target !== event.currentTarget) {
+                      return;
+                  }
+                  if (event.key !== 'Enter' && event.key !== ' ') {
+                      return;
+                  }
+                  event.preventDefault();
+                  event.currentTarget.click();
+              },
+          }
+        : {};
 
     return (
         <BriefCard
+            {...cardKeyboard}
             $dimmed={!!props.hidden}
+            role="article"
+            aria-label={name}
             onClick={onClick ? () => onClick(props._id) : undefined}
             onMouseLeave={onMouseLeave}
             onMouseEnter={onMouseEnter}

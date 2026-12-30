@@ -44,7 +44,7 @@ export const BOARD_BORDER_WIDTH = 1.5;
 export interface BoardIconOption {
     key: string;
     labelKey: PlainMessageKey;
-    Icon: React.ComponentType;
+    Icon: React.ComponentType<{ style?: React.CSSProperties; 'aria-label'?: string }>;
 }
 
 /**
@@ -84,10 +84,8 @@ export const getBoardIconOption = (key: string | undefined): BoardIconOption | u
     key === undefined ? undefined : BOARD_ICON_BY_KEY.get(key);
 
 /** Validates a hand-picked board colour: opaque six-digit hex only. */
-export const isValidBoardColor = (value: unknown): value is string => isManualBoardColor(value);
-
 export const normalizeBoardColor = (value: unknown): string | undefined =>
-    isValidBoardColor(value) ? value.toLowerCase() : undefined;
+    isManualBoardColor(value) ? value.toLowerCase() : undefined;
 
 export const BOARD_COLOR_STYLES: readonly BoardColorStyle[] = ['stripe', 'tint', 'border'];
 
@@ -96,12 +94,6 @@ export const isValidBoardColorStyle = (value: unknown): value is BoardColorStyle
 
 export const normalizeBoardColorStyle = (value: unknown): BoardColorStyle | undefined =>
     isValidBoardColorStyle(value) ? value : undefined;
-
-export interface BoardMarkEntry {
-    name: string;
-    color?: string;
-    colorStyle?: BoardColorStyle;
-}
 
 export interface BoardMarkVisual {
     /** Effective display colour (derived, or the hand-picked colour adapted to the theme). */
@@ -190,7 +182,7 @@ export interface ResolvedBoardMark {
  * for the surface it is painted on.
  */
 export function resolveBoardMark(
-    board: { name: string; color?: string; colorStyle?: unknown },
+    board: { name: string; colorStyle?: unknown },
     colorOf: (boardName: string | undefined) => string,
     surface: string
 ): ResolvedBoardMark {
@@ -218,8 +210,8 @@ export const BoardMarkIcon: React.FC<{
     }
     const Icon = option.Icon;
     return (
-        <MarkIconBox aria-hidden="true" style={{ color, fontSize: size }}>
-            <Icon />
+        <MarkIconBox aria-hidden="true">
+            <Icon aria-label={option.key} style={{ color, fontSize: size }} />
         </MarkIconBox>
     );
 };

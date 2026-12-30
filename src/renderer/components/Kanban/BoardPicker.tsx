@@ -88,7 +88,7 @@ const Grid = styled.div`
     padding: 2px;
 `;
 
-const BoardOption = styled.button<{ $selected: boolean; $hidden: boolean }>`
+const BoardOption = styled.button<{ $selected: boolean; $hidden: boolean; $tint?: string }>`
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -96,8 +96,8 @@ const BoardOption = styled.button<{ $selected: boolean; $hidden: boolean }>`
     padding: 8px 10px;
     border-radius: 4px;
     border: 1px solid ${({ $selected }) => ($selected ? 'transparent' : 'var(--pl-border)')};
-    background-color: ${({ $selected }) =>
-        $selected ? 'var(--pl-accent)' : 'var(--pl-bg-elevated)'};
+    background-color: ${({ $selected, $tint }) =>
+        $selected ? 'var(--pl-accent)' : ($tint ?? 'var(--pl-bg-elevated)')};
     color: ${({ $selected }) => ($selected ? 'var(--pl-on-accent)' : 'var(--pl-text)')};
     font-size: 13px;
     text-align: left;
@@ -227,8 +227,11 @@ const BoardPickerBodyInner = (props: BodyProps) => {
                             selected ? selectedColorOf : colorOf,
                             selected ? tokens.accent : tokens.bgElevated
                         );
-                        const optionStyle =
-                            selected && mark.style === 'tint' ? {} : mark.surfaceStyle;
+                        const optionStyle = mark.style === 'tint' ? {} : mark.surfaceStyle;
+                        const optionTint =
+                            !selected && mark.style === 'tint'
+                                ? mark.visual.tintBackground
+                                : undefined;
                         return (
                             <Hint key={board._id} kind="live" label={board.name}>
                                 <BoardOption
@@ -237,6 +240,7 @@ const BoardPickerBodyInner = (props: BodyProps) => {
                                     aria-selected={selected}
                                     $selected={selected}
                                     $hidden={!!board.hidden}
+                                    $tint={optionTint}
                                     style={optionStyle}
                                     onClick={() => props.onPick(board._id)}
                                 >

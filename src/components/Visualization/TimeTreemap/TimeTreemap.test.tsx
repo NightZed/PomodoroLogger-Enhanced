@@ -176,6 +176,8 @@ describe('TimeTreemap option', () => {
             lightTokens
         ) as any;
 
+        // Tree colors keep their own readable-text rule: the bright yellow is
+        // slightly dimmed, not pushed into the board-mark 3:1 band.
         expect(colorOfBlock(withColor, 'Board A')).toBe('#efd300');
         expect(colorOfBlock(withoutColor, 'Board A')).not.toBe('#efd300');
     });

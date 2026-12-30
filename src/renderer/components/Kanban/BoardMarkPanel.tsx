@@ -123,9 +123,9 @@ const StylePreview = styled.span`
     box-sizing: border-box;
 `;
 
-interface MarkPanelSectionsProps {
-    /** Icons (or, for a card, the priority choices) rendered at the top. */
-    topSection: React.ReactNode;
+export interface BoardMarkPanelProps {
+    icon: string | undefined;
+    onIconChange: (icon: string | undefined) => void;
     color: string | undefined;
     colorStyle: BoardColorStyle | undefined;
     /** Fifteen palette slots edited as a draft by the enclosing editor. */
@@ -140,8 +140,10 @@ interface MarkPanelSectionsProps {
     onRequestClose: () => void;
 }
 
-export const MarkColorStyleSections: React.FC<MarkPanelSectionsProps> = ({
-    topSection,
+/** The board editor's single identifier panel: icon grid + colour + style. */
+export const BoardMarkPanel: React.FC<BoardMarkPanelProps> = ({
+    icon,
+    onIconChange,
     color,
     colorStyle,
     palette,
@@ -153,6 +155,10 @@ export const MarkColorStyleSections: React.FC<MarkPanelSectionsProps> = ({
     onRequestClose,
 }) => {
     const { t } = useI18n();
+    const panelRef = React.useRef<HTMLDivElement | null>(null);
+    React.useEffect(() => {
+        panelRef.current?.focus();
+    }, []);
     const normalizedColor = color?.toLowerCase();
     const [selectedSlot, setSelectedSlot] = React.useState<number | null>(() =>
         normalizedColor === undefined ? null : slotForColor(palette, normalizedColor)
@@ -206,8 +212,10 @@ export const MarkColorStyleSections: React.FC<MarkPanelSectionsProps> = ({
 
     return (
         <Panel
+            ref={panelRef}
             role="dialog"
             aria-label={t('kanban.boardMarks.panel')}
+            tabIndex={-1}
             onKeyDown={(event) => {
                 if (event.key === 'Escape' || event.keyCode === 27) {
                     event.stopPropagation();
@@ -216,7 +224,7 @@ export const MarkColorStyleSections: React.FC<MarkPanelSectionsProps> = ({
             }}
         >
             <SectionTitle>{t('kanban.boardMarks.iconsLabel')}</SectionTitle>
-            {topSection}
+            <BoardIconGrid selected={icon} onSelect={onIconChange} />
 
             <SectionTitle>{t('kanban.boardMarks.colorLabel')}</SectionTitle>
             <ColorRow>
@@ -254,7 +262,7 @@ export const MarkColorStyleSections: React.FC<MarkPanelSectionsProps> = ({
                             aria-pressed={colorStyle === option.value}
                             onClick={() => onColorStyleChange(option.value)}
                         >
-                            <StylePreview aria-hidden="true" style={previewStyle} />
+                            <StylePreview role="img" aria-hidden="true" style={previewStyle} />
                             {option.label}
                         </StyleButton>
                     );
@@ -297,25 +305,3 @@ export const BoardIconGrid: React.FC<BoardIconGridProps> = ({ selected, onSelect
         </IconGrid>
     );
 };
-
-export interface BoardMarkPanelProps {
-    icon: string | undefined;
-    color: string | undefined;
-    colorStyle: BoardColorStyle | undefined;
-    palette: Array<string | null>;
-    onPaletteChange: (palette: Array<string | null>) => void;
-    effectiveColor: string;
-    surface: string;
-    onIconChange: (icon: string | undefined) => void;
-    onColorChange: (color: string | undefined) => void;
-    onColorStyleChange: (style: BoardColorStyle | undefined) => void;
-    onRequestClose: () => void;
-}
-
-/** The board editor's single identifier panel: icon grid + colour + style. */
-export const BoardMarkPanel: React.FC<BoardMarkPanelProps> = ({ icon, onIconChange, ...rest }) => (
-    <MarkColorStyleSections
-        topSection={<BoardIconGrid selected={icon} onSelect={onIconChange} />}
-        {...rest}
-    />
-);

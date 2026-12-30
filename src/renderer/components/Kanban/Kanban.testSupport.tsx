@@ -146,7 +146,7 @@ export const renderKanban = (overrides: any = {}) => {
     // one brief card per board on every render.
     const store = makeStore(setup.props.boards, setup.props.kanban, overrides.minimize === true);
     const view = render(<KanbanHarness props={setup.props} store={store} />);
-    return { ...view, ...setup };
+    return { ...view, ...setup, store };
 };
 
 /** The page with its providers, for tests that rerender with a new store. */

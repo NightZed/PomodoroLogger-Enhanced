@@ -1,5 +1,7 @@
 import React from 'react';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { lightTokens } from '../../theme/tokens';
+import { contrastRatio } from '../../../../test/colorContrast';
 import {
     board,
     mockKanbanLayout,
@@ -104,23 +106,27 @@ describe('Kanban board marks', () => {
         colorStyle: 'tint',
     };
 
-    it('shows the board icon in the overview table without styling the row', () => {
+    // Regression: colours stay on the icon in the table; the row gets no fill.
+    it('shows the board icon in the overview table without styling the row', async () => {
         renderKanban({ boards: { b1: markedBoard } });
 
         fireEvent.click(screen.getByRole('radio', { name: 'Table' }));
-        const table = screen.getByRole('table');
-
-        expect(table.querySelector('td span[aria-hidden="true"] svg')).not.toBeNull();
-        expect(
-            (table.querySelector('td span[aria-hidden="true"]') as HTMLElement).style.color
-        ).toBe('rgb(158, 139, 0)');
-        const firstCell = table.querySelector('tbody td') as HTMLElement;
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        const row = screen.getByRole('row', { name: /Board One/ });
+        const firstCell = within(row).getAllByRole('cell')[0];
+        const icon = within(firstCell).getByRole('img', { name: 'read', hidden: true });
+        const shown = getComputedStyle(icon).color;
+        expect(contrastRatio(shown, lightTokens.bg)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(shown, lightTokens.bg)).toBeLessThanOrEqual(7);
         expect(firstCell.style.backgroundColor).toBe('');
         expect(firstCell.style.boxShadow).toBe('');
     });
 
+    // Regression: the board page header only shows the icon, never a filled style.
     it('shows the board icon in the board page header without styling the header', () => {
-        const { container } = renderKanban({
+        renderKanban({
             boards: { b1: markedBoard },
             minimize: true,
             kanban: {
@@ -134,11 +140,11 @@ describe('Kanban board marks', () => {
             },
         });
 
-        const header = container.querySelector('h1')?.parentElement as HTMLElement;
-        expect(header.querySelector('h1 span[aria-hidden="true"] svg')).not.toBeNull();
-        expect(
-            (header.querySelector('h1 span[aria-hidden="true"]') as HTMLElement).style.color
-        ).toBe('rgb(158, 139, 0)');
+        const header = screen.getByRole('group', { name: 'Board One' });
+        const icon = within(header).getByRole('img', { name: 'read', hidden: true });
+        const shown = getComputedStyle(icon).color;
+        expect(contrastRatio(shown, lightTokens.bg)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(shown, lightTokens.bg)).toBeLessThanOrEqual(7);
         expect(header.style.backgroundColor).toBe('');
         expect(header.style.boxShadow).toBe('');
     });

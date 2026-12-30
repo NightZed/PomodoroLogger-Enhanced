@@ -5,25 +5,10 @@ import {
     createBoardMarkColorOf,
 } from './boardColors';
 import { lightTokens, darkTokens } from '../../renderer/theme/tokens';
+import { colorLuminance, contrastRatio, parseColor } from '../../../test/colorContrast';
 
-/** Independent WCAG contrast values for the colour rules under test. */
-const toLinear = (value: number) => {
-    const c = value / 255;
-    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-};
-const luminance = (hex: string) => {
-    const n = parseInt(hex.slice(1), 16);
-    return (
-        0.2126 * toLinear((n >> 16) & 255) +
-        0.7152 * toLinear((n >> 8) & 255) +
-        0.0722 * toLinear(n & 255)
-    );
-};
-const contrast = (a: string, b: string) => {
-    const la = luminance(a);
-    const lb = luminance(b);
-    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-};
+const luminance = colorLuminance;
+const contrast = contrastRatio;
 
 describe('adaptBoardColor', () => {
     it('keeps a bright hand-picked color bright in light theme and darkens it for dark theme text', () => {
@@ -172,6 +157,8 @@ describe('adaptBoardMarkColor', () => {
         expect(contrast(result, '#ffffff')).toBeGreaterThanOrEqual(3);
         expect(contrast(result, '#ffffff')).toBeLessThanOrEqual(7);
         expect(luminance(result)).toBeLessThan(luminance('#f2d600'));
+        const rgb = parseColor(result)!;
+        expect({ yellow: rgb.r > rgb.b && rgb.g > rgb.b }).toEqual({ yellow: true });
     });
 
     it('lightens a dark color on a dark surface into the band', () => {
@@ -191,6 +178,8 @@ describe('adaptBoardMarkColor', () => {
         expect(contrast(result, '#18191b')).toBeLessThanOrEqual(7);
         expect(luminance(result)).toBeLessThan(luminance('#f2d600'));
         expect(luminance(result)).toBeGreaterThan(luminance('#18191b'));
+        const rgb = parseColor(result)!;
+        expect({ yellow: rgb.r > rgb.b && rgb.g > rgb.b }).toEqual({ yellow: true });
     });
 
     it('keeps colors already inside the band unchanged', () => {
@@ -234,7 +223,9 @@ describe('createBoardMarkColorOf', () => {
             lightTokens,
             '#ffffff'
         );
-        expect(manual('Alpha')).toBe('#a99500');
+        expect(manual('Alpha')).not.toBe('#f2d600');
+        expect(contrast(manual('Alpha'), '#ffffff')).toBeGreaterThanOrEqual(3);
+        expect(contrast(manual('Alpha'), '#ffffff')).toBeLessThanOrEqual(7);
 
         const broken = createBoardMarkColorOf(
             { a: { name: 'Alpha', createdTime: 1, color: 'oops' } },

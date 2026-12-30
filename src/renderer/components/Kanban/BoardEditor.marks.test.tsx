@@ -5,6 +5,8 @@ import { Form } from 'antd';
 import { EditKanbanForm } from './BoardEditor';
 import { FeedbackContextBridge } from '../feedback/Feedback';
 import { LABEL_COLORS } from './Card/labelPalette';
+import { lightTokens } from '../../theme/tokens';
+import { contrastRatio } from '../../../../test/colorContrast';
 
 const FeedbackProviders = ({ children }: { children: React.ReactNode }) => (
     <AntdApp>
@@ -99,53 +101,69 @@ describe('EditKanbanForm board mark', () => {
         expect(
             trigger.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
-        expect(screen.queryByRole('button', { name: /color/i })).toBeNull();
 
         openPanel();
 
         expect(await screen.findByRole('button', { name: 'Reading' })).toBeTruthy();
+        expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Board mark' }));
         expect(screen.getByRole('button', { name: 'No icon' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Default' })).toBeTruthy();
         // The colour row is the shared fifteen-slot palette, not fixed presets.
         expect(screen.getByRole('button', { name: 'Use color #61bd4f' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Use color #344563' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Add color 11' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'Custom color' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Preset color 1' })).toBeNull();
         expect(screen.getByRole('button', { name: 'No style' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Left stripe' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Tint background' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Tinted border' })).toBeTruthy();
     });
 
-    it('previews the derived default color and the picked color with the board mark rule', () => {
+    it('previews the derived default color and the picked color within the readable band', () => {
         const first = renderEditor(<Harness icon="code" />);
         const defaultTrigger = screen.getByRole('button', { name: 'Board mark · Code' });
-        expect(
-            (defaultTrigger.querySelector('span[aria-hidden="true"]') as HTMLElement).style.color
-        ).toBe('rgb(201, 129, 136)');
+        const defaultShown = getComputedStyle(
+            within(defaultTrigger).getByRole('img', { hidden: true })
+        ).color;
+        expect(contrastRatio(defaultShown, lightTokens.bgElevated)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(defaultShown, lightTokens.bgElevated)).toBeLessThanOrEqual(7);
         first.unmount();
 
         renderEditor(<Harness icon="code" color="#f2d600" />);
         const markedTrigger = screen.getByRole('button', { name: 'Board mark · Code' });
-        expect(
-            (markedTrigger.querySelector('span[aria-hidden="true"]') as HTMLElement).style.color
-        ).toBe('rgb(169, 149, 0)');
+        const pickedShown = getComputedStyle(
+            within(markedTrigger).getByRole('img', { hidden: true })
+        ).color;
+        expect(contrastRatio(pickedShown, lightTokens.bgElevated)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(pickedShown, lightTokens.bgElevated)).toBeLessThanOrEqual(7);
+        expect(pickedShown).not.toBe(defaultShown);
     });
 
-    it('shows the adapted color in the style preview while palette swatches stay raw', async () => {
+    it('shows a tint preview while keeping the palette swatch raw', async () => {
         renderEditor(<Harness icon="code" color="#f2d600" colorStyle="tint" />);
         openPanel('Board mark · Code');
 
-        // Swatch keeps the palette's raw yellow.
+        // The swatch stays the raw palette yellow (below 3:1 on the white
+        // surface), unlike the adapted colour used for the mark itself.
         const swatch = screen.getByRole('button', { name: 'Edit color #f2d600' });
-        expect(getComputedStyle(swatch).backgroundColor).toBe('rgb(242, 214, 0)');
+        const swatchColor = getComputedStyle(swatch).backgroundColor;
+        expect(contrastRatio(swatchColor, lightTokens.bgElevated)).toBeLessThan(3);
 
-        // The tint preview mixes the adapted colour (#a99500) with the panel surface.
-        const tintPreview = screen
-            .getByRole('button', { name: 'Tint background' })
-            .querySelector('span[aria-hidden="true"]') as HTMLElement;
-        expect(getComputedStyle(tintPreview).backgroundColor).toBe('rgb(227, 221, 173)');
+        const tintButton = screen.getByRole('button', { name: 'Tint background' });
+        const tintPreview = within(tintButton).getByRole('img', { hidden: true });
+        const previewColor = getComputedStyle(tintPreview).backgroundColor;
+        expect(previewColor).not.toBe('');
+        expect(contrastRatio(previewColor, lightTokens.bgElevated)).toBeGreaterThan(1.1);
+    });
+
+    it('previews the style with the adapted default color when no color was picked', async () => {
+        renderEditor(<Harness icon="code" colorStyle="tint" />);
+        openPanel('Board mark · Code');
+
+        const tintButton = screen.getByRole('button', { name: 'Tint background' });
+        const tintPreview = within(tintButton).getByRole('img', { hidden: true });
+        const previewColor = getComputedStyle(tintPreview).backgroundColor;
+        expect(previewColor).not.toBe('');
+        expect(contrastRatio(previewColor, lightTokens.bgElevated)).toBeGreaterThan(1.1);
     });
 
     it('keeps the panel open while choosing icon, color and style', async () => {

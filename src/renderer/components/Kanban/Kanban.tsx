@@ -539,7 +539,7 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                     backgroundColor: 'transparent',
                 }}
             >
-                <Header>
+                <Header role="group" aria-label={chosenBoard?.name}>
                     {/* Bound only while this pane is the active page; see
                         `Props.currentTab`. The 10-minute grace keeps this
                         component mounted after a tab switch, and bindings
@@ -938,6 +938,7 @@ export const Kanban: FunctionComponent<Props> = React.memo(
                 'isTimerRunning',
                 'currentTab',
                 'chosenRecord',
+                'boardColorPalette',
             ])
         );
     }

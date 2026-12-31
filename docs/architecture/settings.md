@@ -86,7 +86,7 @@ tooltip 已移除：实测它的弹层链占一次快速拖动主线程时间的
 
 外观分区的「图表使用看板颜色」（`chartUsesBoardColors`，默认开）只是一个普通布尔设置：关掉后时间树图和时间轴忽略手选的看板颜色、回到派生色板，不影响看板界面自身的标识；它加入 `Timer/action.ts` 的 `uiStateNames`，切换后已渲染的图表立即按新值重取色。
 
-`boardColorPalette`（独立于 `labelColors` 的十五槽看板调色板，前 10 槽同 `LABEL_COLORS`、后 5 槽默认空）和 `labelColors` 一样在 `fetchSettings` 中归一化读取、经 `setBoardColorPalette` 持久化、`resetSettings` 恢复出厂数组。两处的槽位编辑都只作为编辑器草稿（卡片编辑器保存时提交 `setLabelColors`，看板编辑器保存/创建时提交 `setBoardColorPalette`），取消/关闭丢弃草稿。
+`boardColorPalette`（独立于 `labelColors` 的十五槽看板调色板，前 10 槽同 `LABEL_COLORS`、后 5 槽默认空）和 `labelColors` 一样在 `fetchSettings` 中归一化读取、经 `setBoardColorPalette` 持久化、`resetSettings` 恢复出厂数组。两处的槽位编辑都只作为编辑器草稿（卡片编辑器保存时提交 `setLabelColors`；卡片编辑器与看板编辑器保存/创建时提交 `setBoardColorPalette`），取消/关闭丢弃草稿。
 
 日历热力色走同一条规则：antd `ColorPicker` 只在 `onChangeComplete` 提交一次。不要改回原生 `<input type="color">`——它的 `input` 事件在系统取色器拖动时每个指针事件都会触发，`setCalendarBaseColor` 会因此每事件重写一次整表。这个颜色决定的是热力图的色相和饱和度，亮度由当天番茄数计算（`GridCalendar` 的 `getBaseGridFill`），所以文案是「日历热力色」而不是「基础色」。
 

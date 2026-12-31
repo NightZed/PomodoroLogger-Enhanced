@@ -172,7 +172,7 @@ dnd 的落位动画期间卡片会在指针下方移动约 0.1s，浏览器会�
 
 卡片用 `--pl-card-fade-height` 在正文不溢出时把它压成 0：否则从 `full` 切到 `preview` 会凭空高约 13px。
 
-渐隐的实色端用 `--pl-card-fade` 并跟随悬停底色（`--pl-card-hover-solid`），否则提亮后会在卡片上留下两条旧底色。
+渐隐的实色端用 `--pl-card-fade` 并跟随卡片实际底色：普通卡片未悬停用 `--pl-bg-elevated`、悬停用 `--pl-card-hover-solid`；淡色底卡片用自身的 tint 背景，悬停或拖拽 hover-lock 期间用 `cardTintHoverSolid` 按 `--pl-card-hover` 的同一透明度合成（透明度常量 `CARD_HOVER_WASH_ALPHA`）。否则提亮或染色后会在卡片上留下两条旧底色的色带。
 
 溢出判定在 `Card.tsx` 的 effect 里读 `scrollHeight > clientHeight`，只在 `content` / `cardView` / `shouldRenderContent` 变化时重测。
 
@@ -184,7 +184,7 @@ dnd 的落位动画期间卡片会在指针下方移动约 0.1s，浏览器会�
 - 文字取同一色相，朝黑（浅表面）或朝白（深表面）混到 4.5:1。
 - 胶囊不画描边：1px 同色边在圆角上抗锯齿明显，边缘看上去发脏；轮廓交给底色本身。
 - 混色方向取黑/白中对比度上限更高的一侧：浅色主题是浅底深字；深色主题是深底，文字多为原色、不够时向白提亮。用亮度阈值分方向会在中灰表面选错边（黑能到 4.5:1、白不能），所以按上限判断。色相两向都保持不变，标签仍然认得出是哪一个。
-- `LabelPaletteProvider` 挂在 `Application` 上，用 `tokens.bgElevated` 建一张按颜色缓存的解析表，主题切换时重建。不要在每张卡里调 `useThemeTokens`：那会为每张卡注册一个 `applyTheme` 订阅。计算只读传入的表面色，所以接入自定义主题时不需要另写分支（`useThemeTokens` 直接发布当前 token，同 base 换配色也会更新）。
+- `LabelPaletteProvider` 挂在 `Application` 上，用 `tokens.bgElevated` 建一张按颜色缓存的解析表，主题切换时重建；同一 Provider 还把 `surface` / `base` / `accent` 放进 `CardThemeContext`（`useCardTheme`），卡片与 `CardPicker` 从这里读取标识所需的表面色，不要在每张卡里调 `useThemeTokens`：那会为每张卡注册一个 `applyTheme` 订阅。计算只读传入的表面色，所以接入自定义主题时不需要另写分支（`useThemeTokens` 直接发布当前 token，同 base 换配色也会更新）。
 - 悬停用 `brightness(0.94)` 变暗而不是变亮：胶囊现在是浅底深字，提亮会把刚算出的 4.5:1 又压回去。
 - 不要退回「原色填充 + 白字」：白字在 `#f2d600` 上只有 1.5:1，在 `#51e898` 上 1.6:1，这正是这层要修的问题。
 
@@ -280,7 +280,7 @@ dnd 的落位动画期间卡片会在指针下方移动约 0.1s，浏览器会�
 
 每块看板可以带三个可选字段：`icon`（内置图标 key）、`color`（不透明 `#rrggbb`）和 `colorStyle`（`stripe` / `tint` / `border`）。缺省表示沿用旧外观：无法识别的图标 key、非法颜色和非法样式在解析时统一降级为无图标 / 派生色 / 无样式，不会导致看板不可用，也不会拒绝导入文件。清除标识字段时从文档中删除该键（`$unset`），不要写 `undefined` 或空字符串占位。
 
-- 图标注册表、颜色校验、样式解析与淡色底/边框混色比例在 `components/Kanban/boardMarks.tsx`（颜色工具来自 `components/Kanban/Card/labelPalette.ts`）；十五槽圆点、槽位取色器与 `slotForColor` 抽到 `components/Kanban/ColorPalette.tsx`，供标签编辑器和看板颜色面板共用，不要在 `BoardMarkPanel` 再写一套。图标是装饰性元素（`aria-hidden`），不替代看板名称的可访问名称；无样式时只要选了图标仍会显示并按有效颜色着色。
+- 图标注册表、颜色校验、样式解析与淡色底/边框混色比例在 `components/Kanban/boardMarks.tsx`（颜色工具来自 `components/Kanban/Card/labelPalette.ts`）；图标条目带 `section` 与可选 `defaultColor` 元数据，`BoardIconGrid` 按 `BOARD_ICON_SECTIONS` 顺序按版块渲染（当前只有一个「通用」版块，外观与平铺 6 列网格一致），卡片标识复用同一注册表与面板。十五槽圆点、槽位取色器与 `slotForColor` 抽到 `components/Kanban/ColorPalette.tsx`，供标签编辑器、看板颜色面板与卡片标识面板共用，不要在 `BoardMarkPanel` 再写一套。图标是装饰性元素（`aria-hidden`），不替代看板名称的可访问名称；无样式时只要选了图标仍会显示并按有效颜色着色。
 - **有效颜色（看板标识）**：合法的手选 `color` 与没有手选色时按 `createdTime` 从 `tokens.treemapColors` 派生的槽位色，都经 `boardColors.ts` 的 `adaptBoardMarkColor(color, surface)` 按**标识实际所在表面**（`surface`）解析后再显示：只在亮度方向与黑/白混色（保持色相），使结果与 `surface` 的 WCAG 对比度落在 **3:1 ~ 7:1** 区间内——浅色表面偏深、深色表面偏浅；源色已在区间内原样返回，纯黑/纯白等极端色会被夹回区间。`createBoardMarkColorOf(boards, tokens, surface)` 仍按既有规则排序和占用槽位（同名不占位、手选色仍占槽）。数据库里存的始终是用户选的原始 hex，切主题不会写库。
 - **基准表面**：看板总览卡片（含卡片内列表柱状图）与编辑器触发按钮/面板预览用 `tokens.bgElevated`；看板总览表格与看板页头用 `tokens.bg`；看板选择器未选中项用 `tokens.bgElevated`、选中项用 `tokens.accent`；计时侧栏看板入口用 `tokens.bgSunken`。各组件按实际表面调用 `createBoardMarkColorOf`，不要把表面统一成一个。
 - 有效颜色是看板侧的显示色：用于看板标识（图标、色条、淡色底/边框的混色基色、编辑器预览）与总览卡片列表柱状图（仅手选色时）。图标和左侧色条直接使用有效颜色，不要再对所在表面做二次对比度改写；淡色底按表面浅色 32% / 深色 20% 混色；淡色边框按表面 50% 混色、1.5px 内描边；左侧色条 5px 内描边。样式一律用内联 `backgroundColor` / `boxShadow`，不改变盒子尺寸、圆角或现有悬停逻辑（旧看板无样式时输出空样式，外观逐像素一致）。颜色面板的槽位圆点仍显示调色板原始 hex；「默认」预览按新规则解析默认槽位色。
@@ -290,3 +290,16 @@ dnd 的落位动画期间卡片会在指针下方移动约 0.1s，浏览器会�
 - **编辑器**：名称输入框左侧放一个 34px 标识按钮（`[标识按钮] [名称输入框]`），点开唯一面板：图标网格（24 个 antd 图标 +「无图标」）、颜色（「默认」+ 共享 `ColorDots` 的十五个槽位圆点）、样式（无样式 / 左侧色条 / 淡色底 / 淡色边框）。面板内点选不关闭，点外部或按 Esc 关闭；Esc 把焦点还给触发按钮。图标、颜色、样式都是表单草稿，保存/创建才落库，取消丢弃。
 - **看板调色板**：`boardColorPalette` 是独立于 `labelColors` 的全局十五槽设置（前 10 槽为 `LABEL_COLORS` 出厂色，后 5 槽默认空）。交互照搬标签编辑器：点未选中的有色槽选色；点当前选中槽或空槽打开取色面板；填一个空槽后自动选中该颜色并高亮该槽；前 10 槽可恢复出厂色、后 5 槽可清空；清空当前选中的自定义槽时保留原颜色值、只去掉槽高亮。槽位编辑只进入当前编辑器的草稿（不改全局设置），看板编辑器保存/创建时才提交 `setBoardColorPalette`，取消/关闭/删除丢弃；未在本地改动时跟随外部 store 的变化。标签编辑器的 `labelColors` 同样按草稿语义由卡片编辑器保存时提交。
 - 统计图（`TimeTreemap` / `BoardTimeline`）只受设置 `chartUsesBoardColors`（默认开）控制：开时手选色经 `adaptBoardColor` 作为看板身份色，关时全部回到派生色板；树图/时间轴自身的取色与文字方案不改。看板的颜色样式永远不影响统计图。重置设置只重置该开关和调色板等设置项，不触碰看板标识数据。
+
+## 卡片标识：图标、颜色与颜色样式
+
+卡片与看板共用同一套标识模型：每张卡片可选 `icon`（共享图标 key）、`color`（不透明 `#rrggbb`）与 `colorStyle`（`stripe` / `tint` / `border`）。卡片没有 `priority` 或四象限语义字段；重要度只是以后新增图标版块的一类图标。卡片表对应列为 `icon` / `color` / `color_style`，与 `doc` 同步；已有数据库由现有自动补列机制升级，不提升 `SCHEMA_VERSION`。没有这三个字段的旧卡片外观不变。
+
+- **三字段独立**：`icon` / `color` / `colorStyle` 各自校验、各自清除。无图标保存只 `$unset icon`；颜色由「默认」清除（删除 `color`），样式由「无样式」清除（删除 `colorStyle`）；一律 `$unset`，不写 `undefined` 或空字符串。无图标不影响颜色与样式的保存、解析与呈现（`colorStyle` 存在即应用，即使没有图标）。非法值字段独立降级：无法识别的图标只忽略图标，非法颜色回用默认色，非法样式视为无样式，不丢弃其它合法字段；读取时归一化，不改数据库，清理留给「检查并修复数据」。
+- **图标注册表与版块**：共享 `BOARD_ICON_OPTIONS`（`components/Kanban/boardMarks.tsx`）的每个条目带 `section` 与可选 `defaultColor` 元数据，`BOARD_ICON_SECTIONS` 定义版块顺序；当前 24 个图标都在唯一的「通用」版块。`BoardIconGrid` 在只有一个版块时保持平铺 6 列网格，多版块时按版块标题分组渲染。以后追加「重要度」或 emoji 版块只需在注册表与 i18n 中补充条目，不改存储字段、迁移已有数据或面板主体。看板与卡片共用同一份图标、颜色与样式控件（`BoardMarkPanel` / `ColorPalette` / `MarkField`）。
+- **默认色与有效颜色**：卡片源色优先级为合法手选 `color` > 图标元数据 `defaultColor`（当前 24 个图标均未声明，为后续版块预留）> 固定兜底色 `CARD_MARK_FALLBACK_COLOR = '#0079bf'`。兜底色是常量，不是 `boardColorPalette` 的槽位，不随用户编辑调色板而变；卡片不使用看板按创建顺序派生的槽位色。`cardMark.ts` 的 `resolveCardMarkColor(mark, surface)` 复用 `adaptBoardMarkColor` 把源色按所在表面解析到 3:1 ~ 7:1（浅色表面偏深、深色表面偏浅），`resolveCardMark` 再复用 `resolveBoardMarkVisual` / `boardMarkSurfaceStyle`，与看板共用左侧色条 5px、淡色底浅色 32% / 深色 20%、淡色边框 1.5px 与 50% 混色的视觉常量。数据库始终存用户选的原始 hex，切主题只重算显示色。
+- **基准表面与作用范围**：卡片正面（`Card`，含计时侧栏 `preview`）、卡片编辑器触发按钮与面板预览、`CardPicker` 未选中项用 `tokens.bgElevated`；`CardPicker` 选中项用 `tokens.accent`。只有卡片正面与 `CardPicker` 呈现图标与颜色样式：`CardPicker` 未选中项按卡片样式呈现，选中项保留主色（accent）底与反色文字、只显示按 accent 解析的图标，不叠加色条或边框。会话结束遮罩、历史会话编辑器字段文本、数据修复清单、迷你窗、通知、看板总览与统计图表都不显示卡片标识。搜索与拖拽排序不读取标识，也不会自动重排、移动卡片。
+- **卡片正面**：三种视图（仅标题 / 预览 / 完整内容）都在标题左侧显示约 16px 图标，与标题第一行对齐；长标题在剩余空间换行或截断，图标保持固定宽度、不改变卡片默认高度。图标是 `aria-hidden` 的装饰性节点，没有 `Hint` 悬停提示与独立可访问名称，读屏名称由卡片标题或选择器选项文字承担；无图标时不渲染图标节点。样式用内联 `backgroundColor` / `boxShadow`（内阴影）绘制，不改变盒子尺寸、圆角与 dnd 测量；悬停高亮仍是叠加的半透明 `background-image`，不能被样式替换掉。淡色底卡片的预览渐隐跟随实际底色，悬停或拖拽 hover-lock 时用 `cardTintHoverSolid` 按 `CARD_HOVER_WASH_ALPHA` 合成高亮色。
+- **主题读取**：`Card` 与 `CardPicker` 通过 `useCardTheme()`（`Card/labelPaletteContext.tsx`，由 `Application` 的 `LabelPaletteProvider` 提供 `surface` / `base` / `accent`）读取表面色与主题基底，不要每张卡片自己调 `useThemeTokens`（会为每张卡注册主题订阅）。`CARD_HOVER_WASH_ALPHA` 定义在 `theme/tokens.ts`，`globalStyle.ts` 的 `--pl-card-hover` 与 `cardTintHoverSolid` 共用同一常量。
+- **编辑器**：标题输入框左侧 34×34 的触发按钮（未设置显示 `+`，已设置显示当前图标，按 `bgElevated` 有效颜色着色；可访问名称来自 `kanban.cardMarks.trigger` / `triggerWithIcon`）打开与看板共用的 `BoardMarkPanel`（`panelLabel` 为卡片标识）：按版块图标网格 +「无图标」、颜色「默认」+ 十五槽共享 `boardColorPalette` + 槽位取色面板、四种样式。没有 2×2 象限区或「重要度」选项。图标、颜色、样式与调色板槽位（含 `boardColorPalette` 草稿）都只属于本次编辑会话的草稿：保存 / 创建时写入卡片并提交有改动的调色板草稿（`addCard(..., mark)` / `setCardMark`，有槽位草稿时 `setBoardColorPalette`），取消 / 关闭 / 删除丢弃；`boardColorPalette` 与 `labelColors` 互相隔离。面板内点选不关闭，点外部或按 Esc 关闭；Esc 只关面板并把焦点还给触发按钮，打开时面板聚焦，窗口较矮时面板内部滚动。触发按钮与表单行由 `MarkField.tsx` 的 `MarkTrigger` / `MarkField` 提供，看板编辑器同样使用。
+- **导入、复制与合并**：`icon` / `color` / `colorStyle` 随导出导入往返保留；卡片跨看板移动、数据修复、会话编辑、整份复制都保留这三个字段。合并字段清单含三者并参与冲突（见 `kanban-data.md`），冲突弹窗对看板与卡片的这三个字段显示图标 / 色块 / 样式预览并保留可读文字，空值显示「（无）」，非法值回退原文字。导入校验不因可选标识值非法而拒绝整个文件；导入只搬运、不打扫。

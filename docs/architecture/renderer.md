@@ -84,6 +84,8 @@
 
 看板界面与统计图共用槽位分配规则（按 `createdTime` 占位，手选色仍占槽），但颜色改写分成两套：统计图用 `createBoardColorOf` / `adaptBoardColor(color, tokens)`（以 `tokens.text` 4.5:1 与 `tokens.bgElevated` 1.5:1 为准，派生槽位原样）；看板标识（总览卡片、表格、页头、选择器、计时侧栏、编辑器预览与列表柱状图）用 `createBoardMarkColorOf(boards, tokens, surface)` / `adaptBoardMarkColor(color, surface)`，把源色（手选色或派生槽位色）与标识实际所在表面的对比度夹在 3:1 ~ 7:1。各界面传自己的表面：卡片/编辑器/`BoardPicker` 未选中项 `bgElevated`，`BoardPicker` 选中项 `accent`，表格与页头 `bg`，计时侧栏 `bgSunken`。图标与色条直接用有效颜色；色条/淡底/边框只由 `boardMarkSurfaceStyle` 提供给总览卡片和 `BoardPicker`。设置 `chartUsesBoardColors` 关闭时，两个图表传 `useManualBoardColors={false}`（对应 `createBoardColorOf` 的 `useManualColors: false`），只用派生色板；看板界面自己的颜色不受开关影响。
 
+卡片标识走同一套有效颜色与样式规则（`Kanban/cardMark.ts` 的 `resolveCardMark` / `resolveCardMarkColor`）：源色优先级为手选色 > 图标 `defaultColor` > 固定兜底 `#0079bf`，经 `adaptBoardMarkColor` 按表面解析到 3:1 ~ 7:1，并复用 `resolveBoardMarkVisual` / `boardMarkSurfaceStyle` 的视觉常量；卡片不使用看板的派生槽位色，也不受 `chartUsesBoardColors` 影响。卡片正面、编辑器预览与 `CardPicker` 未选中项用 `bgElevated`，选中项用 `accent`。详见 `kanban.md`「卡片标识」。
+
 ### 当日时间轴
 
 `BoardTimeline`（同目录）是历史页与计时页「今日统计」共用的 24 小时时间轴，横轴固定 0–24，用百分比定位、自己量宽度，标签步长按实测宽度取 2h 或 3h（最窄按 670px 设计）。

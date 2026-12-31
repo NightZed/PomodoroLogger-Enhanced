@@ -343,6 +343,7 @@ describe("Cards' actions", () => {
             color: '#61BD4F',
             colorStyle: 'tint',
         })(_d);
+        // Regression: an unknown icon must not discard the valid colour/style.
         const mixed = await db.findOne({ _id: mixedId });
         expect(mixed).not.toHaveProperty('icon');
         expect(mixed).toMatchObject({ color: '#61bd4f', colorStyle: 'tint' });
@@ -407,6 +408,7 @@ describe("Cards' actions", () => {
         const dispatch = jest.fn();
         await actions.fetchCards()(dispatch);
         const loaded = dispatch.mock.calls[0][0].payload;
+        // Regression: loading used to drop the whole mark when the icon was invalid.
         expect(loaded.bad).not.toHaveProperty('icon');
         expect(loaded.bad).toMatchObject({ color: '#f2d600', colorStyle: 'tint' });
         expect(loaded.partial).toMatchObject({ icon: 'read' });

@@ -7,12 +7,14 @@ import { useI18n } from '../../i18n';
 import { useThemeTokens } from '../../theme/useThemeTokens';
 import { adaptBoardMarkColor } from '../../../components/Visualization/boardColors';
 import {
+    BOARD_COLOR_STYLE_LABEL_KEYS,
     boardMarkSurfaceStyle,
     getBoardIconOption,
     normalizeBoardColor,
     normalizeBoardColorStyle,
     resolveBoardMarkVisual,
 } from '../Kanban/boardMarks';
+import type { BoardColorStyle } from '../Kanban/type';
 import type {
     MergeChoice,
     MergeChoices,
@@ -279,19 +281,6 @@ export const MergeConflictDialog: React.FC<MergeConflictDialogProps> = ({
     const groupTitle = (kind: MergeConflict['kind']) =>
         (copy.groups as { [key: string]: string | undefined })[kind] ?? kind;
 
-    const styleLabel = (style: string): string | undefined => {
-        if (style === 'stripe') {
-            return t('kanban.boardMarks.styleStripe');
-        }
-        if (style === 'tint') {
-            return t('kanban.boardMarks.styleTint');
-        }
-        if (style === 'border') {
-            return t('kanban.boardMarks.styleBorder');
-        }
-        return undefined;
-    };
-
     const markFieldOf = (conflict: MergeConflict): 'icon' | 'color' | 'colorStyle' | undefined => {
         if (conflict.kind !== 'card-field' && conflict.kind !== 'board-field') {
             return undefined;
@@ -306,81 +295,107 @@ export const MergeConflictDialog: React.FC<MergeConflictDialogProps> = ({
         return undefined;
     };
 
-    const valueText = (conflict: MergeConflict, value: string): string => {
-        if (value === '') {
-            return copy.emptyValue;
-        }
-        const field = markFieldOf(conflict);
-        if (field === 'icon') {
-            const option = getBoardIconOption(value);
-            return option ? t(option.labelKey) : value;
-        }
-        if (field === 'color') {
-            return normalizeBoardColor(value) ?? value;
-        }
-        if (field === 'colorStyle') {
-            const style = normalizeBoardColorStyle(value);
-            return style ? (styleLabel(style) ?? value) : value;
-        }
-        return value;
-    };
+    type MarkPreview =
+        | {
+              kind: 'icon';
+              Icon: React.ComponentType<{ style?: React.CSSProperties; 'aria-label'?: string }>;
+          }
+        | { kind: 'color'; color: string }
+        | { kind: 'style'; style: BoardColorStyle };
 
-    const renderValue = (conflict: MergeConflict, value: string) => {
-        const text = valueText(conflict, value);
+    const resolveMarkValue = (
+        conflict: MergeConflict,
+        value: string
+    ): { text: string; preview?: MarkPreview } => {
         if (value === '') {
-            return text;
+            return { text: copy.emptyValue };
         }
         const field = markFieldOf(conflict);
         if (field === 'icon') {
             const option = getBoardIconOption(value);
             if (!option) {
-                return text;
+                return { text: value };
             }
-            const Icon = option.Icon;
+            return { text: t(option.labelKey), preview: { kind: 'icon', Icon: option.Icon } };
+        }
+        if (field === 'color') {
+            const color = normalizeBoardColor(value);
+            return color ? { text: value, preview: { kind: 'color', color } } : { text: value };
+        }
+        if (field === 'colorStyle') {
+            const style = normalizeBoardColorStyle(value);
+            if (!style) {
+                return { text: value };
+            }
+            return {
+                text: t(BOARD_COLOR_STYLE_LABEL_KEYS[style]),
+                preview: { kind: 'style', style },
+            };
+        }
+        return { text: value };
+    };
+
+    const valueText = (conflict: MergeConflict, value: string): string =>
+        resolveMarkValue(conflict, value).text;
+
+    const optionName = (
+        conflict: MergeConflict,
+        label: string,
+        sideLabel: string,
+        value: string
+    ): string => {
+        const base = `${label}: ${sideLabel}`;
+        return markFieldOf(conflict) === undefined
+            ? base
+            : `${base}: ${valueText(conflict, value)}`;
+    };
+
+    const renderValue = (conflict: MergeConflict, value: string) => {
+        const { text, preview } = resolveMarkValue(conflict, value);
+        if (!preview) {
+            return text;
+        }
+        if (preview.kind === 'icon') {
+            const Icon = preview.Icon;
             return (
                 <ValueLine>
-                    <IconPreview aria-hidden="true">
+                    <IconPreview role="img" aria-hidden="true" title={text}>
                         <Icon />
                     </IconPreview>
                     <span>{text}</span>
                 </ValueLine>
             );
         }
-        if (field === 'color') {
-            const color = normalizeBoardColor(value);
-            if (!color) {
-                return text;
-            }
+        if (preview.kind === 'color') {
             return (
                 <ValueLine>
-                    <ColorSwatch role="img" aria-hidden="true" style={{ backgroundColor: color }} />
-                    <span>{text}</span>
-                </ValueLine>
-            );
-        }
-        if (field === 'colorStyle') {
-            const style = normalizeBoardColorStyle(value);
-            if (!style) {
-                return text;
-            }
-            const surface = tokens.bgElevated;
-            const previewColor = adaptBoardMarkColor(tokens.primary, surface);
-            const visual = resolveBoardMarkVisual(previewColor, style, surface);
-            return (
-                <ValueLine>
-                    <StylePreview
+                    <ColorSwatch
                         role="img"
                         aria-hidden="true"
-                        style={{
-                            backgroundColor: surface,
-                            ...boardMarkSurfaceStyle(visual, style),
-                        }}
+                        title={text}
+                        style={{ backgroundColor: preview.color }}
                     />
                     <span>{text}</span>
                 </ValueLine>
             );
         }
-        return text;
+        const surface = tokens.bgElevated;
+        const previewColor = adaptBoardMarkColor(tokens.primary, surface);
+        const visual = resolveBoardMarkVisual(previewColor, preview.style, surface);
+        return (
+            <ValueLine>
+                <StylePreview
+                    role="img"
+                    aria-hidden="true"
+                    title={text}
+                    style={{
+                        backgroundColor: surface,
+                        ...boardMarkSurfaceStyle(visual, preview.style),
+                    }}
+                />
+                <span>{text}</span>
+            </ValueLine>
+        );
     };
 
     const titleOf = (conflict: MergeConflict) => {
@@ -455,7 +470,12 @@ export const MergeConflictDialog: React.FC<MergeConflictDialogProps> = ({
                                                     type="radio"
                                                     name={name}
                                                     checked={current === 'local'}
-                                                    aria-label={`${label}: ${copy.local}: ${valueText(conflict, conflict.local)}`}
+                                                    aria-label={optionName(
+                                                        conflict,
+                                                        label,
+                                                        copy.local,
+                                                        conflict.local
+                                                    )}
                                                     onChange={() => setAnswer(conflict.id, 'local')}
                                                 />
                                                 <OptionBody>
@@ -470,7 +490,12 @@ export const MergeConflictDialog: React.FC<MergeConflictDialogProps> = ({
                                                     type="radio"
                                                     name={name}
                                                     checked={current === 'import'}
-                                                    aria-label={`${label}: ${copy.imported}: ${valueText(conflict, conflict.import)}`}
+                                                    aria-label={optionName(
+                                                        conflict,
+                                                        label,
+                                                        copy.imported,
+                                                        conflict.import
+                                                    )}
                                                     onChange={() =>
                                                         setAnswer(conflict.id, 'import')
                                                     }

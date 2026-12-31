@@ -261,6 +261,18 @@ describe("Cards' actions", () => {
         let card = await db.findOne({ _id });
         expect(card).toMatchObject({ icon: 'read', color: '#f2d600', colorStyle: 'tint' });
 
+        await actions.setCardMark(_id, { icon: 'read', colorStyle: 'tint' })(dispatch);
+        card = await db.findOne({ _id });
+        expect(card.icon).toBe('read');
+        expect(card).not.toHaveProperty('color');
+        expect(card.colorStyle).toBe('tint');
+
+        await actions.setCardMark(_id, { icon: 'read', color: '#f2d600' })(dispatch);
+        card = await db.findOne({ _id });
+        expect(card.icon).toBe('read');
+        expect(card.color).toBe('#f2d600');
+        expect(card).not.toHaveProperty('colorStyle');
+
         await actions.setCardMark(_id, { icon: 'read' })(dispatch);
         card = await db.findOne({ _id });
         expect(card.icon).toBe('read');
@@ -334,5 +346,40 @@ describe("Cards' actions", () => {
 
         await actions.setCardMark(_id, {})(dispatch);
         expect('icon' in state[_id]).toBe(false);
+    });
+
+    it('degrades invalid stored marks when loading cards without cleaning the database', async () => {
+        await db.insert({
+            _id: 'bad',
+            title: 'bad',
+            content: '',
+            sessionIds: [],
+            spentTimeInHour: { estimated: 0, actual: 0 },
+            icon: 'not-an-icon',
+            color: '#f2d600',
+            colorStyle: 'tint',
+        } as any);
+        await db.insert({
+            _id: 'partial',
+            title: 'partial',
+            content: '',
+            sessionIds: [],
+            spentTimeInHour: { estimated: 0, actual: 0 },
+            icon: 'read',
+            color: 'not-a-color',
+            colorStyle: 'glow',
+        } as any);
+
+        const dispatch = jest.fn();
+        await actions.fetchCards()(dispatch);
+        const loaded = dispatch.mock.calls[0][0].payload;
+        expect(loaded.bad).not.toHaveProperty('icon');
+        expect(loaded.bad).not.toHaveProperty('color');
+        expect(loaded.bad).not.toHaveProperty('colorStyle');
+        expect(loaded.partial).toMatchObject({ icon: 'read' });
+        expect(loaded.partial).not.toHaveProperty('color');
+        expect(loaded.partial).not.toHaveProperty('colorStyle');
+
+        expect((await db.findOne({ _id: 'bad' })).icon).toBe('not-an-icon');
     });
 });

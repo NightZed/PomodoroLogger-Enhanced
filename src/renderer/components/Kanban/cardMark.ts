@@ -1,5 +1,7 @@
 import { getBoardIconOption, normalizeBoardColor, normalizeBoardColorStyle } from './boardMarks';
-import type { CardMark } from './type';
+import type { Card, CardMark } from './type';
+
+export const CARD_MARK_FIELDS = ['icon', 'color', 'colorStyle'] as const;
 
 /**
  * Keeps only the card mark values a card should store: unknown icons drop the
@@ -28,4 +30,25 @@ export const normalizeCardMark = (value: {
         result.colorStyle = colorStyle;
     }
     return result;
+};
+
+/** Replaces a card's mark with `mark`, dropping the keys that are absent. */
+export const withCardMark = (card: Card, mark: CardMark): Card => {
+    const next = { ...card };
+    if (mark.icon === undefined) {
+        delete next.icon;
+    } else {
+        next.icon = mark.icon;
+    }
+    if (mark.color === undefined) {
+        delete next.color;
+    } else {
+        next.color = mark.color;
+    }
+    if (mark.colorStyle === undefined) {
+        delete next.colorStyle;
+    } else {
+        next.colorStyle = mark.colorStyle;
+    }
+    return next;
 };

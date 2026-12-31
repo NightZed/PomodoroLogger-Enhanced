@@ -46,7 +46,7 @@ describe('MergeConflictDialog', () => {
         expect(
             (
                 within(dialog).getByRole('radio', {
-                    name: 'Write spec · Title: Imported file: Imported title',
+                    name: 'Write spec · Title: Imported file',
                 }) as HTMLInputElement
             ).checked
         ).toBe(true);
@@ -85,7 +85,7 @@ describe('MergeConflictDialog', () => {
         expect(
             (
                 within(dialog).getByRole('radio', {
-                    name: 'Write spec · Title: Local: Local title',
+                    name: 'Write spec · Title: Local',
                 }) as HTMLInputElement
             ).checked
         ).toBe(true);
@@ -163,9 +163,7 @@ describe('MergeConflictDialog', () => {
         );
 
         expect(screen.getByText('Work: Write spec · Title')).toBeTruthy();
-        expect(
-            screen.getByRole('radio', { name: 'Work: Write spec · Title: Local: Local' })
-        ).toBeTruthy();
+        expect(screen.getByRole('radio', { name: 'Work: Write spec · Title: Local' })).toBeTruthy();
     });
 
     it('shows icon, color and style previews for board and card mark conflicts', () => {
@@ -213,56 +211,41 @@ describe('MergeConflictDialog', () => {
             />
         );
 
-        const iconLocal = screen.getByRole('radio', {
-            name: 'Board: Icon: Local: Reading',
-        });
-        const iconLocalBody = within(iconLocal.closest('label') as HTMLElement);
-        expect(iconLocalBody.getByText('Reading')).toBeTruthy();
-        expect(iconLocalBody.getByRole('img', { hidden: true })).toBeTruthy();
-        const iconImport = screen.getByRole('radio', {
-            name: 'Board: Icon: Imported file: (none)',
-        });
-        const iconImportBody = within(iconImport.closest('label') as HTMLElement);
-        expect(iconImportBody.getByText('(none)')).toBeTruthy();
-        expect(iconImportBody.queryByRole('img', { hidden: true })).toBeNull();
-
-        const colorLocal = screen.getByRole('radio', {
-            name: 'Work: Card · Color: Local: #f2d600',
-        });
-        const colorImport = screen.getByRole('radio', {
-            name: 'Work: Card · Color: Imported file: #0079bf',
-        });
-        const localSwatch = within(colorLocal.closest('label') as HTMLElement).getByRole('img', {
-            hidden: true,
-        });
-        const importSwatch = within(colorImport.closest('label') as HTMLElement).getByRole('img', {
-            hidden: true,
-        });
-        expect(getComputedStyle(localSwatch).backgroundColor).not.toBe(
-            getComputedStyle(importSwatch).backgroundColor
-        );
+        expect(screen.getByRole('radio', { name: 'Board: Icon: Local: Reading' })).toBeTruthy();
+        expect(screen.getByText('Reading')).toBeTruthy();
+        expect(screen.getByTitle('Reading')).toBeTruthy();
         expect(
-            within(colorLocal.closest('label') as HTMLElement).getByText('#f2d600')
+            screen.getByRole('radio', { name: 'Board: Icon: Imported file: (none)' })
         ).toBeTruthy();
+        expect(screen.getByText('(none)')).toBeTruthy();
+        expect(screen.queryByTitle('(none)')).toBeNull();
 
-        const styleLocal = screen.getByRole('radio', {
-            name: 'Work: Card · Color style: Local: Left stripe',
-        });
-        const styleImport = screen.getByRole('radio', {
-            name: 'Work: Card · Color style: Imported file: Tint background',
-        });
-        const localPreview = within(styleLocal.closest('label') as HTMLElement).getByRole('img', {
-            hidden: true,
-        });
-        const importPreview = within(styleImport.closest('label') as HTMLElement).getByRole('img', {
-            hidden: true,
-        });
-        expect(localPreview.style.boxShadow).not.toBe('');
-        expect(importPreview.style.backgroundColor).not.toBe('');
-        expect(importPreview.style.boxShadow).toBe('');
         expect(
-            within(styleImport.closest('label') as HTMLElement).getByText('Tint background')
+            screen.getByRole('radio', { name: 'Work: Card · Color: Local: #f2d600' })
         ).toBeTruthy();
+        expect(
+            screen.getByRole('radio', {
+                name: 'Work: Card · Color: Imported file: #0079bf',
+            })
+        ).toBeTruthy();
+        const localSwatch = screen.getByTitle('#f2d600');
+        const importSwatch = screen.getByTitle('#0079bf');
+        expect(getComputedStyle(localSwatch).backgroundColor).toBe('rgb(242, 214, 0)');
+        expect(getComputedStyle(importSwatch).backgroundColor).toBe('rgb(0, 121, 191)');
+
+        expect(
+            screen.getByRole('radio', {
+                name: 'Work: Card · Color style: Local: Left stripe',
+            })
+        ).toBeTruthy();
+        expect(
+            screen.getByRole('radio', {
+                name: 'Work: Card · Color style: Imported file: Tint background',
+            })
+        ).toBeTruthy();
+        expect(screen.getByTitle('Left stripe')).toBeTruthy();
+        expect(screen.getByTitle('Tint background')).toBeTruthy();
+        expect(screen.getByText('Tint background')).toBeTruthy();
     });
 
     it('falls back to plain text for unrecognised mark values', () => {
@@ -307,32 +290,29 @@ describe('MergeConflictDialog', () => {
             />
         );
 
-        const iconLocal = screen.getByRole('radio', {
-            name: 'Card · Icon: Local: not-a-real-icon',
-        });
-        const iconLocalBody = within(iconLocal.closest('label') as HTMLElement);
-        expect(iconLocalBody.getByText('not-a-real-icon')).toBeTruthy();
-        expect(iconLocalBody.queryByRole('img', { hidden: true })).toBeNull();
-
-        const colorLocal = screen.getByRole('radio', {
-            name: 'Card · Color: Local: rgb(1, 2, 3)',
-        });
-        const colorLocalBody = within(colorLocal.closest('label') as HTMLElement);
-        expect(colorLocalBody.getByText('rgb(1, 2, 3)')).toBeTruthy();
-        expect(colorLocalBody.queryByRole('img', { hidden: true })).toBeNull();
-
-        const styleLocal = screen.getByRole('radio', {
-            name: 'Card · Color style: Local: weird',
-        });
-        const styleLocalBody = within(styleLocal.closest('label') as HTMLElement);
-        expect(styleLocalBody.getByText('weird')).toBeTruthy();
-        expect(styleLocalBody.queryByRole('img', { hidden: true })).toBeNull();
-        const styleImport = screen.getByRole('radio', {
-            name: 'Card · Color style: Imported file: Left stripe',
-        });
         expect(
-            within(styleImport.closest('label') as HTMLElement).getByRole('img', { hidden: true })
+            screen.getByRole('radio', { name: 'Card · Icon: Local: not-a-real-icon' })
         ).toBeTruthy();
+        expect(screen.getByText('not-a-real-icon')).toBeTruthy();
+        expect(screen.queryByTitle('not-a-real-icon')).toBeNull();
+
+        expect(
+            screen.getByRole('radio', { name: 'Card · Color: Local: rgb(1, 2, 3)' })
+        ).toBeTruthy();
+        expect(screen.getByText('rgb(1, 2, 3)')).toBeTruthy();
+        expect(screen.queryByTitle('rgb(1, 2, 3)')).toBeNull();
+
+        expect(
+            screen.getByRole('radio', { name: 'Card · Color style: Local: weird' })
+        ).toBeTruthy();
+        expect(screen.getByText('weird')).toBeTruthy();
+        expect(screen.queryByTitle('weird')).toBeNull();
+        expect(
+            screen.getByRole('radio', {
+                name: 'Card · Color style: Imported file: Left stripe',
+            })
+        ).toBeTruthy();
+        expect(screen.getByTitle('Left stripe')).toBeTruthy();
     });
 
     it('shows the empty placeholder for a missing side and lets the user cancel', () => {

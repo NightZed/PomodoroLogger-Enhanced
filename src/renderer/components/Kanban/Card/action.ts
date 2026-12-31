@@ -9,7 +9,7 @@ import { applyKanbanSnapshot } from '../snapshot';
 import { actions as listActions } from '../List/action';
 import { workers } from '../../../workers';
 import { Card, CardLabel, CardMark } from '../type';
-import { normalizeCardMark } from '../cardMark';
+import { CARD_MARK_FIELDS, normalizeCardMark, withCardMark } from '../cardMark';
 
 const db = workers.dbWorkers.cardsDB;
 
@@ -61,7 +61,7 @@ export const actions = {
         const cards: Card[] = await db.find({}, {});
         const cardMap: CardsState = {};
         for (const card of cards) {
-            cardMap[card._id] = card;
+            cardMap[card._id] = withCardMark(card, normalizeCardMark(card));
         }
 
         dispatch(setCards(cardMap));
@@ -87,7 +87,7 @@ export const actions = {
         dispatch(setCardMark(_id, normalized));
         const $set: { [key: string]: string } = {};
         const $unset: { [key: string]: boolean } = {};
-        for (const key of ['icon', 'color', 'colorStyle'] as const) {
+        for (const key of CARD_MARK_FIELDS) {
             const value = normalized[key];
             if (value === undefined) {
                 $unset[key] = true;
@@ -216,22 +216,9 @@ export const cardReducer = createReducer<CardsState>({}, (builder) => {
             };
         })
         .addCase(setCardMark, (state, { payload: { _id, mark } }) => {
-            const card = { ...state[_id] };
-            delete card.icon;
-            delete card.color;
-            delete card.colorStyle;
-            if (mark.icon !== undefined) {
-                card.icon = mark.icon;
-            }
-            if (mark.color !== undefined) {
-                card.color = mark.color;
-            }
-            if (mark.colorStyle !== undefined) {
-                card.colorStyle = mark.colorStyle;
-            }
             return {
                 ...state,
-                [_id]: card,
+                [_id]: withCardMark(state[_id], mark),
             };
         })
         .addCase(setCompletedTime, (state, { payload: { _id, completedTime } }) => {

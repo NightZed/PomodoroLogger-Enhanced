@@ -115,6 +115,11 @@ describe('moveCardToBoard', () => {
         const to = await findBoard('b2');
         expect(to.relatedSessions).toStrictEqual(['s1']);
         expect(to.spentHours).toBe(1);
+        expect(await findCard('c1')).toMatchObject({
+            icon: 'read',
+            color: '#0079bf',
+            colorStyle: 'tint',
+        });
     });
 
     it('records the move so an import cannot put the card back', async () => {

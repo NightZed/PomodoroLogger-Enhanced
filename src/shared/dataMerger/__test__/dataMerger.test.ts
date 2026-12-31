@@ -309,6 +309,9 @@ describe('Data Merger', () => {
             content: '',
             sessionIds: [],
             spentTimeInHour: { estimated: 0, actual: 0 },
+            icon: 'read',
+            color: '#0079bf',
+            colorStyle: 'border',
         };
         const base: SourceData = {
             boards: {
@@ -331,5 +334,10 @@ describe('Data Merger', () => {
         const kept = mergeWithChoices(base, other, {});
         expect(kept.rehomed).toEqual([]);
         expect(kept.merged.lists.l1.cards).toEqual(['c']);
+        expect(kept.merged.cards.c).toMatchObject({
+            icon: 'read',
+            color: '#0079bf',
+            colorStyle: 'border',
+        });
     });
 });

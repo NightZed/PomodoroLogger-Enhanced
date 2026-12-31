@@ -223,6 +223,13 @@ export const normalizeBoardColor = (value: unknown): string | undefined =>
 
 export const BOARD_COLOR_STYLES: readonly BoardColorStyle[] = ['stripe', 'tint', 'border'];
 
+/** i18n label of each style, shared by the style picker and the merge dialog previews. */
+export const BOARD_COLOR_STYLE_LABEL_KEYS: { [style in BoardColorStyle]: PlainMessageKey } = {
+    stripe: 'kanban.boardMarks.styleStripe',
+    tint: 'kanban.boardMarks.styleTint',
+    border: 'kanban.boardMarks.styleBorder',
+};
+
 export const isValidBoardColorStyle = (value: unknown): value is BoardColorStyle =>
     value === 'stripe' || value === 'tint' || value === 'border';
 

@@ -21,12 +21,11 @@ describe('board marks palette', () => {
         expect(getBoardIconOption('unknown-key')).toBeUndefined();
     });
 
-    it('files every built-in icon under the ordered general section without default colors', () => {
-        expect(BOARD_ICON_SECTIONS[0].key).toBe('general');
+    it('files every built-in icon under the general section', () => {
+        expect(BOARD_ICON_SECTIONS.map((section) => section.key)).toEqual(['general']);
         expect(new Set(BOARD_ICON_OPTIONS.map((option) => option.section))).toEqual(
             new Set(['general'])
         );
-        expect(BOARD_ICON_OPTIONS.every((option) => option.defaultColor === undefined)).toBe(true);
     });
 
     it('renders the flat icon grid without a section heading while only one section exists', () => {
@@ -63,16 +62,28 @@ describe('board marks palette', () => {
             <BoardIconGrid
                 selected={undefined}
                 onSelect={jest.fn()}
-                options={options}
+                options={[
+                    ...options,
+                    {
+                        key: 'ghost',
+                        labelKey: 'kanban.boardMarks.icons.mood' as const,
+                        section: 'unknown',
+                        Icon: readIcon,
+                    },
+                ]}
                 sections={sections}
             />
         );
 
         const general = screen.getByRole('group', { name: 'General' });
         const importance = screen.getByRole('group', { name: 'Focus' });
+        expect(
+            screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))
+        ).toEqual(['General', 'Focus']);
         expect(within(general).getByRole('button', { name: 'Reading' })).toBeTruthy();
         expect(within(general).queryByRole('button', { name: 'Focus' })).toBeNull();
         expect(within(importance).getByRole('button', { name: 'Focus' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Mood' })).toBeNull();
         expect(screen.getAllByRole('button', { name: 'No icon' })).toHaveLength(1);
     });
 

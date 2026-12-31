@@ -5,6 +5,7 @@ import { ColorDots, getNestedPopupContainer, slotForColor, usePaletteSlots } fro
 import type { BoardColorStyle } from './type';
 import {
     BOARD_COLOR_STYLES,
+    BOARD_COLOR_STYLE_LABEL_KEYS,
     BOARD_ICON_OPTIONS,
     BOARD_ICON_SECTIONS,
     boardMarkSurfaceStyle,
@@ -203,12 +204,7 @@ export const BoardMarkPanel: React.FC<BoardMarkPanelProps> = ({
         { value: undefined, label: t('kanban.boardMarks.styleNone') },
         ...BOARD_COLOR_STYLES.map((value) => ({
             value,
-            label:
-                value === 'stripe'
-                    ? t('kanban.boardMarks.styleStripe')
-                    : value === 'tint'
-                      ? t('kanban.boardMarks.styleTint')
-                      : t('kanban.boardMarks.styleBorder'),
+            label: t(BOARD_COLOR_STYLE_LABEL_KEYS[value]),
         })),
     ];
 

@@ -17,12 +17,16 @@ import { dragActivity } from '../dragActivity';
 import { highlightMatches } from '../search';
 import { isElementUnderPointer, isPointerInside, isPostDropCheck } from './hover';
 import { useLabelStyle } from './labelPaletteContext';
+import { useThemeTokens } from '../../../theme/useThemeTokens';
+import { BoardMarkIcon, getBoardIconOption } from '../boardMarks';
+import { cardTintHoverSolid, resolveCardMark } from '../cardMark';
 
 const CardContainer = styled.div<{
     $preview?: boolean;
     $static?: boolean;
     $hovered?: boolean;
     $bodyScrollable?: boolean;
+    $fadeColor: string;
 }>`
     width: 262px;
     word-break: break-word;
@@ -45,8 +49,10 @@ const CardContainer = styled.div<{
        wash produces. Left on --pl-bg-elevated they drew two strips of the old
        background over the brightened card, which read as a slot with an inner
        shadow. */
-    --pl-card-fade: ${({ $hovered }) =>
-        $hovered ? 'var(--pl-card-hover-solid)' : 'var(--pl-bg-elevated)'};
+    /* Must stay opaque and match the card's actual background: a tinted card
+       fades against its tint, and the hover wash composites over that tint
+       rather than over --pl-bg-elevated. */
+    --pl-card-fade: ${({ $fadeColor }) => $fadeColor};
 
     /* The preview body's fade strips (see style/Markdown) are in-flow and
        0.4rem tall each, so a card whose content fits grew ~13px when switching
@@ -64,6 +70,30 @@ const CardContent = styled.div`
         float: right;
         cursor: pointer;
     }
+`;
+
+/**
+ * Title line with the card mark icon on the left. The icon keeps its width
+ * while a long title wraps inside the remaining space.
+ */
+const TitleRow = styled.div`
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+
+    h1,
+    h3 {
+        flex: 1;
+        min-width: 0;
+    }
+`;
+
+/** Fixed at one title line so the icon sits level with the first line. */
+const TitleMark = styled.span<{ $titleOnly?: boolean }>`
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    height: ${({ $titleOnly }) => ($titleOnly ? '1.3rem' : '1.43rem')};
 `;
 
 /**
@@ -244,6 +274,16 @@ export const Card: FC<Props> = React.memo((props: Props) => {
         }
     }, []);
     const { index, _id, listId, setContent, setEditCard, setSearchReg } = props;
+    const { tokens } = useThemeTokens();
+    const cardIcon = getBoardIconOption(props.icon)?.key;
+    const mark = React.useMemo(
+        () =>
+            resolveCardMark(
+                { icon: props.icon, color: props.color, colorStyle: props.colorStyle },
+                tokens.bgElevated
+            ),
+        [props.icon, props.color, props.colorStyle, tokens.bgElevated]
+    );
     const cardView = props.cardView ?? 'full';
     const isTitleOnly = cardView === 'title';
     const isFull = cardView === 'full';
@@ -458,19 +498,37 @@ export const Card: FC<Props> = React.memo((props: Props) => {
     // Keeping the body as one memoized element makes that render diff only the
     // container: React receives the exact same child element and skips the
     // subtree (markdown, badges, dates) entirely.
+    const markTint = mark.style === 'tint' ? mark.visual.tintBackground : undefined;
+    const fadeColor =
+        markTint !== undefined
+            ? hovered
+                ? cardTintHoverSolid(markTint, tokens.base)
+                : markTint
+            : hovered
+              ? 'var(--pl-card-hover-solid)'
+              : 'var(--pl-bg-elevated)';
+
     const cardContent = React.useMemo(() => {
+        const titleMark = cardIcon ? (
+            <TitleMark $titleOnly={isTitleOnly}>
+                <BoardMarkIcon icon={cardIcon} color={mark.visual.iconColor} size={16} />
+            </TitleMark>
+        ) : undefined;
         if (isTitleOnly) {
             return (
                 <CardContent>
-                    <h3
-                        style={{
-                            margin: 0,
-                            fontSize: 16,
-                            lineHeight: '1.3rem',
-                        }}
-                    >
-                        {props.title}
-                    </h3>
+                    <TitleRow>
+                        {titleMark}
+                        <h3
+                            style={{
+                                margin: 0,
+                                fontSize: 16,
+                                lineHeight: '1.3rem',
+                            }}
+                        >
+                            {props.title}
+                        </h3>
+                    </TitleRow>
                     <CardTimestamps
                         createdTime={props.createdTime}
                         completedTime={props.completedTime}
@@ -497,15 +555,18 @@ export const Card: FC<Props> = React.memo((props: Props) => {
 
         return (
             <CardContent>
-                <h1
-                    style={{
-                        margin: 0,
-                        fontSize: '1.1rem',
-                        lineHeight: '1.3em',
-                    }}
-                >
-                    {props.title}
-                </h1>
+                <TitleRow>
+                    {titleMark}
+                    <h1
+                        style={{
+                            margin: 0,
+                            fontSize: '1.1rem',
+                            lineHeight: '1.3em',
+                        }}
+                    >
+                        {props.title}
+                    </h1>
+                </TitleRow>
                 <CardTimestamps
                     createdTime={props.createdTime}
                     completedTime={props.completedTime}
@@ -543,8 +604,10 @@ export const Card: FC<Props> = React.memo((props: Props) => {
             </CardContent>
         );
     }, [
+        cardIcon,
         isFull,
         isTitleOnly,
+        mark,
         props.completedTime,
         props.content,
         props.createdTime,
@@ -569,11 +632,12 @@ export const Card: FC<Props> = React.memo((props: Props) => {
             $static={!dragEnabled}
             $hovered={hovered || dragProps?.hoverLock === true}
             $bodyScrollable={bodyScrollable}
+            $fadeColor={fadeColor}
             data-tour={props.dataTour}
             data-card-id={_id}
             data-hover-lock={dragProps?.hoverLock ? 'true' : undefined}
             {...(dragProps?.draggableProps ?? {})}
-            style={dragProps?.style}
+            style={{ ...mark.surfaceStyle, ...(dragProps?.style ?? {}) }}
             {...(dragProps?.dragHandleProps ?? {})}
             onClick={onClick}
             onPointerEnter={handlePointerEnter}

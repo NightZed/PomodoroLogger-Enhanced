@@ -20,6 +20,11 @@ import {
 import { actions as timerActions } from '../../Timer/action';
 import { LABEL_COLORS } from './labelPalette';
 
+// jsdom resolves `display` / `visibility` for every candidate when a role query
+// matches an accessible name, over the full antd + styled-components cascade;
+// one editor interaction takes ~15 s here and roughly twice that on CI.
+jest.setTimeout(90_000);
+
 const openSlotPanel = async (slotLabel: string) => {
     return screen.findByRole('group', { name: slotLabel });
 };

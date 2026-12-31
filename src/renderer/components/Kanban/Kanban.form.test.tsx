@@ -9,6 +9,11 @@ import {
     resetKanbanLayout,
 } from './Kanban.testSupport';
 
+// Accessible-name role queries over the board page and its antd dialogs are
+// slow in jsdom (roughly 15-20 s per full interaction locally, about twice on
+// CI). Keep the global 30 s default for ordinary tests and give this suite room.
+jest.setTimeout(90_000);
+
 // dnd is the one boundary these tests still stand in for: the real library
 // needs a layout to measure. Board, lists, cards, the overview, the editor,
 // the search bar and the feedback layer all run for real below.

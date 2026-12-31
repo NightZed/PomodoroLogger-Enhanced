@@ -8,6 +8,10 @@ import { LABEL_COLORS } from './Card/labelPalette';
 import { lightTokens } from '../../theme/tokens';
 import { contrastRatio } from '../../../../test/colorContrast';
 
+// Accessible-name role queries over the editor's antd cascade are slow in
+// jsdom (roughly 15-20 s per full interaction locally, about twice on CI).
+jest.setTimeout(90_000);
+
 const FeedbackProviders = ({ children }: { children: React.ReactNode }) => (
     <AntdApp>
         <FeedbackContextBridge />

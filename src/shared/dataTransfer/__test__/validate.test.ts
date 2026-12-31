@@ -75,6 +75,27 @@ describe('a valid export', () => {
         }
     });
 
+    it('accepts unrecognised card marks and lets the display fall back', () => {
+        const raw = clone();
+        const cardId = Object.keys(validData.cards)[0];
+        raw.cards[cardId] = {
+            ...raw.cards[cardId],
+            icon: 'not-a-real-icon',
+            color: 'rgb(1, 2, 3)',
+            colorStyle: 'weird',
+        };
+
+        const result = validateSourceData(raw);
+        expect(result.ok).toBe(true);
+        if (result.ok) {
+            expect(result.data.cards[cardId]).toMatchObject({
+                icon: 'not-a-real-icon',
+                color: 'rgb(1, 2, 3)',
+                colorStyle: 'weird',
+            });
+        }
+    });
+
     it('accepts the optional record fields being absent', () => {
         const raw = clone();
         delete raw.records[0].apps;

@@ -896,7 +896,7 @@ describe('replace import and guided merge', () => {
         expect(
             (
                 within(dialog).getByRole('radio', {
-                    name: 'Write spec · Title: Imported file',
+                    name: 'Write spec · Title: Imported file: Imported title',
                 }) as HTMLInputElement
             ).checked
         ).toBe(true);

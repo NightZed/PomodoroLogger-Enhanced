@@ -46,7 +46,7 @@ describe('MergeConflictDialog', () => {
         expect(
             (
                 within(dialog).getByRole('radio', {
-                    name: 'Write spec · Title: Imported file',
+                    name: 'Write spec · Title: Imported file: Imported title',
                 }) as HTMLInputElement
             ).checked
         ).toBe(true);
@@ -85,7 +85,7 @@ describe('MergeConflictDialog', () => {
         expect(
             (
                 within(dialog).getByRole('radio', {
-                    name: 'Write spec · Title: Local',
+                    name: 'Write spec · Title: Local: Local title',
                 }) as HTMLInputElement
             ).checked
         ).toBe(true);
@@ -163,7 +163,176 @@ describe('MergeConflictDialog', () => {
         );
 
         expect(screen.getByText('Work: Write spec · Title')).toBeTruthy();
-        expect(screen.getByRole('radio', { name: 'Work: Write spec · Title: Local' })).toBeTruthy();
+        expect(
+            screen.getByRole('radio', { name: 'Work: Write spec · Title: Local: Local' })
+        ).toBeTruthy();
+    });
+
+    it('shows icon, color and style previews for board and card mark conflicts', () => {
+        render(
+            <MergeConflictDialog
+                open
+                token="tok"
+                preview={{
+                    conflicts: [
+                        {
+                            id: 'board-field:b:icon',
+                            kind: 'board-field',
+                            entityId: 'b',
+                            label: 'Board',
+                            board: 'Board',
+                            field: 'icon',
+                            local: 'read',
+                            import: '',
+                        },
+                        {
+                            id: 'card-field:c:color',
+                            kind: 'card-field',
+                            entityId: 'c',
+                            label: 'Card',
+                            board: 'Work',
+                            field: 'color',
+                            local: '#f2d600',
+                            import: '#0079bf',
+                        },
+                        {
+                            id: 'card-field:c:colorStyle',
+                            kind: 'card-field',
+                            entityId: 'c',
+                            label: 'Card',
+                            board: 'Work',
+                            field: 'colorStyle',
+                            local: 'stripe',
+                            import: 'tint',
+                        },
+                    ],
+                    optional: [],
+                }}
+                onCancel={jest.fn()}
+                onConfirm={jest.fn()}
+            />
+        );
+
+        const iconLocal = screen.getByRole('radio', {
+            name: 'Board: Icon: Local: Reading',
+        });
+        const iconLocalBody = within(iconLocal.closest('label') as HTMLElement);
+        expect(iconLocalBody.getByText('Reading')).toBeTruthy();
+        expect(iconLocalBody.getByRole('img', { hidden: true })).toBeTruthy();
+        const iconImport = screen.getByRole('radio', {
+            name: 'Board: Icon: Imported file: (none)',
+        });
+        const iconImportBody = within(iconImport.closest('label') as HTMLElement);
+        expect(iconImportBody.getByText('(none)')).toBeTruthy();
+        expect(iconImportBody.queryByRole('img', { hidden: true })).toBeNull();
+
+        const colorLocal = screen.getByRole('radio', {
+            name: 'Work: Card · Color: Local: #f2d600',
+        });
+        const colorImport = screen.getByRole('radio', {
+            name: 'Work: Card · Color: Imported file: #0079bf',
+        });
+        const localSwatch = within(colorLocal.closest('label') as HTMLElement).getByRole('img', {
+            hidden: true,
+        });
+        const importSwatch = within(colorImport.closest('label') as HTMLElement).getByRole('img', {
+            hidden: true,
+        });
+        expect(getComputedStyle(localSwatch).backgroundColor).not.toBe(
+            getComputedStyle(importSwatch).backgroundColor
+        );
+        expect(
+            within(colorLocal.closest('label') as HTMLElement).getByText('#f2d600')
+        ).toBeTruthy();
+
+        const styleLocal = screen.getByRole('radio', {
+            name: 'Work: Card · Color style: Local: Left stripe',
+        });
+        const styleImport = screen.getByRole('radio', {
+            name: 'Work: Card · Color style: Imported file: Tint background',
+        });
+        const localPreview = within(styleLocal.closest('label') as HTMLElement).getByRole('img', {
+            hidden: true,
+        });
+        const importPreview = within(styleImport.closest('label') as HTMLElement).getByRole('img', {
+            hidden: true,
+        });
+        expect(localPreview.style.boxShadow).not.toBe('');
+        expect(importPreview.style.backgroundColor).not.toBe('');
+        expect(importPreview.style.boxShadow).toBe('');
+        expect(
+            within(styleImport.closest('label') as HTMLElement).getByText('Tint background')
+        ).toBeTruthy();
+    });
+
+    it('falls back to plain text for unrecognised mark values', () => {
+        render(
+            <MergeConflictDialog
+                open
+                token="tok"
+                preview={{
+                    conflicts: [
+                        {
+                            id: 'card-field:c:icon',
+                            kind: 'card-field',
+                            entityId: 'c',
+                            label: 'Card',
+                            field: 'icon',
+                            local: 'not-a-real-icon',
+                            import: '',
+                        },
+                        {
+                            id: 'card-field:c:color',
+                            kind: 'card-field',
+                            entityId: 'c',
+                            label: 'Card',
+                            field: 'color',
+                            local: 'rgb(1, 2, 3)',
+                            import: '#0079bf',
+                        },
+                        {
+                            id: 'card-field:c:colorStyle',
+                            kind: 'card-field',
+                            entityId: 'c',
+                            label: 'Card',
+                            field: 'colorStyle',
+                            local: 'weird',
+                            import: 'stripe',
+                        },
+                    ],
+                    optional: [],
+                }}
+                onCancel={jest.fn()}
+                onConfirm={jest.fn()}
+            />
+        );
+
+        const iconLocal = screen.getByRole('radio', {
+            name: 'Card · Icon: Local: not-a-real-icon',
+        });
+        const iconLocalBody = within(iconLocal.closest('label') as HTMLElement);
+        expect(iconLocalBody.getByText('not-a-real-icon')).toBeTruthy();
+        expect(iconLocalBody.queryByRole('img', { hidden: true })).toBeNull();
+
+        const colorLocal = screen.getByRole('radio', {
+            name: 'Card · Color: Local: rgb(1, 2, 3)',
+        });
+        const colorLocalBody = within(colorLocal.closest('label') as HTMLElement);
+        expect(colorLocalBody.getByText('rgb(1, 2, 3)')).toBeTruthy();
+        expect(colorLocalBody.queryByRole('img', { hidden: true })).toBeNull();
+
+        const styleLocal = screen.getByRole('radio', {
+            name: 'Card · Color style: Local: weird',
+        });
+        const styleLocalBody = within(styleLocal.closest('label') as HTMLElement);
+        expect(styleLocalBody.getByText('weird')).toBeTruthy();
+        expect(styleLocalBody.queryByRole('img', { hidden: true })).toBeNull();
+        const styleImport = screen.getByRole('radio', {
+            name: 'Card · Color style: Imported file: Left stripe',
+        });
+        expect(
+            within(styleImport.closest('label') as HTMLElement).getByRole('img', { hidden: true })
+        ).toBeTruthy();
     });
 
     it('shows the empty placeholder for a missing side and lets the user cancel', () => {

@@ -4,23 +4,23 @@ import type { Card, CardMark } from './type';
 export const CARD_MARK_FIELDS = ['icon', 'color', 'colorStyle'] as const;
 
 /**
- * Keeps only the card mark values a card should store: unknown icons drop the
- * whole mark, malformed colours and styles are omitted so they fall back to
- * the default colour / no style when displayed.
+ * Keeps only the card mark values a card should store. Each field is
+ * validated independently, matching board marks: an unknown icon is dropped
+ * without discarding a valid colour or style, and malformed colours / styles
+ * are omitted so they fall back to the default colour / no style when shown.
  */
 export const normalizeCardMark = (value: {
     icon?: unknown;
     color?: unknown;
     colorStyle?: unknown;
 }): CardMark => {
-    if (typeof value.icon !== 'string') {
-        return {};
+    const result: CardMark = {};
+    if (typeof value.icon === 'string') {
+        const icon = getBoardIconOption(value.icon)?.key;
+        if (icon !== undefined) {
+            result.icon = icon;
+        }
     }
-    const icon = getBoardIconOption(value.icon)?.key;
-    if (icon === undefined) {
-        return {};
-    }
-    const result: CardMark = { icon };
     const color = normalizeBoardColor(value.color);
     if (color !== undefined) {
         result.color = color;

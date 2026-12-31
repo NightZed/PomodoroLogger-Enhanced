@@ -273,11 +273,21 @@ describe("Cards' actions", () => {
         expect(card.color).toBe('#f2d600');
         expect(card).not.toHaveProperty('colorStyle');
 
-        await actions.setCardMark(_id, { icon: 'read' })(dispatch);
+        await actions.setCardMark(_id, { color: '#f2d600', colorStyle: 'tint' })(dispatch);
         card = await db.findOne({ _id });
-        expect(card.icon).toBe('read');
-        expect(card).not.toHaveProperty('color');
-        expect(card).not.toHaveProperty('colorStyle');
+        expect(card).not.toHaveProperty('icon');
+        expect(card.color).toBe('#f2d600');
+        expect(card.colorStyle).toBe('tint');
+
+        await actions.setCardMark(_id, {
+            icon: 'not-an-icon',
+            color: '#f2d600',
+            colorStyle: 'tint',
+        } as any)(dispatch);
+        card = await db.findOne({ _id });
+        expect(card).not.toHaveProperty('icon');
+        expect(card.color).toBe('#f2d600');
+        expect(card.colorStyle).toBe('tint');
 
         await actions.setCardMark(_id, {
             icon: 'read',
@@ -296,7 +306,7 @@ describe("Cards' actions", () => {
         expect(card).not.toHaveProperty('colorStyle');
     });
 
-    it('adds a card with a valid mark and drops invalid mark values', async () => {
+    it('adds a card with a valid mark and drops invalid mark values independently', async () => {
         const _id = uid();
         const _d = jest.fn();
         await actions.addCard(_id, '', 'abc', '', {
@@ -307,8 +317,17 @@ describe("Cards' actions", () => {
         const card = await db.findOne({ _id });
         expect(card).toMatchObject({ icon: 'read', color: '#61bd4f', colorStyle: 'stripe' });
 
+        const colorOnlyId = uid();
+        await actions.addCard(colorOnlyId, '', 'def', '', {
+            color: '#61BD4F',
+            colorStyle: 'tint',
+        })(_d);
+        const colorOnly = await db.findOne({ _id: colorOnlyId });
+        expect(colorOnly).not.toHaveProperty('icon');
+        expect(colorOnly).toMatchObject({ color: '#61bd4f', colorStyle: 'tint' });
+
         const invalidId = uid();
-        await actions.addCard(invalidId, '', 'def', '', {
+        await actions.addCard(invalidId, '', 'ghi', '', {
             icon: 'not-an-icon',
             color: '#zzzzzz',
             colorStyle: 'glow' as any,
@@ -317,6 +336,16 @@ describe("Cards' actions", () => {
         expect(invalid).not.toHaveProperty('icon');
         expect(invalid).not.toHaveProperty('color');
         expect(invalid).not.toHaveProperty('colorStyle');
+
+        const mixedId = uid();
+        await actions.addCard(mixedId, '', 'jkl', '', {
+            icon: 'not-an-icon',
+            color: '#61BD4F',
+            colorStyle: 'tint',
+        })(_d);
+        const mixed = await db.findOne({ _id: mixedId });
+        expect(mixed).not.toHaveProperty('icon');
+        expect(mixed).toMatchObject({ color: '#61bd4f', colorStyle: 'tint' });
     });
 
     it('keeps the card state in sync when the mark changes or clears', async () => {
@@ -338,6 +367,11 @@ describe("Cards' actions", () => {
             color: '#61bd4f',
             colorStyle: 'border',
         });
+
+        await actions.setCardMark(_id, { color: '#61bd4f', colorStyle: 'border' })(dispatch);
+        expect('icon' in state[_id]).toBe(false);
+        expect(state[_id].color).toBe('#61bd4f');
+        expect(state[_id].colorStyle).toBe('border');
 
         await actions.setCardMark(_id, { icon: 'code' })(dispatch);
         expect(state[_id].icon).toBe('code');
@@ -374,8 +408,7 @@ describe("Cards' actions", () => {
         await actions.fetchCards()(dispatch);
         const loaded = dispatch.mock.calls[0][0].payload;
         expect(loaded.bad).not.toHaveProperty('icon');
-        expect(loaded.bad).not.toHaveProperty('color');
-        expect(loaded.bad).not.toHaveProperty('colorStyle');
+        expect(loaded.bad).toMatchObject({ color: '#f2d600', colorStyle: 'tint' });
         expect(loaded.partial).toMatchObject({ icon: 'read' });
         expect(loaded.partial).not.toHaveProperty('color');
         expect(loaded.partial).not.toHaveProperty('colorStyle');

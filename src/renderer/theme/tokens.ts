@@ -17,6 +17,16 @@ export const APP_FONT_FAMILY =
     "'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', " +
     "'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'";
 
+/**
+ * Alpha of the hover wash laid over a kanban card, per theme base. Shared by
+ * the CSS variable (`--pl-card-hover`) and the tinted card fade colour so the
+ * two stay in step.
+ */
+export const CARD_HOVER_WASH_ALPHA: Record<ThemeBase, number> = {
+    dark: 0.0625,
+    light: 0.0392,
+};
+
 /** Shared exam-pen red for the accuracy ring, history month stat and brief-card bars. */
 export const SIGNAL_RED = '#e53935';
 

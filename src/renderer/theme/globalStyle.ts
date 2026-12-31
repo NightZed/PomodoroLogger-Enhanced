@@ -1,5 +1,5 @@
 import { createGlobalStyle } from 'styled-components';
-import { APP_FONT_FAMILY } from './tokens';
+import { APP_FONT_FAMILY, CARD_HOVER_WASH_ALPHA } from './tokens';
 
 /**
  * Global (document level) theme layer.
@@ -40,7 +40,7 @@ export const GlobalStyle = createGlobalStyle`
            only knob for the hover highlight.
            Card base #1f1f1f + white overlay: 31 + (255 - 31) * 0.0625 = 45,
            i.e. the card reads as rgb(45, 45, 45). */
-        --pl-card-hover: rgba(255, 255, 255, 0.0625);
+        --pl-card-hover: rgba(255, 255, 255, ${CARD_HOVER_WASH_ALPHA.dark});
         /* The same value as an opaque colour. The preview body's scroll fades
            paint it over content, so it cannot be translucent. Keep the two in
            sync when retuning the highlight. */
@@ -53,7 +53,7 @@ export const GlobalStyle = createGlobalStyle`
         --pl-mask: rgba(0, 0, 0, 0.45);
         /* A white card cannot get brighter, so the light theme darkens it:
            255 * (1 - 0.0392) = 245, i.e. rgb(245, 245, 245). */
-        --pl-card-hover: rgba(0, 0, 0, 0.0392);
+        --pl-card-hover: rgba(0, 0, 0, ${CARD_HOVER_WASH_ALPHA.light});
         --pl-card-hover-solid: rgb(245, 245, 245);
     }
 

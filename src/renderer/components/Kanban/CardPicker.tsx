@@ -8,7 +8,7 @@ import { DAY_EDITOR_WIDTH, DIALOG_BODY_MAX_HEIGHT } from '../dialogLayout';
 import type { RootState } from '../../reducers';
 import { LAYER } from '../layers';
 import { Hint } from '../../../components/common/Hint/Hint';
-import { useThemeTokens } from '../../theme/useThemeTokens';
+import { useCardTheme } from './Card/labelPaletteContext';
 import { BoardMarkIcon } from './boardMarks';
 import { resolveCardMark } from './cardMark';
 
@@ -146,7 +146,7 @@ const FooterRow = styled.div`
 
 const CardPickerInner = (props: Props) => {
     const { t } = useI18n();
-    const { tokens } = useThemeTokens();
+    const { surface, accent } = useCardTheme();
     const board = props.boardId === undefined ? undefined : props.boards[props.boardId];
 
     // The picker mirrors the board: one column per list, in board order. A list
@@ -195,10 +195,12 @@ const CardPickerInner = (props: Props) => {
                                         const selected = card._id === props.value;
                                         const mark = resolveCardMark(
                                             card,
-                                            selected ? tokens.accent : tokens.bgElevated
+                                            selected ? accent : surface
                                         );
                                         const optionStyle =
-                                            mark.style === 'tint' ? {} : mark.surfaceStyle;
+                                            selected || mark.style === 'tint'
+                                                ? {}
+                                                : mark.surfaceStyle;
                                         const optionTint =
                                             !selected && mark.style === 'tint'
                                                 ? mark.visual.tintBackground

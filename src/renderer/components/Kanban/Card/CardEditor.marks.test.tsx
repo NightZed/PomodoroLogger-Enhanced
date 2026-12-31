@@ -13,6 +13,7 @@ import {
     openCardEditor,
     renderCardEditor,
 } from './CardEditor.testSupport';
+import { actions as timerActions } from '../../Timer/action';
 import { lightTokens } from '../../../theme/tokens';
 import { contrastRatio } from '../../../../../test/colorContrast';
 
@@ -158,6 +159,21 @@ describe('CardEditor card mark panel', () => {
         ).color;
         expect(contrastRatio(defaultShown, lightTokens.bgElevated)).toBeGreaterThanOrEqual(3);
         expect(contrastRatio(defaultShown, lightTokens.bgElevated)).toBeLessThanOrEqual(7);
+
+        // Editing a shared palette slot does not move the fixed fallback colour.
+        const nextPalette = store.getState().timer.boardColorPalette.slice();
+        nextPalette[0] = '#112233';
+        await act(async () => {
+            await store.dispatch(timerActions.setBoardColorPalette(nextPalette) as any);
+        });
+        expect(
+            getComputedStyle(
+                within(screen.getByRole('button', { name: 'Card mark · Reading' })).getByRole(
+                    'img',
+                    { hidden: true }
+                )
+            ).color
+        ).toBe(defaultShown);
 
         fireEvent.click(within(panel).getByRole('button', { name: 'Use color #f2d600' }));
         const pickedShown = getComputedStyle(

@@ -248,16 +248,14 @@ export const EditKanbanForm = (props: FormProps) => {
     const effectiveColor = normalizedColor
         ? adaptBoardMarkColor(normalizedColor, tokens.bgElevated)
         : derivedColor;
-    const selectedIcon = getBoardIconOption(icon);
-    const triggerLabel = selectedIcon
-        ? t('kanban.boardMarks.triggerWithIcon', t(selectedIcon.labelKey))
-        : t('kanban.boardMarks.trigger');
-
     const markTrigger = (
         <MarkTrigger
             icon={icon}
             color={effectiveColor}
-            label={triggerLabel}
+            labels={{
+                trigger: t('kanban.boardMarks.trigger'),
+                triggerWithIcon: (iconLabel) => t('kanban.boardMarks.triggerWithIcon', iconLabel),
+            }}
             open={panelOpen}
             onOpenChange={setPanelOpen}
             renderPanel={(requestClose) => (

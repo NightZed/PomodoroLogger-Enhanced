@@ -16,8 +16,7 @@ import { CardTimestamps } from '../Timestamps';
 import { dragActivity } from '../dragActivity';
 import { highlightMatches } from '../search';
 import { isElementUnderPointer, isPointerInside, isPostDropCheck } from './hover';
-import { useLabelStyle } from './labelPaletteContext';
-import { useThemeTokens } from '../../../theme/useThemeTokens';
+import { useLabelStyle, useCardTheme } from './labelPaletteContext';
 import { BoardMarkIcon, getBoardIconOption } from '../boardMarks';
 import { cardTintHoverSolid, resolveCardMark } from '../cardMark';
 
@@ -274,15 +273,15 @@ export const Card: FC<Props> = React.memo((props: Props) => {
         }
     }, []);
     const { index, _id, listId, setContent, setEditCard, setSearchReg } = props;
-    const { tokens } = useThemeTokens();
+    const { surface, base } = useCardTheme();
     const cardIcon = getBoardIconOption(props.icon)?.key;
     const mark = React.useMemo(
         () =>
             resolveCardMark(
                 { icon: props.icon, color: props.color, colorStyle: props.colorStyle },
-                tokens.bgElevated
+                surface
             ),
-        [props.icon, props.color, props.colorStyle, tokens.bgElevated]
+        [props.icon, props.color, props.colorStyle, surface]
     );
     const cardView = props.cardView ?? 'full';
     const isTitleOnly = cardView === 'title';
@@ -499,14 +498,6 @@ export const Card: FC<Props> = React.memo((props: Props) => {
     // container: React receives the exact same child element and skips the
     // subtree (markdown, badges, dates) entirely.
     const markTint = mark.style === 'tint' ? mark.visual.tintBackground : undefined;
-    const fadeColor =
-        markTint !== undefined
-            ? hovered
-                ? cardTintHoverSolid(markTint, tokens.base)
-                : markTint
-            : hovered
-              ? 'var(--pl-card-hover-solid)'
-              : 'var(--pl-bg-elevated)';
 
     const cardContent = React.useMemo(() => {
         const titleMark = cardIcon ? (
@@ -625,28 +616,39 @@ export const Card: FC<Props> = React.memo((props: Props) => {
         dragHandleProps?: Record<string, any> | null;
         style?: React.CSSProperties;
         hoverLock?: boolean;
-    }) => (
-        <CardContainer
-            ref={setCardRef}
-            $preview={props.preview}
-            $static={!dragEnabled}
-            $hovered={hovered || dragProps?.hoverLock === true}
-            $bodyScrollable={bodyScrollable}
-            $fadeColor={fadeColor}
-            data-tour={props.dataTour}
-            data-card-id={_id}
-            data-hover-lock={dragProps?.hoverLock ? 'true' : undefined}
-            {...(dragProps?.draggableProps ?? {})}
-            style={{ ...mark.surfaceStyle, ...(dragProps?.style ?? {}) }}
-            {...(dragProps?.dragHandleProps ?? {})}
-            onClick={onClick}
-            onPointerEnter={handlePointerEnter}
-            onPointerLeave={handlePointerLeave}
-            className={props.preview ? 'kanban-card-preview' : 'kanban-card'}
-        >
-            {cardContent}
-        </CardContainer>
-    );
+    }) => {
+        const highlighted = hovered || dragProps?.hoverLock === true;
+        const fadeColor =
+            markTint !== undefined
+                ? highlighted
+                    ? cardTintHoverSolid(markTint, base)
+                    : markTint
+                : highlighted
+                  ? 'var(--pl-card-hover-solid)'
+                  : 'var(--pl-bg-elevated)';
+        return (
+            <CardContainer
+                ref={setCardRef}
+                $preview={props.preview}
+                $static={!dragEnabled}
+                $hovered={highlighted}
+                $bodyScrollable={bodyScrollable}
+                $fadeColor={fadeColor}
+                data-tour={props.dataTour}
+                data-card-id={_id}
+                data-hover-lock={dragProps?.hoverLock ? 'true' : undefined}
+                {...(dragProps?.draggableProps ?? {})}
+                style={{ ...mark.surfaceStyle, ...(dragProps?.style ?? {}) }}
+                {...(dragProps?.dragHandleProps ?? {})}
+                onClick={onClick}
+                onPointerEnter={handlePointerEnter}
+                onPointerLeave={handlePointerLeave}
+                className={props.preview ? 'kanban-card-preview' : 'kanban-card'}
+            >
+                {cardContent}
+            </CardContainer>
+        );
+    };
 
     if (!dragEnabled) {
         return renderCard();

@@ -639,7 +639,7 @@ const ThemedApplication: React.FC<React.ComponentProps<typeof ApplicationContain
     );
 
     return (
-        <LabelPaletteProvider surface={tokens.bgElevated}>
+        <LabelPaletteProvider surface={tokens.bgElevated} base={tokens.base} accent={tokens.accent}>
             <ConfigProvider
                 getPopupContainer={getPopupContainer}
                 locale={antdLocale}

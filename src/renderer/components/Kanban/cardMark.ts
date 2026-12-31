@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { adaptBoardMarkColor } from '../../../components/Visualization/boardColors';
-import type { ThemeBase } from '../../theme/tokens';
+import { CARD_HOVER_WASH_ALPHA, ThemeBase } from '../../theme/tokens';
 import {
     boardMarkSurfaceStyle,
     getBoardIconOption,
@@ -91,7 +91,7 @@ export const cardTintHoverSolid = (tintBackground: string, base: ThemeBase): str
         return tintBackground;
     }
     const wash = base === 'dark' ? { r: 255, g: 255, b: 255 } : { r: 0, g: 0, b: 0 };
-    return toHex(mix(under, wash, base === 'dark' ? 0.0625 : 0.0392));
+    return toHex(mix(under, wash, CARD_HOVER_WASH_ALPHA[base]));
 };
 
 /** Replaces a card's mark with `mark`, dropping the keys that are absent. */

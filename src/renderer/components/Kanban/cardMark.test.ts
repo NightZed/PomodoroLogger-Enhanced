@@ -1,9 +1,9 @@
-import { adaptBoardMarkColor } from '../../../components/Visualization/boardColors';
 import { darkTokens, lightTokens } from '../../theme/tokens';
-import { contrastRatio } from '../../../../test/colorContrast';
+import { colorLuminance, contrastRatio } from '../../../../test/colorContrast';
 import {
     CARD_MARK_FALLBACK_COLOR,
     cardMarkSourceColor,
+    cardTintHoverSolid,
     resolveCardMark,
     resolveCardMarkColor,
 } from './cardMark';
@@ -17,12 +17,24 @@ describe('card mark resolution', () => {
         expect(cardMarkSourceColor({ icon: 'read', color: 'oops' })).toBe(CARD_MARK_FALLBACK_COLOR);
     });
 
-    it('adapts the fallback colour into the readable band on each surface', () => {
+    it('keeps the displayed colour inside the 3:1-7:1 band on light and dark surfaces', () => {
+        const light = resolveCardMarkColor({ color: '#f2d600' }, lightTokens.bgElevated);
+        const dark = resolveCardMarkColor({ color: '#000000' }, darkTokens.bgElevated);
+
+        // The low-contrast yellow is pushed darker on a light surface; black is
+        // lifted lighter on a dark surface.
+        expect(colorLuminance(light)).toBeLessThan(colorLuminance('#f2d600'));
+        expect(colorLuminance(dark)).toBeGreaterThan(colorLuminance('#000000'));
+        expect(contrastRatio(light, lightTokens.bgElevated)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(light, lightTokens.bgElevated)).toBeLessThanOrEqual(7);
+        expect(contrastRatio(dark, darkTokens.bgElevated)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(dark, darkTokens.bgElevated)).toBeLessThanOrEqual(7);
+    });
+
+    it('adapts the fixed fallback colour on each surface too', () => {
         const light = resolveCardMarkColor({ icon: 'read' }, lightTokens.bgElevated);
         const dark = resolveCardMarkColor({ icon: 'read' }, darkTokens.bgElevated);
 
-        expect(light).toBe(adaptBoardMarkColor(CARD_MARK_FALLBACK_COLOR, lightTokens.bgElevated));
-        expect(dark).toBe(adaptBoardMarkColor(CARD_MARK_FALLBACK_COLOR, darkTokens.bgElevated));
         expect(contrastRatio(light, lightTokens.bgElevated)).toBeGreaterThanOrEqual(3);
         expect(contrastRatio(light, lightTokens.bgElevated)).toBeLessThanOrEqual(7);
         expect(contrastRatio(dark, darkTokens.bgElevated)).toBeGreaterThanOrEqual(3);
@@ -45,5 +57,13 @@ describe('card mark resolution', () => {
                 .surfaceStyle
         ).toEqual({});
         expect(resolveCardMark({}, lightTokens.bgElevated).surfaceStyle).toEqual({});
+    });
+
+    it('composites the hover wash over a tinted card in both directions', () => {
+        const light = cardTintHoverSolid('#e3ddad', 'light');
+        const dark = cardTintHoverSolid('#1f1f1f', 'dark');
+
+        expect(colorLuminance(light)).toBeLessThan(colorLuminance('#e3ddad'));
+        expect(colorLuminance(dark)).toBeGreaterThan(colorLuminance('#1f1f1f'));
     });
 });

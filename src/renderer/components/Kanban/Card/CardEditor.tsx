@@ -28,8 +28,7 @@ import { LabelEditor } from './LabelEditor';
 import { normalizeBoardColorPalette } from './labelPalette';
 import { BoardMarkPanel } from '../BoardMarkPanel';
 import { MarkField, MarkTrigger } from '../MarkField';
-import { getBoardIconOption, normalizeBoardColor, normalizeBoardColorStyle } from '../boardMarks';
-import { resolveCardMarkColor } from '../cardMark';
+import { normalizeCardMark, resolveCardMarkColor } from '../cardMark';
 import { useThemeTokens } from '../../../theme/useThemeTokens';
 import { CardMoveDialog } from '../CardMoveDialog';
 import { CardSessionsDialog } from '../CardSessions/CardSessionsDialog';
@@ -181,9 +180,12 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         undefined
     );
     /** Card mark drafts: seeded when the editor opens, committed by Save / Create. */
-    const [markIcon, setMarkIcon] = useState<string | undefined>(undefined);
-    const [markColor, setMarkColor] = useState<string | undefined>(undefined);
-    const [markColorStyle, setMarkColorStyle] = useState<BoardColorStyle | undefined>(undefined);
+    const [markDraft, setMarkDraft] = useState<CardMark>({});
+    const setMarkIcon = (icon: string | undefined) => setMarkDraft((draft) => ({ ...draft, icon }));
+    const setMarkColor = (color: string | undefined) =>
+        setMarkDraft((draft) => ({ ...draft, color }));
+    const setMarkColorStyle = (colorStyle: BoardColorStyle | undefined) =>
+        setMarkDraft((draft) => ({ ...draft, colorStyle }));
     const [markPanelOpen, setMarkPanelOpen] = useState(false);
     /** Shared board colour palette slots edited as a card-session draft. */
     const [boardPaletteDraft, setBoardPaletteDraft] = useState<Array<string | null> | undefined>(
@@ -257,9 +259,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             const time = card.spentTimeInHour.estimated;
             setCardContent(card.content);
             setCardLabels(card.labels ? card.labels : []);
-            setMarkIcon(getBoardIconOption(card.icon)?.key);
-            setMarkColor(normalizeBoardColor(card.color));
-            setMarkColorStyle(normalizeBoardColorStyle(card.colorStyle));
+            setMarkDraft(normalizeCardMark(card));
             setFieldsValue({
                 title: card.title,
                 content: card.content,
@@ -270,9 +270,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             setCardContent('');
             setCardLabels([]);
             setShowMarkdownPreview(false);
-            setMarkIcon(undefined);
-            setMarkColor(undefined);
-            setMarkColorStyle(undefined);
+            setMarkDraft({});
             setFieldsValue({
                 title: '',
                 content: '',
@@ -569,17 +567,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         if (boardPaletteDraft !== undefined) {
             setBoardColorPalette(normalizeBoardColorPalette(boardPaletteDraft));
         }
-        const savedMark: CardMark = {};
-        if (markIcon) {
-            savedMark.icon = markIcon;
-        }
-        const normalizedMarkColor = normalizeBoardColor(markColor);
-        if (normalizedMarkColor) {
-            savedMark.color = normalizedMarkColor;
-        }
-        if (markColorStyle) {
-            savedMark.colorStyle = markColorStyle;
-        }
+        const savedMark = normalizeCardMark(markDraft);
         const time = minutesToHours(estimatedMinutes);
         // NOTE: no setCardContent here - the preview text is already kept in
         // sync by the textarea onChange / tab switch / link insertion paths,
@@ -849,28 +837,24 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         t(ESTIMATE_UNIT_LABEL_KEY[nextEstimateUnit(estimateUnit)])
     );
     const estimateInputLabel = t('kanban.cardEditor.estimatedTimeWithUnit', estimateUnitName);
-    const selectedMarkIcon = getBoardIconOption(markIcon);
-    const markTriggerLabel = selectedMarkIcon
-        ? t('kanban.cardMarks.triggerWithIcon', t(selectedMarkIcon.labelKey))
-        : t('kanban.cardMarks.trigger');
-    const markEffectiveColor = resolveCardMarkColor(
-        { icon: markIcon, color: markColor },
-        tokens.bgElevated
-    );
+    const markEffectiveColor = resolveCardMarkColor(markDraft, tokens.bgElevated);
     const markPalette = boardPaletteDraft ?? normalizeBoardColorPalette(boardColorPalette);
     const markTrigger = (
         <MarkTrigger
-            icon={markIcon}
+            icon={markDraft.icon}
             color={markEffectiveColor}
-            label={markTriggerLabel}
+            labels={{
+                trigger: t('kanban.cardMarks.trigger'),
+                triggerWithIcon: (iconLabel) => t('kanban.cardMarks.triggerWithIcon', iconLabel),
+            }}
             open={markPanelOpen}
             onOpenChange={setMarkPanelOpen}
             renderPanel={(requestClose) => (
                 <BoardMarkPanel
                     panelLabel={t('kanban.cardMarks.panel')}
-                    icon={markIcon}
-                    color={markColor}
-                    colorStyle={markColorStyle}
+                    icon={markDraft.icon}
+                    color={markDraft.color}
+                    colorStyle={markDraft.colorStyle}
                     palette={markPalette}
                     onPaletteChange={setBoardPaletteDraft}
                     effectiveColor={markEffectiveColor}

@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import { Input, Popover } from 'antd';
 import type { InputRef } from 'antd';
 import { AntdIcon as Icon } from '../antdIcon';
+import { useI18n } from '../../i18n';
 import { getPopupContainer } from '../popupLayer';
 import { BoardMarkIcon, getBoardIconOption } from './boardMarks';
 
@@ -52,12 +53,17 @@ export const MarkField = React.forwardRef<InputRef, MarkFieldProps>(({ leading, 
 ));
 MarkField.displayName = 'MarkField';
 
+/** Accessible names of the trigger, supplied by each editor's i18n block. */
+export interface MarkTriggerLabels {
+    trigger: string;
+    triggerWithIcon: (icon: string) => string;
+}
+
 export interface MarkTriggerProps {
     icon: string | undefined;
     /** Effective colour of the icon shown on the trigger. */
     color: string;
-    /** Accessible name, including the current icon when one is set. */
-    label: string;
+    labels: MarkTriggerLabels;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     renderPanel: (requestClose: () => void) => React.ReactNode;
@@ -70,17 +76,19 @@ export interface MarkTriggerProps {
 export const MarkTrigger: React.FC<MarkTriggerProps> = ({
     icon,
     color,
-    label,
+    labels,
     open,
     onOpenChange,
     renderPanel,
 }) => {
+    const { t } = useI18n();
     const buttonRef = React.useRef<HTMLButtonElement | null>(null);
     const requestClose = React.useCallback(() => {
         onOpenChange(false);
         buttonRef.current?.focus();
     }, [onOpenChange]);
     const selectedIcon = getBoardIconOption(icon);
+    const label = selectedIcon ? labels.triggerWithIcon(t(selectedIcon.labelKey)) : labels.trigger;
 
     return (
         <Popover

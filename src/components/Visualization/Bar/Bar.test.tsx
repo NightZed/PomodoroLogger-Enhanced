@@ -41,6 +41,17 @@ describe('Bar', () => {
         expect(svg!.querySelectorAll('rect[fill="#e53935"]').length).toBeGreaterThan(0);
     });
 
+    it('paints bars with the colours supplied for each column', () => {
+        render(
+            <Bar names={['a', 'b']} values={[1, 2]} height={26} colors={['#123456', '#abcdef']} />,
+            { container }
+        );
+
+        expect(container.querySelectorAll('rect[fill="#123456"]').length).toBeGreaterThan(0);
+        expect(container.querySelectorAll('rect[fill="#abcdef"]').length).toBeGreaterThan(0);
+        expect(container.querySelectorAll('rect[fill="#e53935"]').length).toBe(0);
+    });
+
     it('only enables column labels after the pointer dwells', () => {
         jest.useFakeTimers();
         try {

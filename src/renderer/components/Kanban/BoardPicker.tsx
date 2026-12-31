@@ -10,6 +10,9 @@ import { Hint } from '../../../components/common/Hint/Hint';
 import type { RootState } from '../../reducers';
 import type { KanbanBoard } from './type';
 import { LAYER } from '../layers';
+import { useThemeTokens } from '../../theme/useThemeTokens';
+import { createBoardMarkColorOf } from '../../../components/Visualization/boardColors';
+import { BoardMarkIcon, resolveBoardMark } from './boardMarks';
 
 const { Option } = Select;
 
@@ -85,7 +88,7 @@ const Grid = styled.div`
     padding: 2px;
 `;
 
-const BoardOption = styled.button<{ $selected: boolean; $hidden: boolean }>`
+const BoardOption = styled.button<{ $selected: boolean; $hidden: boolean; $tint?: string }>`
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -93,8 +96,8 @@ const BoardOption = styled.button<{ $selected: boolean; $hidden: boolean }>`
     padding: 8px 10px;
     border-radius: 4px;
     border: 1px solid ${({ $selected }) => ($selected ? 'transparent' : 'var(--pl-border)')};
-    background-color: ${({ $selected }) =>
-        $selected ? 'var(--pl-accent)' : 'var(--pl-bg-elevated)'};
+    background-color: ${({ $selected, $tint }) =>
+        $selected ? 'var(--pl-accent)' : ($tint ?? 'var(--pl-bg-elevated)')};
     color: ${({ $selected }) => ($selected ? 'var(--pl-on-accent)' : 'var(--pl-text)')};
     font-size: 13px;
     text-align: left;
@@ -105,6 +108,13 @@ const BoardOption = styled.button<{ $selected: boolean; $hidden: boolean }>`
         background-color: ${({ $selected }) =>
             $selected ? 'var(--pl-accent)' : 'var(--pl-bg-hover)'};
     }
+`;
+
+const BoardOptionContent = styled.span`
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
 `;
 
 const BoardName = styled.span`
@@ -154,6 +164,15 @@ const NoBoard = styled.button`
  */
 const BoardPickerBodyInner = (props: BodyProps) => {
     const { t } = useI18n();
+    const { tokens } = useThemeTokens();
+    const colorOf = React.useMemo(
+        () => createBoardMarkColorOf(props.boards, tokens, tokens.bgElevated),
+        [props.boards, tokens]
+    );
+    const selectedColorOf = React.useMemo(
+        () => createBoardMarkColorOf(props.boards, tokens, tokens.accent),
+        [props.boards, tokens]
+    );
     const [keyword, setKeyword] = React.useState('');
     // Default is creation time, newest first; the choice is intentionally not
     // persisted -- it is a per-dialog convenience, not a setting.
@@ -201,23 +220,47 @@ const BoardPickerBodyInner = (props: BodyProps) => {
                 <Empty>{t('kanban.boardPicker.empty')}</Empty>
             ) : (
                 <Grid role="listbox" aria-label={t('kanban.boardPicker.title')}>
-                    {boards.map((board) => (
-                        <Hint key={board._id} kind="live" label={board.name}>
-                            <BoardOption
-                                type="button"
-                                role="option"
-                                aria-selected={board._id === props.value}
-                                $selected={board._id === props.value}
-                                $hidden={!!board.hidden}
-                                onClick={() => props.onPick(board._id)}
-                            >
-                                <BoardName>{board.name}</BoardName>
-                                {board.hidden ? (
-                                    <HiddenTag>{t('kanban.boardPicker.hidden')}</HiddenTag>
-                                ) : undefined}
-                            </BoardOption>
-                        </Hint>
-                    ))}
+                    {boards.map((board) => {
+                        const selected = board._id === props.value;
+                        const mark = resolveBoardMark(
+                            board,
+                            selected ? selectedColorOf : colorOf,
+                            selected ? tokens.accent : tokens.bgElevated
+                        );
+                        const optionStyle = mark.style === 'tint' ? {} : mark.surfaceStyle;
+                        const optionTint =
+                            !selected && mark.style === 'tint'
+                                ? mark.visual.tintBackground
+                                : undefined;
+                        return (
+                            <Hint key={board._id} kind="live" label={board.name}>
+                                <BoardOption
+                                    type="button"
+                                    role="option"
+                                    aria-selected={selected}
+                                    $selected={selected}
+                                    $hidden={!!board.hidden}
+                                    $tint={optionTint}
+                                    style={optionStyle}
+                                    onClick={() => props.onPick(board._id)}
+                                >
+                                    <BoardOptionContent>
+                                        {board.icon ? (
+                                            <BoardMarkIcon
+                                                icon={board.icon}
+                                                color={mark.visual.iconColor}
+                                                size={17}
+                                            />
+                                        ) : undefined}
+                                        <BoardName>{board.name}</BoardName>
+                                    </BoardOptionContent>
+                                    {board.hidden ? (
+                                        <HiddenTag>{t('kanban.boardPicker.hidden')}</HiddenTag>
+                                    ) : undefined}
+                                </BoardOption>
+                            </Hint>
+                        );
+                    })}
                 </Grid>
             )}
             {props.allowNone ? (

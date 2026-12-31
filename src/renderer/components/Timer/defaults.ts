@@ -1,5 +1,5 @@
 import { DARK_THEME_ID, DEFAULT_THEME_ID, LIGHT_THEME_ID } from '../../theme/tokens';
-import { normalizeLabelColors } from '../Kanban/Card/labelPalette';
+import { normalizeBoardColorPalette, normalizeLabelColors } from '../Kanban/Card/labelPalette';
 import type { DistractingRow, Setting } from './action';
 
 /**
@@ -82,7 +82,9 @@ export function createDefaultSettings(): Omit<Setting, NullableSettingKey | 'wal
         // Ten factory slots plus five empty ones. Each call returns its own
         // array: the store, the settings row and a reset must not share one.
         labelColors: normalizeLabelColors(undefined),
+        boardColorPalette: normalizeBoardColorPalette(undefined),
         calendarBaseColor: '#aceebb',
+        chartUsesBoardColors: true,
         // Light is the theme the app ships with; following the OS is on, so
         // `themeId` only decides what a system that reports neither light nor
         // dark falls back to. The two palette preferences remember the chosen

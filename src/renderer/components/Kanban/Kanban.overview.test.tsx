@@ -1,5 +1,7 @@
 import React from 'react';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { lightTokens } from '../../theme/tokens';
+import { contrastRatio } from '../../../../test/colorContrast';
 import {
     board,
     mockKanbanLayout,
@@ -82,5 +84,68 @@ describe('Kanban overview header', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Pomodoros without a board (0)' }));
 
         expect(await screen.findByText('No pomodoros are missing a board')).toBeTruthy();
+    });
+});
+
+describe('Kanban board marks', () => {
+    beforeAll(mockKanbanLayout);
+    afterAll(resetKanbanLayout);
+    beforeEach(mockUnassignedSessions);
+
+    afterEach(() => {
+        cleanup();
+        document.body.innerHTML = '';
+        jest.clearAllTimers();
+        jest.restoreAllMocks();
+    });
+
+    const markedBoard = {
+        ...board,
+        icon: 'read',
+        color: '#f2d600',
+        colorStyle: 'tint',
+    };
+
+    // Regression: colours stay on the icon in the table; the row gets no fill.
+    it('shows the board icon in the overview table without styling the row', async () => {
+        renderKanban({ boards: { b1: markedBoard } });
+
+        fireEvent.click(screen.getByRole('radio', { name: 'Table' }));
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        const row = screen.getByRole('row', { name: /Board One/ });
+        const firstCell = within(row).getAllByRole('cell')[0];
+        const icon = within(firstCell).getByRole('img', { name: 'read', hidden: true });
+        const shown = getComputedStyle(icon).color;
+        expect(contrastRatio(shown, lightTokens.bg)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(shown, lightTokens.bg)).toBeLessThanOrEqual(7);
+        expect(firstCell.style.backgroundColor).toBe('');
+        expect(firstCell.style.boxShadow).toBe('');
+    });
+
+    // Regression: the board page header only shows the icon, never a filled style.
+    it('shows the board icon in the board page header without styling the header', () => {
+        renderKanban({
+            boards: { b1: markedBoard },
+            minimize: true,
+            kanban: {
+                chosenBoardId: 'b1',
+                configuringBoardId: undefined,
+                sortedBy: 'recent',
+                sortDirection: 'asc',
+                searchReg: undefined,
+                searchRegex: false,
+                unassignedRevision: 0,
+            },
+        });
+
+        const header = screen.getByRole('group', { name: 'Board One' });
+        const icon = within(header).getByRole('img', { name: 'read', hidden: true });
+        const shown = getComputedStyle(icon).color;
+        expect(contrastRatio(shown, lightTokens.bg)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(shown, lightTokens.bg)).toBeLessThanOrEqual(7);
+        expect(header.style.backgroundColor).toBe('');
+        expect(header.style.boxShadow).toBe('');
     });
 });

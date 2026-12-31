@@ -13,7 +13,9 @@ import {
     DARK_THEME_ID,
     LIGHT_THEME_ID,
     ROSE_PINE_MAIN_THEME_ID,
+    lightTokens,
 } from '../../theme/tokens';
+import { contrastRatio } from '../../../../test/colorContrast';
 import { scaleMs, timeScale } from '../../../config';
 import { DEFAULT_SOUND_URL, soundUrl } from '../../sound';
 import { announceWindowHideIntent } from '../windowHideIntent';
@@ -1968,5 +1970,26 @@ describe('Timer page', () => {
 
         expect(actions.startTimer).toHaveBeenCalled();
         expect(actions.setWarnBeforeFocusStart).toHaveBeenCalledWith(false);
+    });
+
+    it('shows the focused board icon without styling the sider heading', async () => {
+        const markedBoards = {
+            b1: {
+                ...boards.b1,
+                icon: 'read',
+                color: '#f2d600',
+                colorStyle: 'tint',
+            },
+        };
+        await renderTimer({ boardId: 'b1', isFocusing: true }, { boards: markedBoards });
+        const sider = screen.getByRole('complementary');
+        const heading = within(sider).getByRole('heading', { name: 'Board One' });
+        const icon = within(heading).getByRole('img', { name: 'read', hidden: true });
+        const shown = getComputedStyle(icon).color;
+
+        expect(contrastRatio(shown, lightTokens.bgSunken)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(shown, lightTokens.bgSunken)).toBeLessThanOrEqual(7);
+        expect(heading.style.backgroundColor).toBe('');
+        expect(heading.style.boxShadow).toBe('');
     });
 });

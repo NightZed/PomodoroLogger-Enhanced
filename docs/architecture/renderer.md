@@ -82,6 +82,8 @@
 
 `TimeTreemap` 的看板面板和 `BoardTimeline` 都从这里取色。不要退回用 `levels.color` 按 data 顺序上色：同一个看板换个排名就会换颜色，还会和旁边引用它的图对不上。没有传 `boards` 时树图仍走 `levels` 兜底。
 
+看板界面与统计图共用槽位分配规则（按 `createdTime` 占位，手选色仍占槽），但颜色改写分成两套：统计图用 `createBoardColorOf` / `adaptBoardColor(color, tokens)`（以 `tokens.text` 4.5:1 与 `tokens.bgElevated` 1.5:1 为准，派生槽位原样）；看板标识（总览卡片、表格、页头、选择器、计时侧栏、编辑器预览与列表柱状图）用 `createBoardMarkColorOf(boards, tokens, surface)` / `adaptBoardMarkColor(color, surface)`，把源色（手选色或派生槽位色）与标识实际所在表面的对比度夹在 3:1 ~ 7:1。各界面传自己的表面：卡片/编辑器/`BoardPicker` 未选中项 `bgElevated`，`BoardPicker` 选中项 `accent`，表格与页头 `bg`，计时侧栏 `bgSunken`。图标与色条直接用有效颜色；色条/淡底/边框只由 `boardMarkSurfaceStyle` 提供给总览卡片和 `BoardPicker`。设置 `chartUsesBoardColors` 关闭时，两个图表传 `useManualBoardColors={false}`（对应 `createBoardColorOf` 的 `useManualColors: false`），只用派生色板；看板界面自己的颜色不受开关影响。
+
 ### 当日时间轴
 
 `BoardTimeline`（同目录）是历史页与计时页「今日统计」共用的 24 小时时间轴，横轴固定 0–24，用百分比定位、自己量宽度，标签步长按实测宽度取 2h 或 3h（最窄按 670px 设计）。
@@ -257,3 +259,5 @@ antd v6 会给 Modal 自动分配 `zIndexPopupBase + 100`，从另一个 Modal �
 - 不要改回「精确百分比 + `> 2%` 节流」：那会让 25 分钟又变成 30 秒一跳，且 1 分钟会话的档距随实现浮动。
 
 两条曲线都必须保证最后一档在会话结束时才到 100%（`snapToSteps` 的 `floor`），否则进度会在还剩一段时就看起来走完了。
+
+`components/Kanban/ColorPalette.tsx` 是标签调色板与看板调色板共用的槽位圆点/取色面板：`slotForColor`、`ColorDots`、`getNestedPopupContainer` 都从这里导入。两处调色板的存储各自独立（`Setting.labelColors` / `Setting.boardColorPalette`），改动都只作为所属编辑器的草稿，点保存时才提交。

@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { Button, Form, Input, Tabs } from 'antd';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Button, Form, Input, Popover, Tabs } from 'antd';
+import type { InputRef } from 'antd';
 import { Hint } from '../../../components/common/Hint/Hint';
 import type { RuleObject } from 'antd/es/form';
 import styled from 'styled-components';
@@ -14,6 +15,21 @@ import formatMarkdown from './Card/formatMarkdown';
 import { Markdown } from './style/Markdown';
 import { AntdIcon as Icon } from '../antdIcon';
 import { useI18n } from '../../i18n';
+import { useThemeTokens } from '../../theme/useThemeTokens';
+import {
+    adaptBoardMarkColor,
+    createBoardMarkColorOf,
+} from '../../../components/Visualization/boardColors';
+import type { BoardColorStyle, KanbanBoard } from './type';
+import type { KanbanBoardState } from './Board/action';
+import {
+    BoardMarkIcon,
+    getBoardIconOption,
+    normalizeBoardColor,
+    normalizeBoardColorStyle,
+} from './boardMarks';
+import { normalizeBoardColorPalette } from './Card/labelPalette';
+import { BoardMarkPanel } from './BoardMarkPanel';
 
 /**
  * Neither of these buttons closes this dialog, so they stay in the form
@@ -38,13 +54,73 @@ const FooterRow = styled.div`
     justify-content: space-between;
 `;
 
+const NameRow = styled.div`
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+`;
+
+const MarkButton = styled.button`
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 1px solid var(--pl-border);
+    border-radius: 6px;
+    background-color: var(--pl-bg-elevated);
+    color: var(--pl-text-secondary);
+    font-size: 16px;
+    cursor: pointer;
+
+    &:hover {
+        border-color: var(--pl-primary);
+        color: var(--pl-text);
+    }
+`;
+
+interface NameFieldProps extends Omit<React.ComponentPropsWithoutRef<typeof Input>, 'ref'> {
+    leading?: React.ReactNode;
+}
+
+/**
+ * Custom control for the name Form.Item so the mark trigger can sit to the
+ * left of the input without the Form.Item's value/onChange landing on a
+ * wrapper div. Everything rc-field-form injects is forwarded to the Input.
+ */
+const NameField = React.forwardRef<InputRef, NameFieldProps>(({ leading, ...rest }, ref) => (
+    <NameRow>
+        {leading}
+        <Input ref={ref} {...rest} />
+    </NameRow>
+));
+NameField.displayName = 'NameField';
+
 interface FormProps {
     boardId: string;
     /** Shown in the delete confirmation so the dialog names its target. */
     boardName?: string;
     /** Whether the board is currently hidden; the toggle edits a draft of it. */
     hidden?: boolean;
-    onSave?: (values: { name: string; description: string; hidden?: boolean }) => void;
+    icon?: string;
+    color?: string;
+    colorStyle?: BoardColorStyle;
+    /** The shared board colour palette, seeded into the editor and committed on save. */
+    boardColorPalette?: Array<string | null>;
+    onBoardColorPaletteChange?: (palette: Array<string | null>) => void;
+    boards?: KanbanBoardState;
+    onSave?: (values: {
+        name: string;
+        description: string;
+        hidden?: boolean;
+        icon?: string;
+        color?: string;
+        colorStyle?: BoardColorStyle;
+    }) => void;
     onCancel?: any;
     form: any;
     visible: boolean;
@@ -69,7 +145,17 @@ export const EditKanbanForm = (props: FormProps) => {
         onCancel,
         createdTime,
         hidden: savedHidden,
+        icon: savedIcon,
+        color: savedColor,
+        colorStyle: savedColorStyle,
+        boardColorPalette,
+        onBoardColorPaletteChange,
+        boards = {},
     } = props;
+    const { tokens } = useThemeTokens();
+    /** Palette slot edits are a draft; only Save / Create commits them. */
+    const [paletteDraft, setPaletteDraft] = useState<Array<string | null> | undefined>(undefined);
+    const palette = paletteDraft ?? normalizeBoardColorPalette(boardColorPalette);
     const [showMarkdownPreview, setShowMarkdownPreview] = useState(false);
     const [description, setDescription] = useState('');
     const nameRef = React.useRef<any>(null);
@@ -80,6 +166,12 @@ export const EditKanbanForm = (props: FormProps) => {
      * merged back into the values in `onFinish` instead.
      */
     const [hidden, setHidden] = useState(!!savedHidden);
+    /** Identifier drafts: seeded from the board when the dialog opens. */
+    const [icon, setIcon] = useState<string | undefined>(undefined);
+    const [color, setColor] = useState<string | undefined>(undefined);
+    const [colorStyle, setColorStyle] = useState<BoardColorStyle | undefined>(undefined);
+    const [panelOpen, setPanelOpen] = useState(false);
+    const markButtonRef = React.useRef<HTMLButtonElement | null>(null);
     /** The button names the action, so its label flips with the draft. */
     const visibilityLabel = hidden ? t('kanban.boardEditor.show') : t('kanban.boardEditor.hide');
 
@@ -108,8 +200,17 @@ export const EditKanbanForm = (props: FormProps) => {
         if (visible) {
             setShowMarkdownPreview(false);
             setHidden(!!savedHidden);
+            setIcon(getBoardIconOption(savedIcon)?.key);
+            setColor(normalizeBoardColor(savedColor));
+            setColorStyle(normalizeBoardColorStyle(savedColorStyle));
+            setPaletteDraft(undefined);
+            setPanelOpen(false);
+        } else {
+            // Closing without saving drops the palette draft right away.
+            setPaletteDraft(undefined);
+            setPanelOpen(false);
         }
-    }, [visible, isCreating, savedHidden]);
+    }, [visible, isCreating, savedHidden, savedIcon, savedColor, savedColorStyle]);
 
     /**
      * The name is the reason this dialog gets opened -- a new board has
@@ -174,6 +275,83 @@ export const EditKanbanForm = (props: FormProps) => {
 
     const descriptionHtml = React.useMemo(() => formatMarkdown(description), [description]);
 
+    const derivedColor = useMemo(() => {
+        if (boardId && boards[boardId] !== undefined) {
+            // The preview of "Default" must be the derived palette slot, even
+            // when the board currently stores a hand-picked colour.
+            return createBoardMarkColorOf(boards, tokens, tokens.bgElevated, {
+                useManualColors: false,
+            })(boards[boardId].name);
+        }
+        const previewName = '__boardMarkPreview';
+        const newest = Object.values(boards).reduce(
+            (max, board: KanbanBoard) => Math.max(max, board.createdTime ?? 0),
+            0
+        );
+        return createBoardMarkColorOf(
+            { ...boards, [previewName]: { name: previewName, createdTime: newest + 1 } },
+            tokens,
+            tokens.bgElevated,
+            { useManualColors: false }
+        )(previewName);
+    }, [boardId, boards, tokens]);
+
+    const normalizedColor = normalizeBoardColor(color);
+    const effectiveColor = normalizedColor
+        ? adaptBoardMarkColor(normalizedColor, tokens.bgElevated)
+        : derivedColor;
+    const selectedIcon = getBoardIconOption(icon);
+    const triggerLabel = selectedIcon
+        ? t('kanban.boardMarks.triggerWithIcon', t(selectedIcon.labelKey))
+        : t('kanban.boardMarks.trigger');
+    const triggerIconColor = effectiveColor;
+
+    const closePanel = () => {
+        setPanelOpen(false);
+        markButtonRef.current?.focus();
+    };
+
+    const markTrigger = (
+        <Popover
+            trigger="click"
+            open={panelOpen}
+            onOpenChange={setPanelOpen}
+            placement="bottomLeft"
+            arrow={false}
+            destroyOnHidden
+            getPopupContainer={getPopupContainer}
+            content={
+                <BoardMarkPanel
+                    icon={icon}
+                    color={color}
+                    colorStyle={colorStyle}
+                    palette={palette}
+                    onPaletteChange={setPaletteDraft}
+                    effectiveColor={effectiveColor}
+                    surface={tokens.bgElevated}
+                    onIconChange={setIcon}
+                    onColorChange={setColor}
+                    onColorStyleChange={setColorStyle}
+                    onRequestClose={closePanel}
+                />
+            }
+        >
+            <MarkButton
+                ref={markButtonRef}
+                type="button"
+                aria-label={triggerLabel}
+                aria-haspopup="dialog"
+                aria-expanded={panelOpen}
+            >
+                {selectedIcon ? (
+                    <BoardMarkIcon icon={selectedIcon.key} color={triggerIconColor} size={17} />
+                ) : (
+                    <Icon type={'plus'} />
+                )}
+            </MarkButton>
+        </Popover>
+    );
+
     return (
         <AppModal
             open={visible}
@@ -221,7 +399,19 @@ export const EditKanbanForm = (props: FormProps) => {
                     form={form}
                     layout="vertical"
                     onKeyDown={onKeydown}
-                    onFinish={(values) => onSave?.({ ...values, hidden })}
+                    onFinish={(values) => {
+                        const savedColor = normalizeBoardColor(color);
+                        if (paletteDraft !== undefined) {
+                            onBoardColorPaletteChange?.(normalizeBoardColorPalette(paletteDraft));
+                        }
+                        onSave?.({
+                            ...values,
+                            hidden,
+                            ...(icon ? { icon } : {}),
+                            ...(savedColor ? { color: savedColor } : {}),
+                            ...(colorStyle ? { colorStyle } : {}),
+                        });
+                    }}
                 >
                     <Form.Item
                         label={t('kanban.boardEditor.name')}
@@ -235,7 +425,12 @@ export const EditKanbanForm = (props: FormProps) => {
                             { validator },
                         ]}
                     >
-                        <Input ref={nameRef} onKeyDown={onKeydown} />
+                        <NameField
+                            ref={nameRef}
+                            leading={markTrigger}
+                            placeholder={t('kanban.boardEditor.namePlaceholder')}
+                            onKeyDown={onKeydown}
+                        />
                     </Form.Item>
                     {!isCreating && createdTime !== undefined ? (
                         <CreatedTime style={{ marginTop: -4, marginBottom: 8 }}>
@@ -261,6 +456,9 @@ export const EditKanbanForm = (props: FormProps) => {
                                         <Form.Item name="description">
                                             <Input.TextArea
                                                 autoSize={{ minRows: 3, maxRows: 5 }}
+                                                placeholder={t(
+                                                    'kanban.boardEditor.descriptionPlaceholder'
+                                                )}
                                                 aria-label={t('kanban.boardEditor.description')}
                                                 onKeyDown={onKeydown}
                                             />

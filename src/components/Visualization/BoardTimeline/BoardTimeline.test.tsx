@@ -179,3 +179,37 @@ describe('BoardTimeline', () => {
         expect(screen.getByRole('img', { name: '2 pomodoros · 09:00–17:25' })).toBeTruthy();
     });
 });
+
+describe('BoardTimeline board color switch', () => {
+    it('uses hand-picked board colors unless the switch is turned off', () => {
+        const marked = { board1: { name: 'Alpha', createdTime: 1, color: '#f2d600' } };
+        const renderTimeline = (useManualBoardColors?: boolean) =>
+            render(
+                <BoardTimeline
+                    records={[record(at(9, 5), 25 * MINUTE, 'a', 'board1')]}
+                    boards={marked}
+                    useManualBoardColors={useManualBoardColors}
+                    onChooseRecord={jest.fn()}
+                />
+            );
+        const barColor = () =>
+            (
+                screen.getByRole('button', { name: 'Alpha · 09:05–09:30 · 25 min' })
+                    .firstElementChild as HTMLElement
+            ).style.backgroundColor;
+
+        const view = renderTimeline();
+        // Tree colors keep their own readable-text rule: slightly dimmed yellow.
+        expect(barColor()).toBe('rgb(239, 211, 0)');
+
+        view.rerender(
+            <BoardTimeline
+                records={[record(at(9, 5), 25 * MINUTE, 'a', 'board1')]}
+                boards={marked}
+                useManualBoardColors={false}
+                onChooseRecord={jest.fn()}
+            />
+        );
+        expect(barColor()).not.toBe('rgb(239, 211, 0)');
+    });
+});

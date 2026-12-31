@@ -490,6 +490,65 @@ describe('LabelEditor editable palette', () => {
         expect(document.activeElement).toBe(empty);
     });
 
+    it('selects the colour of a freshly filled extra slot automatically', () => {
+        render(<Harness />, { container });
+
+        fireEvent.click(within(container).getByRole('button', { name: 'Add color 11' }));
+        const panel = slotPanel('Color slot 11');
+        const hex = within(panel).getByRole('textbox') as HTMLInputElement;
+        fireEvent.change(hex, { target: { value: 'abcdef' } });
+        fireEvent.blur(hex);
+
+        const dot = within(container).getByRole('button', { name: 'Edit color #abcdef' });
+        expect(dot.getAttribute('aria-pressed')).toBe('true');
+
+        fireEvent.change(nameInput(), { target: { value: 'bug' } });
+        fireEvent.click(addButton());
+        expect(onChange).toHaveBeenCalledWith([{ name: 'bug', color: '#abcdef' }]);
+    });
+
+    it('keeps the pending colour but drops the highlight when a selected extra slot is cleared', () => {
+        render(<Harness />, { container });
+
+        fireEvent.click(within(container).getByRole('button', { name: 'Add color 11' }));
+        const panel = slotPanel('Color slot 11');
+        const hex = within(panel).getByRole('textbox') as HTMLInputElement;
+        fireEvent.change(hex, { target: { value: 'abcdef' } });
+        fireEvent.blur(hex);
+        expect(within(container).getByRole('button', { name: 'Edit color #abcdef' })).toBeTruthy();
+
+        fireEvent.click(
+            within(slotPanel('Color slot 11')).getByRole('button', { name: 'Clear color' })
+        );
+
+        // The slot is empty again and nothing is highlighted, but the pending
+        // colour stays the one that was typed before the slot was cleared.
+        expect(within(container).getByRole('button', { name: 'Add color 11' })).toBeTruthy();
+        expect(within(container).queryByRole('button', { name: 'Edit color #abcdef' })).toBeNull();
+
+        fireEvent.change(nameInput(), { target: { value: 'bug' } });
+        fireEvent.click(addButton());
+        expect(onChange).toHaveBeenCalledWith([{ name: 'bug', color: '#abcdef' }]);
+    });
+
+    it('auto-selects the colour filled into an empty slot while editing a label', () => {
+        render(<Harness labels={[{ name: 'bug', color: '#222222' }]} />, { container });
+        fireEvent.click(within(container).getByText('bug'));
+
+        const popup = popupLayer();
+        fireEvent.click(within(popup).getByRole('button', { name: 'Add color 11' }));
+        const panel = slotPanel('Color slot 11');
+        const hex = within(panel).getByRole('textbox') as HTMLInputElement;
+        fireEvent.change(hex, { target: { value: 'abcdef' } });
+        fireEvent.blur(hex);
+
+        const dot = within(popup).getByRole('button', { name: 'Edit color #abcdef' });
+        expect(dot.getAttribute('aria-pressed')).toBe('true');
+
+        fireEvent.click(within(popup).getByRole('button', { name: 'OK' }));
+        expect(onChange).toHaveBeenCalledWith([{ name: 'bug', color: '#abcdef' }]);
+    });
+
     it('keeps the pending colour when a different slot changes', () => {
         const { rerender } = render(
             <LabelEditor

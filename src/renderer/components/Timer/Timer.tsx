@@ -27,6 +27,10 @@ import { systemPrefersDark } from '../../theme/applyTheme';
 import { COMPACT_TITLE_BAR_HEIGHT, TITLE_BAR_HEIGHT } from '../AppTitleBar/tokens';
 import { PomodoroTimeTreemap } from '../Visualization/PomodoroTimeTreemap';
 import { BoardTimeline } from '../../../components/Visualization/BoardTimeline';
+import { useThemeTokens } from '../../theme/useThemeTokens';
+import { createBoardMarkColorOf } from '../../../components/Visualization/boardColors';
+import { BoardMarkIcon } from '../Kanban/boardMarks';
+import type { KanbanBoard } from '../Kanban/type';
 import { AsyncWordCloud } from '../Visualization/WordCloud';
 import { deriveWindowMode } from '../pageUnload';
 import { subscribeWindowHideIntent } from '../windowHideIntent';
@@ -78,8 +82,18 @@ const WORD_CLOUD_STYLE: React.CSSProperties = { margin: '0 auto' };
  */
 const IDLE_TICK_MS = 500;
 
+const KanbanNameText = styled.span`
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+`;
+
 const KanbanName = styled.h1`
     position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 0;
     padding-left: 12px;
     padding-right: 32px;
@@ -289,15 +303,34 @@ const HELP_ICON_STYLE: React.CSSProperties = {
 const TimerSider: React.FC<{
     boardId: string;
     boardName?: string;
+    board?: KanbanBoard;
+    boards: RootState['kanban']['boards'];
     showSider: boolean;
     openBoard: () => void;
     toggleSider: () => void;
-}> = React.memo(function TimerSider({ boardId, boardName, showSider, openBoard, toggleSider }) {
+}> = React.memo(function TimerSider({
+    boardId,
+    boardName,
+    board,
+    boards,
+    showSider,
+    openBoard,
+    toggleSider,
+}) {
     const { t: translate } = useI18n();
+    const { tokens } = useThemeTokens();
+    const iconColor = createBoardMarkColorOf(
+        boards,
+        tokens,
+        tokens.bgSunken
+    )(boardName ?? board?.name);
     return (
         <MySider style={{ marginLeft: showSider ? 0 : -300 }}>
             <KanbanName onClick={openBoard}>
-                {boardName}
+                {board?.icon ? (
+                    <BoardMarkIcon icon={board.icon} color={iconColor} size={17} />
+                ) : undefined}
+                <KanbanNameText>{boardName}</KanbanNameText>
                 <Hint label={translate('timer.sider.openBoard')}>
                     <Button
                         className={'kanban-name-arrow'}
@@ -605,6 +638,10 @@ class Timer extends Component<Props, State> {
         _nextContext: any
     ): boolean {
         if (!isShallowEqual(this.state, nextState)) {
+            return true;
+        }
+
+        if (nextProps.kanban.boards !== this.props.kanban.boards) {
             return true;
         }
 
@@ -2123,6 +2160,8 @@ class Timer extends Component<Props, State> {
                     <TimerSider
                         boardId={boardId}
                         boardName={this.props.kanban.boards[boardId]?.name}
+                        board={this.props.kanban.boards[boardId]}
+                        boards={this.props.kanban.boards}
                         showSider={this.state.showSider}
                         openBoard={this.switchToKanban}
                         toggleSider={this.switchSider}
@@ -2302,11 +2341,13 @@ class Timer extends Component<Props, State> {
                                 <BoardTimeline
                                     records={this.state.pomodorosToday}
                                     boards={this.props.kanban.boards}
+                                    useManualBoardColors={this.props.timer.chartUsesBoardColors}
                                     onChooseRecord={this.props.setChosenRecord}
                                 />
                                 <PomodoroTimeTreemap
                                     pomodoros={this.state.pomodorosToday}
                                     boards={this.props.kanban.boards}
+                                    useManualBoardColors={this.props.timer.chartUsesBoardColors}
                                     width={800}
                                 />
                                 <Divider />

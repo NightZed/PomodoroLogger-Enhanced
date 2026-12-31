@@ -1,15 +1,24 @@
+import * as React from 'react';
 import { connect } from 'react-redux';
 import { RootState } from '../../reducers';
 import { Bar } from '../../../components/Visualization/Bar';
+import {
+    adaptBoardMarkColor,
+    isManualBoardColor,
+} from '../../../components/Visualization/boardColors';
+import { useThemeTokens } from '../../theme/useThemeTokens';
 import type { List } from '../Kanban/type';
 
 interface ListCountBarProps {
     boardId: string;
+    height?: number | string;
 }
 
 interface ListCountBarStateProps {
     values: number[];
     names: string[];
+    /** Raw hand-picked colour from the board; missing means the red default. */
+    manualColor?: string;
 }
 
 // `mapStateToProps` has to build arrays, so the default shallow comparison
@@ -17,10 +26,31 @@ interface ListCountBarStateProps {
 // store notification (even a dispatch that has nothing to do with the board).
 // Compare the chart data itself instead.
 const sameChartData = (a: ListCountBarStateProps, b: ListCountBarStateProps) =>
+    a.manualColor === b.manualColor &&
     a.values.length === b.values.length &&
     a.names.length === b.names.length &&
     a.values.every((value, index) => value === b.values[index]) &&
     a.names.every((name, index) => name === b.names[index]);
+
+type ListsCountBarInnerProps = ListCountBarProps & ListCountBarStateProps;
+
+const ListsCountBarInner = ({ values, names, manualColor, height }: ListsCountBarInnerProps) => {
+    const { tokens } = useThemeTokens();
+    // Without a hand-picked colour the chart keeps its old red bars; a valid
+    // hand-picked colour paints the whole bar with the same effective colour
+    // the board mark uses on the card surface for the active theme.
+    const color = isManualBoardColor(manualColor)
+        ? adaptBoardMarkColor(manualColor, tokens.bgElevated)
+        : undefined;
+    return (
+        <Bar
+            values={values}
+            names={names}
+            height={height}
+            colors={color === undefined ? undefined : names.map(() => color)}
+        />
+    );
+};
 
 export const ListsCountBar = connect(
     (state: RootState, props: ListCountBarProps): ListCountBarStateProps => {
@@ -44,9 +74,10 @@ export const ListsCountBar = connect(
         return {
             values: lists.map((v) => v.cards.length),
             names: lists.map((v) => v.title),
+            manualColor: board.color,
         };
     },
     null,
     null,
     { areStatePropsEqual: sameChartData }
-)(Bar);
+)(ListsCountBarInner);

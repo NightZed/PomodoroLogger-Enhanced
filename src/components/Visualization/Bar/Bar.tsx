@@ -187,10 +187,11 @@ export const Bar: React.FC<BarProps> = (props: BarProps) => {
                     <g key={i} transform={`translate(${(width + margin) * i}, 0)`}>
                         {arr.map((index) => {
                             const y = 100 - index * (layerHeight + marginTop) - layerHeight;
+                            const color = props.colors?.[i] ?? SIGNAL_RED;
                             return (
                                 <rect
                                     key={index}
-                                    fill={SIGNAL_RED}
+                                    fill={color}
                                     x={0}
                                     y={y}
                                     width={width}

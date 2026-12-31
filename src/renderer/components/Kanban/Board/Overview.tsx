@@ -14,8 +14,25 @@ import { KanbanBoard, ListsState } from '../type';
 import { AggBoardInfo, aggregateBoardRows } from './tableAggregation';
 import { formatPercentageError } from './accuracy';
 import { useI18n } from '../../../i18n';
+import { useThemeTokens } from '../../../theme/useThemeTokens';
+import { createBoardMarkColorOf } from '../../../../components/Visualization/boardColors';
+import { BoardMarkIcon } from '../boardMarks';
 
 const Container = styled.div``;
+
+const BoardNameCell = styled.span`
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+`;
+
+const BoardNameText = styled.span`
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+`;
 
 // `role="status"` makes the empty state announce itself when a search narrows
 // the grid down to nothing (the text changes without moving focus).
@@ -163,6 +180,7 @@ const columns = [
 
 const OverviewTableInner: FC<Props & InputProps> = (props: Props & InputProps) => {
     const { t } = useI18n();
+    const { tokens } = useThemeTokens();
     const { lists: listsById, cards: cardsById } = props;
 
     // The table lists one scope at a time, matching the card grid, and applies
@@ -186,16 +204,38 @@ const OverviewTableInner: FC<Props & InputProps> = (props: Props & InputProps) =
         [boards, listsById, cardsById]
     );
 
+    const tableColumns = React.useMemo(() => {
+        const colorOf = createBoardMarkColorOf(props.boards, tokens, tokens.bg);
+
+        return columns.map(({ titleKey, ...column }) => ({
+            ...column,
+            title: t(titleKey),
+            ...(column.key === 'name'
+                ? {
+                      render: (text: string, record: AggBoardInfo) => {
+                          const board = props.boards[record._id];
+                          const icon = board?.icon;
+                          return (
+                              <BoardNameCell>
+                                  {icon ? (
+                                      <BoardMarkIcon
+                                          icon={icon}
+                                          color={colorOf(board.name)}
+                                          size={17}
+                                      />
+                                  ) : undefined}
+                                  <BoardNameText>{text}</BoardNameText>
+                              </BoardNameCell>
+                          );
+                      },
+                  }
+                : {}),
+        }));
+    }, [props.boards, t, tokens]);
+
     return (
         <Container>
-            <Table
-                rowKey={'_id'}
-                columns={columns.map(({ titleKey, ...column }) => ({
-                    ...column,
-                    title: t(titleKey),
-                }))}
-                dataSource={aggInfo}
-            />
+            <Table rowKey={'_id'} columns={tableColumns} dataSource={aggInfo} />
         </Container>
     );
 };

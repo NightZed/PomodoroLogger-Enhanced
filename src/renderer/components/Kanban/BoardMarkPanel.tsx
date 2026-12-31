@@ -6,9 +6,11 @@ import type { BoardColorStyle } from './type';
 import {
     BOARD_COLOR_STYLES,
     BOARD_ICON_OPTIONS,
+    BOARD_ICON_SECTIONS,
     boardMarkSurfaceStyle,
     resolveBoardMarkVisual,
 } from './boardMarks';
+import type { BoardIconOption, BoardIconSection } from './boardMarks';
 
 const Panel = styled.div`
     width: 300px;
@@ -275,33 +277,72 @@ export const BoardMarkPanel: React.FC<BoardMarkPanelProps> = ({
 export interface BoardIconGridProps {
     selected: string | undefined;
     onSelect: (icon: string | undefined) => void;
+    /** Defaults to the shared registry; injectable to exercise additional sections. */
+    options?: readonly BoardIconOption[];
+    /** Defaults to the shared ordered section list. */
+    sections?: readonly BoardIconSection[];
 }
 
-export const BoardIconGrid: React.FC<BoardIconGridProps> = ({ selected, onSelect }) => {
+export const BoardIconGrid: React.FC<BoardIconGridProps> = ({
+    selected,
+    onSelect,
+    options = BOARD_ICON_OPTIONS,
+    sections = BOARD_ICON_SECTIONS,
+}) => {
     const { t } = useI18n();
+    const grouped = sections
+        .map((section) => ({
+            section,
+            options: options.filter((option) => option.section === section.key),
+        }))
+        .filter((group) => group.options.length > 0);
+    const renderOption = (option: BoardIconOption) => {
+        const Icon = option.Icon;
+        return (
+            <OptionButton
+                key={option.key}
+                type="button"
+                aria-label={t(option.labelKey)}
+                aria-pressed={selected === option.key}
+                onClick={() => onSelect(option.key)}
+            >
+                <Icon />
+            </OptionButton>
+        );
+    };
+    const noIcon = (
+        <NoIconButton
+            type="button"
+            aria-pressed={selected === undefined}
+            onClick={() => onSelect(undefined)}
+        >
+            {t('kanban.boardMarks.noIcon')}
+        </NoIconButton>
+    );
+
+    if (grouped.length <= 1) {
+        return (
+            <IconGrid>
+                {(grouped[0]?.options ?? []).map(renderOption)}
+                {noIcon}
+            </IconGrid>
+        );
+    }
+
     return (
-        <IconGrid>
-            {BOARD_ICON_OPTIONS.map((option) => {
-                const Icon = option.Icon;
+        <>
+            {grouped.map((group) => {
+                const label = t(group.section.labelKey);
                 return (
-                    <OptionButton
-                        key={option.key}
-                        type="button"
-                        aria-label={t(option.labelKey)}
-                        aria-pressed={selected === option.key}
-                        onClick={() => onSelect(option.key)}
-                    >
-                        <Icon />
-                    </OptionButton>
+                    <React.Fragment key={group.section.key}>
+                        <SectionTitle>{label}</SectionTitle>
+                        <IconGrid role="group" aria-label={label}>
+                            {group.options.map(renderOption)}
+                        </IconGrid>
+                    </React.Fragment>
                 );
             })}
-            <NoIconButton
-                type="button"
-                aria-pressed={selected === undefined}
-                onClick={() => onSelect(undefined)}
-            >
-                {t('kanban.boardMarks.noIcon')}
-            </NoIconButton>
-        </IconGrid>
+            <IconGrid>{noIcon}</IconGrid>
+        </>
     );
 };

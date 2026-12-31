@@ -310,6 +310,9 @@ export const en = {
             styleStripe: 'Left stripe',
             styleTint: 'Tint background',
             styleBorder: 'Tinted border',
+            iconSections: {
+                general: 'General',
+            },
             icons: {
                 read: 'Reading',
                 idea: 'Ideas',

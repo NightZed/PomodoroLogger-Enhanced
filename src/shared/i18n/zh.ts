@@ -289,6 +289,9 @@ export const zh: CatalogShape<typeof en> = {
             styleStripe: '左侧色条',
             styleTint: '淡色底',
             styleBorder: '淡色边框',
+            iconSections: {
+                general: '通用',
+            },
             icons: {
                 read: '阅读',
                 idea: '想法',

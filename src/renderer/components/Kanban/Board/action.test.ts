@@ -1,4 +1,11 @@
-import { actions, boardReducer, KanbanBoardState, defaultBoard, getCardView } from './action';
+import {
+    actions,
+    boardReducer,
+    KanbanBoardState,
+    defaultBoard,
+    getCardView,
+    readKanbanSnapshot,
+} from './action';
 import { applyMiddleware, createStore, Dispatch } from 'redux';
 import { thunk } from 'redux-thunk';
 import { reducer as kanbanReducer } from '../reducer';
@@ -33,6 +40,31 @@ describe('boardReducer', () => {
 });
 
 describe('board actions', () => {
+    it('degrades invalid card marks in the loaded snapshot without cleaning the database', async () => {
+        const cardId = uid();
+        await cardsDB.insert({
+            _id: cardId,
+            title: 'bad mark',
+            content: '',
+            sessionIds: [],
+            spentTimeInHour: { estimated: 0, actual: 0 },
+            icon: 'not-an-icon',
+            color: '#f2d600',
+            colorStyle: 'tint',
+        });
+
+        const snapshot = await readKanbanSnapshot();
+        // Regression: an unknown icon used to drop the whole mark, losing the
+        // valid colour and style.
+        expect(snapshot.cards[cardId]).not.toHaveProperty('icon');
+        expect(snapshot.cards[cardId]).toMatchObject({
+            color: '#f2d600',
+            colorStyle: 'tint',
+        });
+
+        expect((await cardsDB.findOne({ _id: cardId })).icon).toBe('not-an-icon');
+    });
+
     it('persists a list move', async () => {
         const _id = uid();
         let state: KanbanBoardState = {};

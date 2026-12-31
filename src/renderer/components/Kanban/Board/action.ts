@@ -18,6 +18,7 @@ import { workers } from '../../../workers';
 import { PomodoroRecord } from '../../../monitor/type';
 import { AggInfo, BoardColorStyle, Card, CardView, KanbanBoard, List, MoveInfo } from '../type';
 import { getBoardIconOption, normalizeBoardColor, normalizeBoardColorStyle } from '../boardMarks';
+import { normalizeCardMark, withCardMark } from '../cardMark';
 import type { ListsState } from '../type';
 import type { CardsState } from '../Card/action';
 
@@ -513,7 +514,7 @@ export const readKanbanSnapshot = async (): Promise<KanbanSnapshot> => {
     const cards: Card[] = await cardsDB.find({}, {});
     const cardMap: CardsState = {};
     for (const card of cards) {
-        cardMap[card._id] = card;
+        cardMap[card._id] = withCardMark(card, normalizeCardMark(card));
     }
 
     return { boards: boardMap, lists: listMap, cards: cardMap };

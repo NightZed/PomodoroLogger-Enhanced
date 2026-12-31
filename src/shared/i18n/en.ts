@@ -310,6 +310,9 @@ export const en = {
             styleStripe: 'Left stripe',
             styleTint: 'Tint background',
             styleBorder: 'Tinted border',
+            iconSections: {
+                general: 'General',
+            },
             icons: {
                 read: 'Reading',
                 idea: 'Ideas',
@@ -336,6 +339,11 @@ export const en = {
                 photo: 'Photography',
                 mood: 'Mood',
             },
+        },
+        cardMarks: {
+            trigger: 'Card mark',
+            triggerWithIcon: (icon: string): string => `Card mark · ${icon}`,
+            panel: 'Card mark',
         },
         boardEditor: {
             createTitle: 'Create a new board',

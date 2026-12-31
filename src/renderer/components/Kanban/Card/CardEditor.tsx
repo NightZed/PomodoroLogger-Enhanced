@@ -15,7 +15,7 @@ import { feedback, FEEDBACK_MESSAGES } from '../../feedback';
 import { getPopupContainer } from '../../popupLayer';
 import { uid } from '../../../../utils/uid';
 import dayjs, { Dayjs } from 'dayjs';
-import { Card, CardLabel } from '../type';
+import { BoardColorStyle, Card, CardLabel, CardMark } from '../type';
 import { Markdown } from '../style/Markdown';
 import formatMarkdown from './formatMarkdown';
 import { getCheckboxIndex, toggleNthCheckbox } from './toggleCheckbox';
@@ -25,6 +25,11 @@ import { CreatedTime } from '../style/CreatedTime';
 import { formatTimeYmdHm } from '../../Visualization/Timeline';
 import { LAYER } from '../../layers';
 import { LabelEditor } from './LabelEditor';
+import { normalizeBoardColorPalette } from './labelPalette';
+import { BoardMarkPanel } from '../BoardMarkPanel';
+import { MarkField, MarkTrigger } from '../MarkField';
+import { normalizeCardMark, resolveCardMarkColor } from '../cardMark';
+import { useThemeTokens } from '../../../theme/useThemeTokens';
 import { CardMoveDialog } from '../CardMoveDialog';
 import { CardSessionsDialog } from '../CardSessions/CardSessionsDialog';
 import { PomodoroDot } from '../../Visualization/PomodoroDot';
@@ -131,7 +136,8 @@ const formatEstimate = (
     return String(value);
 };
 
-interface Props extends CardActionTypes, Pick<TimerActionTypes, 'setLabelColors'> {
+interface Props
+    extends CardActionTypes, Pick<TimerActionTypes, 'setLabelColors' | 'setBoardColorPalette'> {
     visible: boolean;
     onCancel?: () => void;
     card?: Card;
@@ -139,6 +145,7 @@ interface Props extends CardActionTypes, Pick<TimerActionTypes, 'setLabelColors'
     // whether the list being edited is the done list of its board
     isInDoneList: boolean;
     labelColors: Array<string | null>;
+    boardColorPalette: Array<string | null>;
     labelSuggestions?: { name: string; color: string }[];
     boardCards?: { _id: string; labels?: CardLabel[] }[];
 }
@@ -153,6 +160,7 @@ interface FormData {
 
 const _CardInDetail: FC<Props> = React.memo((props: Props) => {
     const { t } = useI18n();
+    const { tokens } = useThemeTokens();
     const [form] = Form.useForm();
     const [showMarkdownPreview, setShowMarkdownPreview] = useState(false);
     const [cardContent, setCardContent] = useState('');
@@ -171,6 +179,18 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
     const [labelPaletteDraft, setLabelPaletteDraft] = useState<Array<string | null> | undefined>(
         undefined
     );
+    /** Card mark drafts: seeded when the editor opens, committed by Save / Create. */
+    const [markDraft, setMarkDraft] = useState<CardMark>({});
+    const setMarkIcon = (icon: string | undefined) => setMarkDraft((draft) => ({ ...draft, icon }));
+    const setMarkColor = (color: string | undefined) =>
+        setMarkDraft((draft) => ({ ...draft, color }));
+    const setMarkColorStyle = (colorStyle: BoardColorStyle | undefined) =>
+        setMarkDraft((draft) => ({ ...draft, colorStyle }));
+    const [markPanelOpen, setMarkPanelOpen] = useState(false);
+    /** Shared board colour palette slots edited as a card-session draft. */
+    const [boardPaletteDraft, setBoardPaletteDraft] = useState<Array<string | null> | undefined>(
+        undefined
+    );
     const [estimateUnit, setEstimateUnit] = useState<EstimateUnit>(rememberedEstimateUnit);
     const estimateInputRef = useRef<any>(null);
     const refocusEstimateRef = useRef(false);
@@ -181,7 +201,9 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         listId,
         labelSuggestions,
         labelColors,
+        boardColorPalette,
         setLabelColors,
+        setBoardColorPalette,
         boardCards,
         isInDoneList,
         deleteCard,
@@ -207,6 +229,8 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                 // during the session are drafts too and are dropped here.
                 setLabelEditorSession((session) => session + 1);
                 setLabelPaletteDraft(undefined);
+                setBoardPaletteDraft(undefined);
+                setMarkPanelOpen(false);
                 // The title error is the session's too. `setFieldsValue` alone
                 // would not clear it: antd only drops errors when the seeded
                 // value differs, so two empty titles (a blank card, then a new
@@ -227,12 +251,15 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         }
         initializedOpen.current = true;
         setLabelPaletteDraft(undefined);
+        setBoardPaletteDraft(undefined);
+        setMarkPanelOpen(false);
 
         if (card) {
             setShowMarkdownPreview(false);
             const time = card.spentTimeInHour.estimated;
             setCardContent(card.content);
             setCardLabels(card.labels ? card.labels : []);
+            setMarkDraft(normalizeCardMark(card));
             setFieldsValue({
                 title: card.title,
                 content: card.content,
@@ -243,6 +270,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             setCardContent('');
             setCardLabels([]);
             setShowMarkdownPreview(false);
+            setMarkDraft({});
             setFieldsValue({
                 title: '',
                 content: '',
@@ -532,10 +560,14 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
 
     const saveValues = async ({ title, content, estimatedMinutes, completedTime }: FormData) => {
         // Palette slot edits are part of this editing session: only a save
-        // commits them to the shared label palette.
+        // commits them to the shared palettes.
         if (labelPaletteDraft !== undefined) {
             setLabelColors(labelPaletteDraft);
         }
+        if (boardPaletteDraft !== undefined) {
+            setBoardColorPalette(normalizeBoardColorPalette(boardPaletteDraft));
+        }
+        const savedMark = normalizeCardMark(markDraft);
         const time = minutesToHours(estimatedMinutes);
         // NOTE: no setCardContent here - the preview text is already kept in
         // sync by the textarea onChange / tab switch / link insertion paths,
@@ -548,7 +580,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             // without upsert is a no-op for a not-yet-inserted doc, so firing
             // setEstimatedTime/setLabels concurrently with addCard could lose
             // them after a restart.
-            await props.addCard(_id, listId, title, content);
+            await props.addCard(_id, listId, title, content, savedMark);
             // post-insert updates run after the paint; batch them so the
             // follow-up store writes render once instead of once per dispatch
             unstable_batchedUpdates(() => {
@@ -567,6 +599,7 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
             props.setContent(card._id, content);
             props.setEstimatedTime(card._id, time);
             props.setLabels(card._id, cardLabels);
+            props.setCardMark(card._id, savedMark);
 
             // only touch the DB when the stamp actually changed; an empty
             // picker clears it (undefined removes the field)
@@ -804,6 +837,36 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
         t(ESTIMATE_UNIT_LABEL_KEY[nextEstimateUnit(estimateUnit)])
     );
     const estimateInputLabel = t('kanban.cardEditor.estimatedTimeWithUnit', estimateUnitName);
+    const markEffectiveColor = resolveCardMarkColor(markDraft, tokens.bgElevated);
+    const markPalette = boardPaletteDraft ?? normalizeBoardColorPalette(boardColorPalette);
+    const markTrigger = (
+        <MarkTrigger
+            icon={markDraft.icon}
+            color={markEffectiveColor}
+            labels={{
+                trigger: t('kanban.cardMarks.trigger'),
+                triggerWithIcon: (iconLabel) => t('kanban.cardMarks.triggerWithIcon', iconLabel),
+            }}
+            open={markPanelOpen}
+            onOpenChange={setMarkPanelOpen}
+            renderPanel={(requestClose) => (
+                <BoardMarkPanel
+                    panelLabel={t('kanban.cardMarks.panel')}
+                    icon={markDraft.icon}
+                    color={markDraft.color}
+                    colorStyle={markDraft.colorStyle}
+                    palette={markPalette}
+                    onPaletteChange={setBoardPaletteDraft}
+                    effectiveColor={markEffectiveColor}
+                    surface={tokens.bgElevated}
+                    onIconChange={setMarkIcon}
+                    onColorChange={setMarkColor}
+                    onColorStyleChange={setMarkColorStyle}
+                    onRequestClose={requestClose}
+                />
+            )}
+        />
+    );
 
     return (
         <AppModal
@@ -881,8 +944,9 @@ const _CardInDetail: FC<Props> = React.memo((props: Props) => {
                             },
                         ]}
                     >
-                        <Input
+                        <MarkField
                             ref={titleRef}
+                            leading={markTrigger}
                             placeholder={t('kanban.cardEditor.titlePlaceholder')}
                         />
                     </Form.Item>
@@ -1170,12 +1234,14 @@ interface CardEditorStateProps {
     card?: Card;
     visible: boolean;
     labelColors: Array<string | null>;
+    boardColorPalette: Array<string | null>;
     labelSuggestions: { name: string; color: string }[];
 }
 
 type CardEditorInputs = Pick<RootState['kanban'], 'boards' | 'lists' | 'cards'> & {
     editCard: RootState['kanban']['kanban']['editCard'];
     labelColors: Array<string | null>;
+    boardColorPalette: Array<string | null>;
 };
 
 // The editor walks the whole board to build its label suggestions. Doing that
@@ -1188,7 +1254,7 @@ let lastCardEditorProps: CardEditorStateProps | undefined;
 const mapCardEditorState = (state: RootState): CardEditorStateProps => {
     const { boards, lists, cards, kanban } = state.kanban;
     const { editCard } = kanban;
-    const { labelColors } = state.timer;
+    const { labelColors, boardColorPalette } = state.timer;
 
     if (
         lastCardEditorInputs !== undefined &&
@@ -1197,6 +1263,7 @@ const mapCardEditorState = (state: RootState): CardEditorStateProps => {
         lastCardEditorInputs.cards === cards &&
         lastCardEditorInputs.editCard === editCard &&
         lastCardEditorInputs.labelColors === labelColors &&
+        lastCardEditorInputs.boardColorPalette === boardColorPalette &&
         lastCardEditorProps !== undefined
     ) {
         return lastCardEditorProps;
@@ -1235,19 +1302,23 @@ const mapCardEditorState = (state: RootState): CardEditorStateProps => {
         card: _id === undefined ? undefined : cards[_id],
         visible: isEditing,
         labelColors,
+        boardColorPalette,
         labelSuggestions: suggestions,
     };
 
-    lastCardEditorInputs = { boards, lists, cards, editCard, labelColors };
+    lastCardEditorInputs = { boards, lists, cards, editCard, labelColors, boardColorPalette };
     lastCardEditorProps = result;
     return result;
 };
 
 export const CardInDetail = connect(
     mapCardEditorState,
-    genMapDispatchToProp<CardActionTypes & Pick<TimerActionTypes, 'setLabelColors'>>({
+    genMapDispatchToProp<
+        CardActionTypes & Pick<TimerActionTypes, 'setLabelColors' | 'setBoardColorPalette'>
+    >({
         ...actions,
         setLabelColors: timerActions.setLabelColors,
+        setBoardColorPalette: timerActions.setBoardColorPalette,
         // Close the editor but KEEP `_id`/`listId`: the dialog is force-rendered,
         // so it stays mounted for the whole fade-out and keeps rendering this
         // card. Clearing the id here made `card` undefined in the very first

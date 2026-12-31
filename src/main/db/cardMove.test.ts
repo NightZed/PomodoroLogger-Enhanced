@@ -32,12 +32,18 @@ const board = (over: Partial<KanbanBoard>): KanbanBoard => ({
 
 const list = (id: string, cards: string[]): List => ({ _id: id, title: id, cards });
 
-const card = (id: string, sessionIds: string[], actual: number): Card => ({
+const card = (
+    id: string,
+    sessionIds: string[],
+    actual: number,
+    over: Partial<Card> = {}
+): Card => ({
     _id: id,
     title: id,
     content: '',
     sessionIds,
     spentTimeInHour: { estimated: 0, actual },
+    ...over,
 });
 
 /**
@@ -72,7 +78,7 @@ const seed = async () => {
         list('l4', []),
     ]);
     await repo('cardsDB').insert([
-        card('c1', ['s1'], 1),
+        card('c1', ['s1'], 1, { icon: 'read', color: '#0079bf', colorStyle: 'tint' }),
         card('cs', ['s1', 's2'], 2),
         card('c3', [], 0),
     ]);
@@ -109,6 +115,11 @@ describe('moveCardToBoard', () => {
         const to = await findBoard('b2');
         expect(to.relatedSessions).toStrictEqual(['s1']);
         expect(to.spentHours).toBe(1);
+        expect(await findCard('c1')).toMatchObject({
+            icon: 'read',
+            color: '#0079bf',
+            colorStyle: 'tint',
+        });
     });
 
     it('records the move so an import cannot put the card back', async () => {
@@ -138,6 +149,11 @@ describe('moveCardToBoard', () => {
         await moveCardToBoard({ cardId: 'c1', targetListId: 'l2' });
 
         expect(typeof (await findCard('c1')).completedTime).toBe('number');
+        expect(await findCard('c1')).toMatchObject({
+            icon: 'read',
+            color: '#0079bf',
+            colorStyle: 'tint',
+        });
         // Same board: the session and the board totals stay where they were.
         expect((await findSession('s1')).boardId).toBe('b1');
         expect((await findBoard('b1')).spentHours).toBe(2);

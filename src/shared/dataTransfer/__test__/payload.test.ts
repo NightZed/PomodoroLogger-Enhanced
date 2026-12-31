@@ -86,6 +86,32 @@ describe('export header', () => {
             colorStyle: 'stripe',
         });
     });
+
+    it('keeps card marks across an export/import round trip', () => {
+        const marked: SourceData = {
+            ...emptyData,
+            cards: {
+                c1: {
+                    _id: 'c1',
+                    title: 'Marked card',
+                    content: '',
+                    sessionIds: [],
+                    spentTimeInHour: { estimated: 0, actual: 0 },
+                    icon: 'code',
+                    color: '#eb5a46',
+                    colorStyle: 'tint',
+                },
+            },
+        };
+        const payload = buildExportPayload(marked, date);
+        const { data } = unwrapImportPayload(JSON.parse(JSON.stringify(payload)));
+
+        expect((data as SourceData).cards.c1).toMatchObject({
+            icon: 'code',
+            color: '#eb5a46',
+            colorStyle: 'tint',
+        });
+    });
 });
 
 describe('reading an import file', () => {

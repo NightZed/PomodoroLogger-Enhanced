@@ -70,6 +70,9 @@ const CARD_FIELDS = [
     'labels',
     'createdTime',
     'completedTime',
+    'icon',
+    'color',
+    'colorStyle',
 ] as const;
 
 const BOARD_FIELDS = [

@@ -1,9 +1,11 @@
 import * as React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
 import { CardPicker } from './CardPicker';
 import type { Card, KanbanBoard, List } from './type';
+import { lightTokens } from '../../theme/tokens';
+import { contrastRatio } from '../../../../test/colorContrast';
 
 const list = (id: string, title: string, cards: string[]): List => ({ _id: id, title, cards });
 
@@ -47,11 +49,19 @@ const makeStore = (over: { lists?: any; cards?: any } = {}) =>
         },
     } as any);
 
-const renderPicker = (over: { boardId?: string; lists?: any; cards?: any } = {}) => {
+const renderPicker = (
+    over: { boardId?: string; lists?: any; cards?: any; value?: string } = {}
+) => {
     const onPick = jest.fn();
     render(
         <Provider store={makeStore(over)}>
-            <CardPicker open boardId={over.boardId ?? 'b1'} onPick={onPick} onClose={jest.fn()} />
+            <CardPicker
+                open
+                boardId={over.boardId ?? 'b1'}
+                value={over.value}
+                onPick={onPick}
+                onClose={jest.fn()}
+            />
         </Provider>
     );
     return onPick;
@@ -96,5 +106,128 @@ describe('CardPicker', () => {
 
         expect(screen.getByText(/no cards|还没有卡片/i)).toBeTruthy();
         expect(onPick).not.toHaveBeenCalled();
+    });
+});
+
+describe('CardPicker card marks', () => {
+    afterEach(() => {
+        cleanup();
+        document.body.innerHTML = '';
+    });
+
+    it('shows the icon and style on unselected options, including untitled cards', () => {
+        renderPicker({
+            cards: {
+                c1: {
+                    ...card('c1', 'Marked'),
+                    icon: 'read',
+                    color: '#f2d600',
+                    colorStyle: 'tint',
+                },
+                c2: {
+                    ...card('c2', ''),
+                    icon: 'code',
+                    colorStyle: 'stripe',
+                },
+                c3: card('c3', 'Plain'),
+            },
+        });
+
+        const marked = screen.getByRole('option', { name: 'Marked' }) as HTMLElement;
+        const plain = screen.getByRole('option', { name: 'Plain' }) as HTMLElement;
+        const icon = within(marked).getByRole('img', { hidden: true });
+        expect(getComputedStyle(marked).backgroundColor).not.toBe(
+            getComputedStyle(plain).backgroundColor
+        );
+        expect(
+            contrastRatio(getComputedStyle(marked).backgroundColor, lightTokens.bgElevated)
+        ).toBeGreaterThan(1.1);
+        const shown = getComputedStyle(icon).color;
+        expect(contrastRatio(shown, lightTokens.bgElevated)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(shown, lightTokens.bgElevated)).toBeLessThanOrEqual(7);
+
+        expect(within(plain).queryByRole('img', { hidden: true })).toBeNull();
+
+        const untitled = screen.getByRole('option', { name: /Untitled|无标题/ });
+        const untitledIcon = within(untitled).getByRole('img', { hidden: true });
+        const untitledText = within(untitled).getByText(/Untitled|无标题/);
+        expect(
+            untitledIcon.compareDocumentPosition(untitledText) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+        expect(getComputedStyle(untitled).boxShadow).not.toBe(getComputedStyle(plain).boxShadow);
+    });
+
+    // Regression: a tinted card must keep the selected accent background while
+    // its icon is adapted to that surface.
+    it('keeps the selected accent background and adapts the icon to it', () => {
+        renderPicker({
+            value: 'c1',
+            cards: {
+                c1: {
+                    ...card('c1', 'Marked'),
+                    icon: 'read',
+                    color: '#f2d600',
+                    colorStyle: 'tint',
+                },
+            },
+        });
+
+        const selected = screen.getByRole('option', { name: 'Marked' }) as HTMLElement;
+        const icon = within(selected).getByRole('img', { hidden: true });
+        const selectedBackground = getComputedStyle(selected).backgroundColor;
+        expect(selected.getAttribute('aria-selected')).toBe('true');
+        const shown = getComputedStyle(icon).color;
+        expect(contrastRatio(shown, lightTokens.accent)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(shown, lightTokens.accent)).toBeLessThanOrEqual(7);
+
+        cleanup();
+        renderPicker({
+            cards: {
+                c1: {
+                    ...card('c1', 'Marked'),
+                    icon: 'read',
+                    color: '#f2d600',
+                    colorStyle: 'tint',
+                },
+            },
+        });
+        const unselected = screen.getByRole('option', { name: 'Marked' }) as HTMLElement;
+        expect(selectedBackground).not.toBe(getComputedStyle(unselected).backgroundColor);
+    });
+
+    it('does not paint a saved stripe over the selected accent background', () => {
+        renderPicker({
+            value: 'c1',
+            cards: {
+                c1: { ...card('c1', 'Selected'), colorStyle: 'stripe' },
+                c2: { ...card('c2', 'Other'), colorStyle: 'stripe' },
+            },
+        });
+
+        const selected = screen.getByRole('option', { name: 'Selected' });
+        const other = screen.getByRole('option', { name: 'Other' });
+        expect(getComputedStyle(selected).boxShadow).not.toBe(getComputedStyle(other).boxShadow);
+    });
+
+    it('ignores unknown icons and invalid colour or style', () => {
+        renderPicker({
+            cards: {
+                c1: {
+                    ...card('c1', 'Broken'),
+                    icon: 'nope',
+                    color: 'oops',
+                    colorStyle: 'glow' as any,
+                },
+                c2: card('c2', 'Plain'),
+            },
+        });
+
+        const option = screen.getByRole('option', { name: 'Broken' }) as HTMLElement;
+        const plain = screen.getByRole('option', { name: 'Plain' }) as HTMLElement;
+        expect(within(option).queryByRole('img', { hidden: true })).toBeNull();
+        expect(getComputedStyle(option).backgroundColor).toBe(
+            getComputedStyle(plain).backgroundColor
+        );
+        expect(getComputedStyle(option).boxShadow).toBe(getComputedStyle(plain).boxShadow);
     });
 });

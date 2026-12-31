@@ -237,6 +237,69 @@ describe('Data Merger', () => {
         expect('colorStyle' in cleared).toBe(false);
     });
 
+    it('asks for card marks as conflicts and keeps the selected side', () => {
+        const a = emptyData();
+        a.cards.c = {
+            ...cardWith(),
+            icon: 'read',
+            color: '#f2d600',
+            colorStyle: 'stripe',
+        };
+        const b = emptyData();
+        b.cards.c = {
+            ...cardWith(),
+            icon: 'code',
+            color: '#eb5a46',
+            colorStyle: 'tint',
+        };
+
+        const preview = previewMerge(a, b);
+        expect(preview.conflicts.map((conflict) => conflict.id).sort()).toEqual([
+            'card-field:c:color',
+            'card-field:c:colorStyle',
+            'card-field:c:icon',
+        ]);
+
+        const imported = mergeWithChoices(a, b, decision(preview.conflicts, 'import')).merged.cards
+            .c;
+        expect({
+            icon: imported.icon,
+            color: imported.color,
+            colorStyle: imported.colorStyle,
+        }).toEqual({ icon: 'code', color: '#eb5a46', colorStyle: 'tint' });
+
+        const local = mergeWithChoices(a, b, decision(preview.conflicts, 'local')).merged.cards.c;
+        expect({
+            icon: local.icon,
+            color: local.color,
+            colorStyle: local.colorStyle,
+        }).toEqual({ icon: 'read', color: '#f2d600', colorStyle: 'stripe' });
+    });
+
+    it('can clear a card mark by choosing the side that has none', () => {
+        const marked = emptyData();
+        marked.cards.c = {
+            ...cardWith(),
+            icon: 'read',
+            color: '#f2d600',
+            colorStyle: 'tint',
+        };
+        const plain = emptyData();
+        plain.cards.c = cardWith();
+
+        const preview = previewMerge(marked, plain);
+        expect(preview.conflicts.map((conflict) => conflict.id).sort()).toEqual([
+            'card-field:c:color',
+            'card-field:c:colorStyle',
+            'card-field:c:icon',
+        ]);
+        const cleared = mergeWithChoices(marked, plain, decision(preview.conflicts, 'import'))
+            .merged.cards.c;
+        expect('icon' in cleared).toBe(false);
+        expect('color' in cleared).toBe(false);
+        expect('colorStyle' in cleared).toBe(false);
+    });
+
     // Regression: the old merger re-homed cards from move records and reported
     // them as repaired; merges must leave local-only cards where they are.
     it('does not auto-rehome cards from move rows anymore', () => {
@@ -246,6 +309,9 @@ describe('Data Merger', () => {
             content: '',
             sessionIds: [],
             spentTimeInHour: { estimated: 0, actual: 0 },
+            icon: 'read',
+            color: '#0079bf',
+            colorStyle: 'border',
         };
         const base: SourceData = {
             boards: {
@@ -268,5 +334,10 @@ describe('Data Merger', () => {
         const kept = mergeWithChoices(base, other, {});
         expect(kept.rehomed).toEqual([]);
         expect(kept.merged.lists.l1.cards).toEqual(['c']);
+        expect(kept.merged.cards.c).toMatchObject({
+            icon: 'read',
+            color: '#0079bf',
+            colorStyle: 'border',
+        });
     });
 });

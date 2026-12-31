@@ -289,6 +289,9 @@ export const zh: CatalogShape<typeof en> = {
             styleStripe: '左侧色条',
             styleTint: '淡色底',
             styleBorder: '淡色边框',
+            iconSections: {
+                general: '通用',
+            },
             icons: {
                 read: '阅读',
                 idea: '想法',
@@ -315,6 +318,11 @@ export const zh: CatalogShape<typeof en> = {
                 photo: '摄影',
                 mood: '心情',
             },
+        },
+        cardMarks: {
+            trigger: '卡片标识',
+            triggerWithIcon: (icon: string): string => `卡片标识 · ${icon}`,
+            panel: '卡片标识',
         },
         boardEditor: {
             createTitle: '新建看板',

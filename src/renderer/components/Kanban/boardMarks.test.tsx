@@ -1,5 +1,9 @@
+import * as React from 'react';
+import { render, screen, within } from '@testing-library/react';
+import { BoardIconGrid } from './BoardMarkPanel';
 import {
     BOARD_ICON_OPTIONS,
+    BOARD_ICON_SECTIONS,
     boardMarkSurfaceStyle,
     getBoardIconOption,
     normalizeBoardColor,
@@ -15,6 +19,72 @@ describe('board marks palette', () => {
         expect(new Set(BOARD_ICON_OPTIONS.map((option) => option.labelKey)).size).toBe(24);
         expect(getBoardIconOption('read')).toBeDefined();
         expect(getBoardIconOption('unknown-key')).toBeUndefined();
+    });
+
+    it('files every built-in icon under the general section', () => {
+        expect(BOARD_ICON_SECTIONS.map((section) => section.key)).toEqual(['general']);
+        expect(new Set(BOARD_ICON_OPTIONS.map((option) => option.section))).toEqual(
+            new Set(['general'])
+        );
+    });
+
+    it('renders the flat icon grid without a section heading while only one section exists', () => {
+        render(<BoardIconGrid selected={undefined} onSelect={jest.fn()} />);
+
+        expect(screen.getByRole('button', { name: 'Reading' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'No icon' })).toBeTruthy();
+        expect(screen.queryByText('General')).toBeNull();
+    });
+
+    it('groups icons by section once a second section is added', () => {
+        const readIcon = getBoardIconOption('read')!.Icon;
+        const focusIcon = getBoardIconOption('focus')!.Icon;
+        const options = [
+            {
+                key: 'read',
+                labelKey: 'kanban.boardMarks.icons.read' as const,
+                section: 'general',
+                Icon: readIcon,
+            },
+            {
+                key: 'spark',
+                labelKey: 'kanban.boardMarks.icons.focus' as const,
+                section: 'importance',
+                Icon: focusIcon,
+            },
+        ];
+        const sections = [
+            { key: 'general', labelKey: 'kanban.boardMarks.iconSections.general' },
+            { key: 'importance', labelKey: 'kanban.boardMarks.icons.focus' },
+        ] as const;
+
+        render(
+            <BoardIconGrid
+                selected={undefined}
+                onSelect={jest.fn()}
+                options={[
+                    ...options,
+                    {
+                        key: 'ghost',
+                        labelKey: 'kanban.boardMarks.icons.mood' as const,
+                        section: 'unknown',
+                        Icon: readIcon,
+                    },
+                ]}
+                sections={sections}
+            />
+        );
+
+        const general = screen.getByRole('group', { name: 'General' });
+        const importance = screen.getByRole('group', { name: 'Focus' });
+        expect(
+            screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))
+        ).toEqual(['General', 'Focus']);
+        expect(within(general).getByRole('button', { name: 'Reading' })).toBeTruthy();
+        expect(within(general).queryByRole('button', { name: 'Focus' })).toBeNull();
+        expect(within(importance).getByRole('button', { name: 'Focus' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Mood' })).toBeNull();
+        expect(screen.getAllByRole('button', { name: 'No icon' })).toHaveLength(1);
     });
 
     it('accepts only opaque six-digit hex colors and known styles', () => {

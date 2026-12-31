@@ -41,10 +41,24 @@ export const BOARD_STRIPE_WIDTH = 5;
 /** Width of the tinted border in pixels. */
 export const BOARD_BORDER_WIDTH = 1.5;
 
+export interface BoardIconSection {
+    key: string;
+    labelKey: PlainMessageKey;
+}
+
+/** Ordered icon sections; future sections append here without touching stored keys. */
+export const BOARD_ICON_SECTIONS: readonly BoardIconSection[] = [
+    { key: 'general', labelKey: 'kanban.boardMarks.iconSections.general' },
+];
+
 export interface BoardIconOption {
     key: string;
     labelKey: PlainMessageKey;
     Icon: React.ComponentType<{ style?: React.CSSProperties; 'aria-label'?: string }>;
+    /** Section the icon belongs to; sections render in BOARD_ICON_SECTIONS order. */
+    section: string;
+    /** Optional default colour for card marks when no manual colour is picked. */
+    defaultColor?: string;
 }
 
 /**
@@ -52,30 +66,150 @@ export interface BoardIconOption {
  * swaps never migrate existing data. Labels live in the i18n catalogs.
  */
 export const BOARD_ICON_OPTIONS: readonly BoardIconOption[] = [
-    { key: 'read', labelKey: 'kanban.boardMarks.icons.read', Icon: ReadOutlined },
-    { key: 'idea', labelKey: 'kanban.boardMarks.icons.idea', Icon: BulbOutlined },
-    { key: 'code', labelKey: 'kanban.boardMarks.icons.code', Icon: CodeOutlined },
-    { key: 'work', labelKey: 'kanban.boardMarks.icons.work', Icon: LaptopOutlined },
-    { key: 'life', labelKey: 'kanban.boardMarks.icons.life', Icon: HomeOutlined },
-    { key: 'health', labelKey: 'kanban.boardMarks.icons.health', Icon: HeartOutlined },
-    { key: 'focus', labelKey: 'kanban.boardMarks.icons.focus', Icon: StarOutlined },
-    { key: 'goal', labelKey: 'kanban.boardMarks.icons.goal', Icon: FlagOutlined },
-    { key: 'project', labelKey: 'kanban.boardMarks.icons.project', Icon: ProjectOutlined },
-    { key: 'achievement', labelKey: 'kanban.boardMarks.icons.achievement', Icon: TrophyOutlined },
-    { key: 'rest', labelKey: 'kanban.boardMarks.icons.rest', Icon: CoffeeOutlined },
-    { key: 'gift', labelKey: 'kanban.boardMarks.icons.gift', Icon: GiftOutlined },
-    { key: 'team', labelKey: 'kanban.boardMarks.icons.team', Icon: TeamOutlined },
-    { key: 'shopping', labelKey: 'kanban.boardMarks.icons.shopping', Icon: ShoppingOutlined },
-    { key: 'study', labelKey: 'kanban.boardMarks.icons.study', Icon: BookOutlined },
-    { key: 'research', labelKey: 'kanban.boardMarks.icons.research', Icon: ExperimentOutlined },
-    { key: 'tool', labelKey: 'kanban.boardMarks.icons.tool', Icon: ToolOutlined },
-    { key: 'writing', labelKey: 'kanban.boardMarks.icons.writing', Icon: EditOutlined },
-    { key: 'schedule', labelKey: 'kanban.boardMarks.icons.schedule', Icon: CalendarOutlined },
-    { key: 'finance', labelKey: 'kanban.boardMarks.icons.finance', Icon: DollarOutlined },
-    { key: 'travel', labelKey: 'kanban.boardMarks.icons.travel', Icon: CarOutlined },
-    { key: 'music', labelKey: 'kanban.boardMarks.icons.music', Icon: CustomerServiceOutlined },
-    { key: 'photo', labelKey: 'kanban.boardMarks.icons.photo', Icon: CameraOutlined },
-    { key: 'mood', labelKey: 'kanban.boardMarks.icons.mood', Icon: SmileOutlined },
+    {
+        key: 'read',
+        labelKey: 'kanban.boardMarks.icons.read',
+        Icon: ReadOutlined,
+        section: 'general',
+    },
+    {
+        key: 'idea',
+        labelKey: 'kanban.boardMarks.icons.idea',
+        Icon: BulbOutlined,
+        section: 'general',
+    },
+    {
+        key: 'code',
+        labelKey: 'kanban.boardMarks.icons.code',
+        Icon: CodeOutlined,
+        section: 'general',
+    },
+    {
+        key: 'work',
+        labelKey: 'kanban.boardMarks.icons.work',
+        Icon: LaptopOutlined,
+        section: 'general',
+    },
+    {
+        key: 'life',
+        labelKey: 'kanban.boardMarks.icons.life',
+        Icon: HomeOutlined,
+        section: 'general',
+    },
+    {
+        key: 'health',
+        labelKey: 'kanban.boardMarks.icons.health',
+        Icon: HeartOutlined,
+        section: 'general',
+    },
+    {
+        key: 'focus',
+        labelKey: 'kanban.boardMarks.icons.focus',
+        Icon: StarOutlined,
+        section: 'general',
+    },
+    {
+        key: 'goal',
+        labelKey: 'kanban.boardMarks.icons.goal',
+        Icon: FlagOutlined,
+        section: 'general',
+    },
+    {
+        key: 'project',
+        labelKey: 'kanban.boardMarks.icons.project',
+        Icon: ProjectOutlined,
+        section: 'general',
+    },
+    {
+        key: 'achievement',
+        labelKey: 'kanban.boardMarks.icons.achievement',
+        Icon: TrophyOutlined,
+        section: 'general',
+    },
+    {
+        key: 'rest',
+        labelKey: 'kanban.boardMarks.icons.rest',
+        Icon: CoffeeOutlined,
+        section: 'general',
+    },
+    {
+        key: 'gift',
+        labelKey: 'kanban.boardMarks.icons.gift',
+        Icon: GiftOutlined,
+        section: 'general',
+    },
+    {
+        key: 'team',
+        labelKey: 'kanban.boardMarks.icons.team',
+        Icon: TeamOutlined,
+        section: 'general',
+    },
+    {
+        key: 'shopping',
+        labelKey: 'kanban.boardMarks.icons.shopping',
+        Icon: ShoppingOutlined,
+        section: 'general',
+    },
+    {
+        key: 'study',
+        labelKey: 'kanban.boardMarks.icons.study',
+        Icon: BookOutlined,
+        section: 'general',
+    },
+    {
+        key: 'research',
+        labelKey: 'kanban.boardMarks.icons.research',
+        Icon: ExperimentOutlined,
+        section: 'general',
+    },
+    {
+        key: 'tool',
+        labelKey: 'kanban.boardMarks.icons.tool',
+        Icon: ToolOutlined,
+        section: 'general',
+    },
+    {
+        key: 'writing',
+        labelKey: 'kanban.boardMarks.icons.writing',
+        Icon: EditOutlined,
+        section: 'general',
+    },
+    {
+        key: 'schedule',
+        labelKey: 'kanban.boardMarks.icons.schedule',
+        Icon: CalendarOutlined,
+        section: 'general',
+    },
+    {
+        key: 'finance',
+        labelKey: 'kanban.boardMarks.icons.finance',
+        Icon: DollarOutlined,
+        section: 'general',
+    },
+    {
+        key: 'travel',
+        labelKey: 'kanban.boardMarks.icons.travel',
+        Icon: CarOutlined,
+        section: 'general',
+    },
+    {
+        key: 'music',
+        labelKey: 'kanban.boardMarks.icons.music',
+        Icon: CustomerServiceOutlined,
+        section: 'general',
+    },
+    {
+        key: 'photo',
+        labelKey: 'kanban.boardMarks.icons.photo',
+        Icon: CameraOutlined,
+        section: 'general',
+    },
+    {
+        key: 'mood',
+        labelKey: 'kanban.boardMarks.icons.mood',
+        Icon: SmileOutlined,
+        section: 'general',
+    },
 ];
 
 const BOARD_ICON_BY_KEY = new Map(BOARD_ICON_OPTIONS.map((option) => [option.key, option]));
@@ -88,6 +222,13 @@ export const normalizeBoardColor = (value: unknown): string | undefined =>
     isManualBoardColor(value) ? value.toLowerCase() : undefined;
 
 export const BOARD_COLOR_STYLES: readonly BoardColorStyle[] = ['stripe', 'tint', 'border'];
+
+/** i18n label of each style, shared by the style picker and the merge dialog previews. */
+export const BOARD_COLOR_STYLE_LABEL_KEYS: { [style in BoardColorStyle]: PlainMessageKey } = {
+    stripe: 'kanban.boardMarks.styleStripe',
+    tint: 'kanban.boardMarks.styleTint',
+    border: 'kanban.boardMarks.styleBorder',
+};
 
 export const isValidBoardColorStyle = (value: unknown): value is BoardColorStyle =>
     value === 'stripe' || value === 'tint' || value === 'border';

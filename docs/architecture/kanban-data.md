@@ -94,7 +94,7 @@ UI 是两步（选看板 → 选列表）共用一个 `AppModal`（`BoardListPic
 - 整体实体：本地独有的保留、不删除；仅导入侧独有的按看板/列表/卡片/番茄四组默认并入；有冲突打开弹窗时用户可整组跳过（卡片跳过会从列表移除，列表跳过会从看板移除，番茄跳过不让新卡片引用）；无冲突时不弹窗，全部按默认并入。
 - 两边都有的实体，所有可见差异都是冲突，由用户逐项选本地或导入侧：
     - 卡片位置（含未放入列表）；
-    - 卡片字段 `title` / `content` / `estimated` / `labels` / `createdTime` / `completedTime`；
+    - 卡片字段 `title` / `content` / `estimated` / `labels` / `createdTime` / `completedTime` / `icon` / `color` / `colorStyle`；
     - 番茄挂卡归属（含一边未挂卡）；
     - 已有番茄除 `_id` / `boardId` 外的字段；
     - 未挂卡番茄的 `boardId`；
@@ -104,7 +104,7 @@ UI 是两步（选看板 → 选列表）共用一个 `AppModal`（`BoardListPic
 - 合并结果中一个番茄最多归属一张卡（新合并产生的引用按用户选择唯一归属）；卡片 `spentTimeInHour.actual` 按最终 `sessionIds` 与合并后会话记录重新求和。
 - 跨看板移动卡片（或用户在位置冲突中选择了另一看板的列表）后，卡片上仍存在的会话 `boardId` 跟随卡片最终所在看板；最后 `setBoardInfo` 按最终会话记录重算每个看板的 `spentHours` / `relatedSessions`。
 - `move` 行按 `cardId + fromListId + toListId + time` 整行去重取并集，按时间升序（同时刻用固定字典序），不再做链式丢弃；不再自动产生 `rehomed`（保留字段为兼容报告显示）。
-- 渲染层冲突弹窗按类别显示，每条冲突提供本地/导入文件单选与类别批量按钮；未决定完所有必选冲突前确认按钮禁用，取消调用 `CancelMergeData` 且不改数据。
+- 渲染层冲突弹窗按类别显示，每条冲突提供本地/导入文件单选与类别批量按钮；未决定完所有必选冲突前确认按钮禁用，取消调用 `CancelMergeData` 且不改数据。冲突弹窗对看板与卡片的 `icon` / `color` / `colorStyle` 值显示对应图标、色块或样式预览并保留可读文字，空值显示「（无）」，非法值回退原文字；单选项的可访问名称包含这些字段的实际值。
 
 ## 按天管理、未挂卡面板与选择器
 

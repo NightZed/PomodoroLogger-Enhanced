@@ -30,12 +30,13 @@ const board = (id: string, lists: string[]): KanbanBoard => ({
 
 const list = (id: string, cards: string[]): List => ({ _id: id, title: id, cards });
 
-const card = (id: string, sessionIds: string[], actual = 0): Card => ({
+const card = (id: string, sessionIds: string[], actual = 0, over: Partial<Card> = {}): Card => ({
     _id: id,
     title: id,
     content: '',
     sessionIds,
     spentTimeInHour: { estimated: 0, actual },
+    ...over,
 });
 
 /**
@@ -48,7 +49,11 @@ const seed = async () => {
     await repo('kanbanDB').insert([board('b1', ['l1', 'goneList'])]);
     await repo('listsDB').insert([list('l1', ['c1', 'goneCard', 'c1']), list('l2', ['c2', 'c3'])]);
     await repo('cardsDB').insert([
-        card('c1', ['s1', 'goneSession', 's1'], 2),
+        card('c1', ['s1', 'goneSession', 's1'], 2, {
+            icon: 'read',
+            color: '#0079bf',
+            colorStyle: 'border',
+        }),
         card('c2', ['s1'], 1),
         card('c3', [], 0),
         card('c4', [], 0.5),
@@ -139,7 +144,12 @@ describe('data check', () => {
         expect((await allLists()).map((row) => row._id)).toStrictEqual(['l1']);
         expect((await allLists())[0].cards).toStrictEqual(['c1']);
         expect((await repo('kanbanDB').find({ _id: 'b1' }))[0].lists).toStrictEqual(['l1']);
-        expect((await repo('cardsDB').find({ _id: 'c1' }))[0].sessionIds).toStrictEqual(['s1']);
+        expect((await repo('cardsDB').find({ _id: 'c1' }))[0]).toMatchObject({
+            sessionIds: ['s1'],
+            icon: 'read',
+            color: '#0079bf',
+            colorStyle: 'border',
+        });
         expect((await allMoves()).map((row) => row.time)).toStrictEqual([1]);
     });
 

@@ -8,6 +8,9 @@ import { DAY_EDITOR_WIDTH, DIALOG_BODY_MAX_HEIGHT } from '../dialogLayout';
 import type { RootState } from '../../reducers';
 import { LAYER } from '../layers';
 import { Hint } from '../../../components/common/Hint/Hint';
+import { useCardTheme } from './Card/labelPaletteContext';
+import { BoardMarkIcon } from './boardMarks';
+import { resolveCardMark } from './cardMark';
 
 export interface CardPickerProps {
     open: boolean;
@@ -85,15 +88,15 @@ const ColumnBody = styled.div`
     padding-right: 4px;
 `;
 
-const CardOption = styled.button<{ $selected: boolean }>`
+const CardOption = styled.button<{ $selected: boolean; $tint?: string }>`
     display: block;
     flex: none;
     width: 100%;
     padding: 6px 8px;
     border-radius: 4px;
     border: 1px solid ${({ $selected }) => ($selected ? 'transparent' : 'var(--pl-border)')};
-    background-color: ${({ $selected }) =>
-        $selected ? 'var(--pl-accent)' : 'var(--pl-bg-elevated)'};
+    background-color: ${({ $selected, $tint }) =>
+        $selected ? 'var(--pl-accent)' : ($tint ?? 'var(--pl-bg-elevated)')};
     color: ${({ $selected }) => ($selected ? 'var(--pl-on-accent)' : 'var(--pl-text)')};
     font-size: 13px;
     line-height: 1.4;
@@ -104,8 +107,24 @@ const CardOption = styled.button<{ $selected: boolean }>`
     text-overflow: ellipsis;
 
     &:hover {
-        background-color: ${({ $selected }) => ($selected ? 'var(--pl-accent)' : 'var(--pl-bg-hover)')};
+        background-color: ${({ $selected }) =>
+            $selected ? 'var(--pl-accent)' : 'var(--pl-bg-hover)'};
     }
+`;
+
+const CardOptionContent = styled.span`
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+`;
+
+const CardOptionName = styled.span`
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 `;
 
 const EmptyBody = styled.div`
@@ -127,6 +146,7 @@ const FooterRow = styled.div`
 
 const CardPickerInner = (props: Props) => {
     const { t } = useI18n();
+    const { surface, accent } = useCardTheme();
     const board = props.boardId === undefined ? undefined : props.boards[props.boardId];
 
     // The picker mirrors the board: one column per list, in board order. A list
@@ -171,19 +191,48 @@ const CardPickerInner = (props: Props) => {
                             <Column key={column.list._id}>
                                 <ColumnTitle>{column.list.title}</ColumnTitle>
                                 <ColumnBody role="listbox" aria-label={column.list.title}>
-                                    {column.cards.map((card) => (
-                                        <Hint key={card._id} kind="live" label={card.title}>
-                                            <CardOption
-                                                type="button"
-                                                role="option"
-                                                aria-selected={card._id === props.value}
-                                                $selected={card._id === props.value}
-                                                onClick={() => props.onPick(card._id)}
-                                            >
-                                                {card.title || t('kanban.cardPicker.untitled')}
-                                            </CardOption>
-                                        </Hint>
-                                    ))}
+                                    {column.cards.map((card) => {
+                                        const selected = card._id === props.value;
+                                        const mark = resolveCardMark(
+                                            card,
+                                            selected ? accent : surface
+                                        );
+                                        const optionStyle =
+                                            selected || mark.style === 'tint'
+                                                ? {}
+                                                : mark.surfaceStyle;
+                                        const optionTint =
+                                            !selected && mark.style === 'tint'
+                                                ? mark.visual.tintBackground
+                                                : undefined;
+                                        return (
+                                            <Hint key={card._id} kind="live" label={card.title}>
+                                                <CardOption
+                                                    type="button"
+                                                    role="option"
+                                                    aria-selected={selected}
+                                                    $selected={selected}
+                                                    $tint={optionTint}
+                                                    style={optionStyle}
+                                                    onClick={() => props.onPick(card._id)}
+                                                >
+                                                    <CardOptionContent>
+                                                        {card.icon ? (
+                                                            <BoardMarkIcon
+                                                                icon={card.icon}
+                                                                color={mark.visual.iconColor}
+                                                                size={15}
+                                                            />
+                                                        ) : undefined}
+                                                        <CardOptionName>
+                                                            {card.title ||
+                                                                t('kanban.cardPicker.untitled')}
+                                                        </CardOptionName>
+                                                    </CardOptionContent>
+                                                </CardOption>
+                                            </Hint>
+                                        );
+                                    })}
                                 </ColumnBody>
                             </Column>
                         ))}

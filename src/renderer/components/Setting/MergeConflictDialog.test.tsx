@@ -166,6 +166,155 @@ describe('MergeConflictDialog', () => {
         expect(screen.getByRole('radio', { name: 'Work: Write spec · Title: Local' })).toBeTruthy();
     });
 
+    it('shows icon, color and style previews for board and card mark conflicts', () => {
+        render(
+            <MergeConflictDialog
+                open
+                token="tok"
+                preview={{
+                    conflicts: [
+                        {
+                            id: 'board-field:b:icon',
+                            kind: 'board-field',
+                            entityId: 'b',
+                            label: 'Board',
+                            board: 'Board',
+                            field: 'icon',
+                            local: 'read',
+                            import: '',
+                        },
+                        {
+                            id: 'card-field:c:color',
+                            kind: 'card-field',
+                            entityId: 'c',
+                            label: 'Card',
+                            board: 'Work',
+                            field: 'color',
+                            local: '#f2d600',
+                            import: '#0079bf',
+                        },
+                        {
+                            id: 'card-field:c:colorStyle',
+                            kind: 'card-field',
+                            entityId: 'c',
+                            label: 'Card',
+                            board: 'Work',
+                            field: 'colorStyle',
+                            local: 'stripe',
+                            import: 'tint',
+                        },
+                    ],
+                    optional: [],
+                }}
+                onCancel={jest.fn()}
+                onConfirm={jest.fn()}
+            />
+        );
+
+        expect(screen.getByRole('radio', { name: 'Board: Icon: Local: Reading' })).toBeTruthy();
+        expect(screen.getByText('Reading')).toBeTruthy();
+        expect(screen.getByTitle('Reading')).toBeTruthy();
+        expect(
+            screen.getByRole('radio', { name: 'Board: Icon: Imported file: (none)' })
+        ).toBeTruthy();
+        expect(screen.getByText('(none)')).toBeTruthy();
+        expect(screen.queryByTitle('(none)')).toBeNull();
+
+        expect(
+            screen.getByRole('radio', { name: 'Work: Card · Color: Local: #f2d600' })
+        ).toBeTruthy();
+        expect(
+            screen.getByRole('radio', {
+                name: 'Work: Card · Color: Imported file: #0079bf',
+            })
+        ).toBeTruthy();
+        const localSwatch = screen.getByTitle('#f2d600');
+        const importSwatch = screen.getByTitle('#0079bf');
+        expect(getComputedStyle(localSwatch).backgroundColor).toBe('rgb(242, 214, 0)');
+        expect(getComputedStyle(importSwatch).backgroundColor).toBe('rgb(0, 121, 191)');
+
+        expect(
+            screen.getByRole('radio', {
+                name: 'Work: Card · Color style: Local: Left stripe',
+            })
+        ).toBeTruthy();
+        expect(
+            screen.getByRole('radio', {
+                name: 'Work: Card · Color style: Imported file: Tint background',
+            })
+        ).toBeTruthy();
+        expect(screen.getByTitle('Left stripe')).toBeTruthy();
+        expect(screen.getByTitle('Tint background')).toBeTruthy();
+        expect(screen.getByText('Tint background')).toBeTruthy();
+    });
+
+    it('falls back to plain text for unrecognised mark values', () => {
+        render(
+            <MergeConflictDialog
+                open
+                token="tok"
+                preview={{
+                    conflicts: [
+                        {
+                            id: 'card-field:c:icon',
+                            kind: 'card-field',
+                            entityId: 'c',
+                            label: 'Card',
+                            field: 'icon',
+                            local: 'not-a-real-icon',
+                            import: '',
+                        },
+                        {
+                            id: 'card-field:c:color',
+                            kind: 'card-field',
+                            entityId: 'c',
+                            label: 'Card',
+                            field: 'color',
+                            local: 'rgb(1, 2, 3)',
+                            import: '#0079bf',
+                        },
+                        {
+                            id: 'card-field:c:colorStyle',
+                            kind: 'card-field',
+                            entityId: 'c',
+                            label: 'Card',
+                            field: 'colorStyle',
+                            local: 'weird',
+                            import: 'stripe',
+                        },
+                    ],
+                    optional: [],
+                }}
+                onCancel={jest.fn()}
+                onConfirm={jest.fn()}
+            />
+        );
+
+        expect(
+            screen.getByRole('radio', { name: 'Card · Icon: Local: not-a-real-icon' })
+        ).toBeTruthy();
+        expect(screen.getByText('not-a-real-icon')).toBeTruthy();
+        expect(screen.queryByTitle('not-a-real-icon')).toBeNull();
+
+        expect(
+            screen.getByRole('radio', { name: 'Card · Color: Local: rgb(1, 2, 3)' })
+        ).toBeTruthy();
+        expect(screen.getByText('rgb(1, 2, 3)')).toBeTruthy();
+        expect(screen.queryByTitle('rgb(1, 2, 3)')).toBeNull();
+
+        expect(
+            screen.getByRole('radio', { name: 'Card · Color style: Local: weird' })
+        ).toBeTruthy();
+        expect(screen.getByText('weird')).toBeTruthy();
+        expect(screen.queryByTitle('weird')).toBeNull();
+        expect(
+            screen.getByRole('radio', {
+                name: 'Card · Color style: Imported file: Left stripe',
+            })
+        ).toBeTruthy();
+        expect(screen.getByTitle('Left stripe')).toBeTruthy();
+    });
+
     it('shows the empty placeholder for a missing side and lets the user cancel', () => {
         const onCancel = jest.fn();
         const onConfirm = jest.fn();

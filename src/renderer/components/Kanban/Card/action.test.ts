@@ -239,4 +239,182 @@ describe("Cards' actions", () => {
         // the key must be dropped, not left behind as an undefined value
         expect('completedTime' in state[_id]).toBe(false);
     });
+
+    it('sets, clears and normalizes a card mark', async () => {
+        const _id = uid();
+        const _d = jest.fn();
+        const dispatch = jest.fn();
+        await actions.addCard(_id, '', 'abc')(_d);
+
+        await actions.setCardMark(_id, {
+            icon: 'read',
+            color: '#F2D600',
+            colorStyle: 'tint',
+        })(dispatch);
+        expect(dispatch.mock.calls[0][0]).toStrictEqual({
+            type: '[Card]SET_MARK',
+            payload: {
+                _id,
+                mark: { icon: 'read', color: '#f2d600', colorStyle: 'tint' },
+            },
+        });
+        let card = await db.findOne({ _id });
+        expect(card).toMatchObject({ icon: 'read', color: '#f2d600', colorStyle: 'tint' });
+
+        await actions.setCardMark(_id, { icon: 'read', colorStyle: 'tint' })(dispatch);
+        card = await db.findOne({ _id });
+        expect(card.icon).toBe('read');
+        expect(card).not.toHaveProperty('color');
+        expect(card.colorStyle).toBe('tint');
+
+        await actions.setCardMark(_id, { icon: 'read', color: '#f2d600' })(dispatch);
+        card = await db.findOne({ _id });
+        expect(card.icon).toBe('read');
+        expect(card.color).toBe('#f2d600');
+        expect(card).not.toHaveProperty('colorStyle');
+
+        await actions.setCardMark(_id, { color: '#f2d600', colorStyle: 'tint' })(dispatch);
+        card = await db.findOne({ _id });
+        expect(card).not.toHaveProperty('icon');
+        expect(card.color).toBe('#f2d600');
+        expect(card.colorStyle).toBe('tint');
+
+        await actions.setCardMark(_id, {
+            icon: 'not-an-icon',
+            color: '#f2d600',
+            colorStyle: 'tint',
+        } as any)(dispatch);
+        card = await db.findOne({ _id });
+        expect(card).not.toHaveProperty('icon');
+        expect(card.color).toBe('#f2d600');
+        expect(card.colorStyle).toBe('tint');
+
+        await actions.setCardMark(_id, {
+            icon: 'read',
+            color: '#abc',
+            colorStyle: 'none' as any,
+        })(dispatch);
+        card = await db.findOne({ _id });
+        expect(card.icon).toBe('read');
+        expect(card).not.toHaveProperty('color');
+        expect(card).not.toHaveProperty('colorStyle');
+
+        await actions.setCardMark(_id, {})(dispatch);
+        card = await db.findOne({ _id });
+        expect(card).not.toHaveProperty('icon');
+        expect(card).not.toHaveProperty('color');
+        expect(card).not.toHaveProperty('colorStyle');
+    });
+
+    it('adds a card with a valid mark and drops invalid mark values independently', async () => {
+        const _id = uid();
+        const _d = jest.fn();
+        await actions.addCard(_id, '', 'abc', '', {
+            icon: 'read',
+            color: '#61BD4F',
+            colorStyle: 'stripe',
+        })(_d);
+        const card = await db.findOne({ _id });
+        expect(card).toMatchObject({ icon: 'read', color: '#61bd4f', colorStyle: 'stripe' });
+
+        const colorOnlyId = uid();
+        await actions.addCard(colorOnlyId, '', 'def', '', {
+            color: '#61BD4F',
+            colorStyle: 'tint',
+        })(_d);
+        const colorOnly = await db.findOne({ _id: colorOnlyId });
+        expect(colorOnly).not.toHaveProperty('icon');
+        expect(colorOnly).toMatchObject({ color: '#61bd4f', colorStyle: 'tint' });
+
+        const invalidId = uid();
+        await actions.addCard(invalidId, '', 'ghi', '', {
+            icon: 'not-an-icon',
+            color: '#zzzzzz',
+            colorStyle: 'glow' as any,
+        })(_d);
+        const invalid = await db.findOne({ _id: invalidId });
+        expect(invalid).not.toHaveProperty('icon');
+        expect(invalid).not.toHaveProperty('color');
+        expect(invalid).not.toHaveProperty('colorStyle');
+
+        const mixedId = uid();
+        await actions.addCard(mixedId, '', 'jkl', '', {
+            icon: 'not-an-icon',
+            color: '#61BD4F',
+            colorStyle: 'tint',
+        })(_d);
+        // Regression: an unknown icon must not discard the valid colour/style.
+        const mixed = await db.findOne({ _id: mixedId });
+        expect(mixed).not.toHaveProperty('icon');
+        expect(mixed).toMatchObject({ color: '#61bd4f', colorStyle: 'tint' });
+    });
+
+    it('keeps the card state in sync when the mark changes or clears', async () => {
+        const _id = uid();
+        let state: CardsState = {};
+        // @ts-ignore
+        const dispatch: Dispatch = (action: any) => {
+            state = cardReducer(state, action);
+        };
+
+        await actions.addCard(_id, 'list', '0')(dispatch);
+        await actions.setCardMark(_id, {
+            icon: 'code',
+            color: '#61bd4f',
+            colorStyle: 'border',
+        })(dispatch);
+        expect(state[_id]).toMatchObject({
+            icon: 'code',
+            color: '#61bd4f',
+            colorStyle: 'border',
+        });
+
+        await actions.setCardMark(_id, { color: '#61bd4f', colorStyle: 'border' })(dispatch);
+        expect('icon' in state[_id]).toBe(false);
+        expect(state[_id].color).toBe('#61bd4f');
+        expect(state[_id].colorStyle).toBe('border');
+
+        await actions.setCardMark(_id, { icon: 'code' })(dispatch);
+        expect(state[_id].icon).toBe('code');
+        expect('color' in state[_id]).toBe(false);
+        expect('colorStyle' in state[_id]).toBe(false);
+
+        await actions.setCardMark(_id, {})(dispatch);
+        expect('icon' in state[_id]).toBe(false);
+    });
+
+    it('degrades invalid stored marks when loading cards without cleaning the database', async () => {
+        await db.insert({
+            _id: 'bad',
+            title: 'bad',
+            content: '',
+            sessionIds: [],
+            spentTimeInHour: { estimated: 0, actual: 0 },
+            icon: 'not-an-icon',
+            color: '#f2d600',
+            colorStyle: 'tint',
+        } as any);
+        await db.insert({
+            _id: 'partial',
+            title: 'partial',
+            content: '',
+            sessionIds: [],
+            spentTimeInHour: { estimated: 0, actual: 0 },
+            icon: 'read',
+            color: 'not-a-color',
+            colorStyle: 'glow',
+        } as any);
+
+        const dispatch = jest.fn();
+        await actions.fetchCards()(dispatch);
+        const loaded = dispatch.mock.calls[0][0].payload;
+        // Regression: loading used to drop the whole mark when the icon was invalid.
+        expect(loaded.bad).not.toHaveProperty('icon');
+        expect(loaded.bad).toMatchObject({ color: '#f2d600', colorStyle: 'tint' });
+        expect(loaded.partial).toMatchObject({ icon: 'read' });
+        expect(loaded.partial).not.toHaveProperty('color');
+        expect(loaded.partial).not.toHaveProperty('colorStyle');
+
+        expect((await db.findOne({ _id: 'bad' })).icon).toBe('not-an-icon');
+    });
 });

@@ -96,6 +96,9 @@ export const cardSpec: TableSpec = {
         f('spentTimeInHour.actual', 'spent_actual', 'real', 0),
         f('createdTime', 'created_time', 'integer'),
         f('completedTime', 'completed_time', 'integer'),
+        f('icon', 'icon', 'text'),
+        f('color', 'color', 'text'),
+        f('colorStyle', 'color_style', 'text'),
     ],
 };
 
@@ -197,6 +200,9 @@ export function createSchema(db: Database) {
             spent_actual      REAL NOT NULL DEFAULT 0,
             created_time      INTEGER,
             completed_time    INTEGER,
+            icon              TEXT,
+            color             TEXT,
+            color_style       TEXT,
             doc               TEXT NOT NULL
         );
 

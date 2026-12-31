@@ -65,6 +65,47 @@ describe('SQLite repository query/update mapping', () => {
         }
     });
 
+    it('keeps the card mark columns in sync with the card document', async () => {
+        const { connection, cards } = setup();
+        try {
+            await cards.insert({
+                _id: 'a',
+                title: 'Alpha',
+                sessionIds: [],
+                spentTimeInHour: { estimated: 0, actual: 0 },
+                icon: 'read',
+                color: '#0079bf',
+                colorStyle: 'tint',
+            });
+            expect(
+                connection
+                    .prepare('SELECT icon, color, color_style FROM cards WHERE _id = ?')
+                    .get('a')
+            ).toEqual({ icon: 'read', color: '#0079bf', color_style: 'tint' });
+            expect(await cards.findOne({ _id: 'a' })).toMatchObject({
+                icon: 'read',
+                color: '#0079bf',
+                colorStyle: 'tint',
+            });
+
+            await cards.update(
+                { _id: 'a' },
+                { $unset: { icon: true, color: true, colorStyle: true } }
+            );
+            expect(
+                connection
+                    .prepare('SELECT icon, color, color_style FROM cards WHERE _id = ?')
+                    .get('a')
+            ).toEqual({ icon: null, color: null, color_style: null });
+            const cleared: any = await cards.findOne({ _id: 'a' });
+            expect('icon' in cleared).toBe(false);
+            expect('color' in cleared).toBe(false);
+            expect('colorStyle' in cleared).toBe(false);
+        } finally {
+            connection.close();
+        }
+    });
+
     it('applies $set, dot paths, $unset, $inc, $push and $pull', async () => {
         const { connection, cards } = setup();
         try {

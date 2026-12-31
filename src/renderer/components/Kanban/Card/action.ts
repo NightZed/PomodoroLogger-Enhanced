@@ -8,7 +8,8 @@ import { applyDataRepair } from '../dataRepair';
 import { applyKanbanSnapshot } from '../snapshot';
 import { actions as listActions } from '../List/action';
 import { workers } from '../../../workers';
-import { Card, CardLabel } from '../type';
+import { Card, CardLabel, CardMark } from '../type';
+import { normalizeCardMark } from '../cardMark';
 
 const db = workers.dbWorkers.cardsDB;
 
@@ -16,8 +17,8 @@ export type CardsState = { [_id: string]: Card };
 
 const addCard = createAction(
     '[Card]ADD',
-    (_id: string, title?: string, content?: string, createdTime?: number) => ({
-        payload: { _id, title, content, createdTime },
+    (_id: string, title?: string, content?: string, createdTime?: number, mark?: CardMark) => ({
+        payload: { _id, title, content, createdTime, ...normalizeCardMark(mark ?? {}) },
     })
 );
 
@@ -36,6 +37,10 @@ const setEstimatedTime = createAction(
 
 const setLabels = createAction('[Card]SET_LABELS', (_id: string, labels: CardLabel[]) => ({
     payload: { _id, labels },
+}));
+
+const setCardMark = createAction('[Card]SET_MARK', (_id: string, mark: CardMark) => ({
+    payload: { _id, mark },
 }));
 
 const addActualTime = createAction('[Card]ADD_ACTUAL_TIME', (_id: string, plus: number) => ({
@@ -77,6 +82,33 @@ export const actions = {
         dispatch(setLabels(_id, labels));
         await db.update({ _id }, { $set: { labels } });
     },
+    setCardMark: (_id: string, mark: CardMark) => async (dispatch: Dispatch) => {
+        const normalized = normalizeCardMark(mark);
+        dispatch(setCardMark(_id, normalized));
+        const $set: { [key: string]: string } = {};
+        const $unset: { [key: string]: boolean } = {};
+        for (const key of ['icon', 'color', 'colorStyle'] as const) {
+            const value = normalized[key];
+            if (value === undefined) {
+                $unset[key] = true;
+            } else {
+                $set[key] = value;
+            }
+        }
+        const update: {
+            $set?: { [key: string]: string };
+            $unset?: { [key: string]: boolean };
+        } = {};
+        if (Object.keys($set).length > 0) {
+            update.$set = $set;
+        }
+        if (Object.keys($unset).length > 0) {
+            update.$unset = $unset;
+        }
+        if (Object.keys(update).length > 0) {
+            await db.update({ _id }, update);
+        }
+    },
     // Called when a card is moved into the done list of its board, or when the
     // completion time is edited in the card editor. The value is kept when the
     // card leaves the done list again, so it can be shown as the last
@@ -98,10 +130,11 @@ export const actions = {
         await deleteKanbanItems({ cards: [_id] })(dispatch);
     },
     addCard:
-        (_id: string, listId: string, title: string, content: string = '') =>
+        (_id: string, listId: string, title: string, content: string = '', mark?: CardMark) =>
         async (dispatch: Dispatch) => {
             const now = +new Date();
-            dispatch(addCard(_id, title, content, now));
+            const normalized = normalizeCardMark(mark ?? {});
+            dispatch(addCard(_id, title, content, now, normalized));
             await listActions.addCardById(listId, _id)(dispatch);
             await db.insert({
                 _id,
@@ -113,6 +146,7 @@ export const actions = {
                     actual: 0,
                 },
                 createdTime: now,
+                ...normalized,
             } as Card);
         },
 };
@@ -121,7 +155,10 @@ export const cardReducer = createReducer<CardsState>({}, (builder) => {
     builder
         .addCase(
             addCard,
-            (state, { payload: { _id, title = '', content = '', createdTime = +new Date() } }) => {
+            (
+                state,
+                { payload: { _id, title = '', content = '', createdTime = +new Date(), ...mark } }
+            ) => {
                 return {
                     ...state,
                     [_id]: {
@@ -134,6 +171,7 @@ export const cardReducer = createReducer<CardsState>({}, (builder) => {
                             actual: 0,
                             estimated: 0,
                         },
+                        ...mark,
                     },
                 };
             }
@@ -175,6 +213,25 @@ export const cardReducer = createReducer<CardsState>({}, (builder) => {
                     ...state[_id],
                     labels,
                 },
+            };
+        })
+        .addCase(setCardMark, (state, { payload: { _id, mark } }) => {
+            const card = { ...state[_id] };
+            delete card.icon;
+            delete card.color;
+            delete card.colorStyle;
+            if (mark.icon !== undefined) {
+                card.icon = mark.icon;
+            }
+            if (mark.color !== undefined) {
+                card.color = mark.color;
+            }
+            if (mark.colorStyle !== undefined) {
+                card.colorStyle = mark.colorStyle;
+            }
+            return {
+                ...state,
+                [_id]: card,
             };
         })
         .addCase(setCompletedTime, (state, { payload: { _id, completedTime } }) => {

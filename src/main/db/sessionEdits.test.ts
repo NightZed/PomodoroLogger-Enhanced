@@ -37,12 +37,18 @@ const board = (over: Partial<KanbanBoard> = {}): KanbanBoard => ({
 
 const list = (id: string, cards: string[]): List => ({ _id: id, title: id, cards });
 
-const card = (id: string, sessionIds: string[], actual: number): Card => ({
+const card = (
+    id: string,
+    sessionIds: string[],
+    actual: number,
+    over: Partial<Card> = {}
+): Card => ({
     _id: id,
     title: id,
     content: '',
     sessionIds,
     spentTimeInHour: { estimated: 0, actual },
+    ...over,
 });
 
 /**
@@ -64,7 +70,11 @@ const seed = async () => {
         }),
     ]);
     await repo('listsDB').insert([list('l1', ['c1']), list('l2', ['c2']), list('l3', ['c3'])]);
-    await repo('cardsDB').insert([card('c1', ['s1'], 1), card('c2', [], 0), card('c3', [], 0)]);
+    await repo('cardsDB').insert([
+        card('c1', ['s1'], 1, { icon: 'read', color: '#0079bf', colorStyle: 'stripe' }),
+        card('c2', [], 0),
+        card('c3', [], 0),
+    ]);
     await repo('sessionDB').insert([
         { _id: 's1', startTime: 1, spentTimeInHour: 1, boardId: 'b1' },
         { _id: 's2', startTime: 2, spentTimeInHour: 1, boardId: 'b1' },
@@ -102,6 +112,7 @@ describe('applySessionEdits', () => {
         const newCard = await findCard('c3');
         expect(oldCard.sessionIds).toStrictEqual([]);
         expect(oldCard.spentTimeInHour.actual).toBe(0);
+        expect(oldCard).toMatchObject({ icon: 'read', color: '#0079bf', colorStyle: 'stripe' });
         expect(newCard.sessionIds).toStrictEqual(['s1']);
         expect(newCard.spentTimeInHour.actual).toBe(1);
         expect((await findBoard('b1')).spentHours).toBe(2);

@@ -5,7 +5,13 @@ export interface CardLabel {
     color: string;
 }
 
-export interface Card {
+export interface CardMark {
+    icon?: string;
+    color?: string;
+    colorStyle?: BoardColorStyle;
+}
+
+export interface Card extends CardMark {
     _id: string;
     content: string;
     title: string;

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { Button, Form, Input, Popover, Tabs } from 'antd';
-import type { InputRef } from 'antd';
+import { Button, Form, Input, Tabs } from 'antd';
 import { Hint } from '../../../components/common/Hint/Hint';
 import type { RuleObject } from 'antd/es/form';
 import styled from 'styled-components';
@@ -22,14 +21,10 @@ import {
 } from '../../../components/Visualization/boardColors';
 import type { BoardColorStyle, KanbanBoard } from './type';
 import type { KanbanBoardState } from './Board/action';
-import {
-    BoardMarkIcon,
-    getBoardIconOption,
-    normalizeBoardColor,
-    normalizeBoardColorStyle,
-} from './boardMarks';
+import { getBoardIconOption, normalizeBoardColor, normalizeBoardColorStyle } from './boardMarks';
 import { normalizeBoardColorPalette } from './Card/labelPalette';
 import { BoardMarkPanel } from './BoardMarkPanel';
+import { MarkField, MarkTrigger } from './MarkField';
 
 /**
  * Neither of these buttons closes this dialog, so they stay in the form
@@ -53,52 +48,6 @@ const FooterRow = styled.div`
     align-items: center;
     justify-content: space-between;
 `;
-
-const NameRow = styled.div`
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-`;
-
-const MarkButton = styled.button`
-    flex: none;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    border: 1px solid var(--pl-border);
-    border-radius: 6px;
-    background-color: var(--pl-bg-elevated);
-    color: var(--pl-text-secondary);
-    font-size: 16px;
-    cursor: pointer;
-
-    &:hover {
-        border-color: var(--pl-primary);
-        color: var(--pl-text);
-    }
-`;
-
-interface NameFieldProps extends Omit<React.ComponentPropsWithoutRef<typeof Input>, 'ref'> {
-    leading?: React.ReactNode;
-}
-
-/**
- * Custom control for the name Form.Item so the mark trigger can sit to the
- * left of the input without the Form.Item's value/onChange landing on a
- * wrapper div. Everything rc-field-form injects is forwarded to the Input.
- */
-const NameField = React.forwardRef<InputRef, NameFieldProps>(({ leading, ...rest }, ref) => (
-    <NameRow>
-        {leading}
-        <Input ref={ref} {...rest} />
-    </NameRow>
-));
-NameField.displayName = 'NameField';
 
 interface FormProps {
     boardId: string;
@@ -171,7 +120,6 @@ export const EditKanbanForm = (props: FormProps) => {
     const [color, setColor] = useState<string | undefined>(undefined);
     const [colorStyle, setColorStyle] = useState<BoardColorStyle | undefined>(undefined);
     const [panelOpen, setPanelOpen] = useState(false);
-    const markButtonRef = React.useRef<HTMLButtonElement | null>(null);
     /** The button names the action, so its label flips with the draft. */
     const visibilityLabel = hidden ? t('kanban.boardEditor.show') : t('kanban.boardEditor.hide');
 
@@ -304,23 +252,15 @@ export const EditKanbanForm = (props: FormProps) => {
     const triggerLabel = selectedIcon
         ? t('kanban.boardMarks.triggerWithIcon', t(selectedIcon.labelKey))
         : t('kanban.boardMarks.trigger');
-    const triggerIconColor = effectiveColor;
-
-    const closePanel = () => {
-        setPanelOpen(false);
-        markButtonRef.current?.focus();
-    };
 
     const markTrigger = (
-        <Popover
-            trigger="click"
+        <MarkTrigger
+            icon={icon}
+            color={effectiveColor}
+            label={triggerLabel}
             open={panelOpen}
             onOpenChange={setPanelOpen}
-            placement="bottomLeft"
-            arrow={false}
-            destroyOnHidden
-            getPopupContainer={getPopupContainer}
-            content={
+            renderPanel={(requestClose) => (
                 <BoardMarkPanel
                     icon={icon}
                     color={color}
@@ -332,24 +272,10 @@ export const EditKanbanForm = (props: FormProps) => {
                     onIconChange={setIcon}
                     onColorChange={setColor}
                     onColorStyleChange={setColorStyle}
-                    onRequestClose={closePanel}
+                    onRequestClose={requestClose}
                 />
-            }
-        >
-            <MarkButton
-                ref={markButtonRef}
-                type="button"
-                aria-label={triggerLabel}
-                aria-haspopup="dialog"
-                aria-expanded={panelOpen}
-            >
-                {selectedIcon ? (
-                    <BoardMarkIcon icon={selectedIcon.key} color={triggerIconColor} size={17} />
-                ) : (
-                    <Icon type={'plus'} />
-                )}
-            </MarkButton>
-        </Popover>
+            )}
+        />
     );
 
     return (
@@ -425,7 +351,7 @@ export const EditKanbanForm = (props: FormProps) => {
                             { validator },
                         ]}
                     >
-                        <NameField
+                        <MarkField
                             ref={nameRef}
                             leading={markTrigger}
                             placeholder={t('kanban.boardEditor.namePlaceholder')}

@@ -340,6 +340,11 @@ export const en = {
                 mood: 'Mood',
             },
         },
+        cardMarks: {
+            trigger: 'Card mark',
+            triggerWithIcon: (icon: string): string => `Card mark · ${icon}`,
+            panel: 'Card mark',
+        },
         boardEditor: {
             createTitle: 'Create a new board',
             editTitle: 'Edit',

@@ -138,12 +138,14 @@ export interface BoardMarkPanelProps {
     effectiveColor: string;
     /** Surface the previews are painted on. */
     surface: string;
+    /** Dialog name; the card editor reuses the panel under its own name. */
+    panelLabel?: string;
     onColorChange: (color: string | undefined) => void;
     onColorStyleChange: (style: BoardColorStyle | undefined) => void;
     onRequestClose: () => void;
 }
 
-/** The board editor's single identifier panel: icon grid + colour + style. */
+/** The single identifier panel shared by the board and card editors. */
 export const BoardMarkPanel: React.FC<BoardMarkPanelProps> = ({
     icon,
     onIconChange,
@@ -153,6 +155,7 @@ export const BoardMarkPanel: React.FC<BoardMarkPanelProps> = ({
     onPaletteChange,
     effectiveColor,
     surface,
+    panelLabel,
     onColorChange,
     onColorStyleChange,
     onRequestClose,
@@ -212,7 +215,7 @@ export const BoardMarkPanel: React.FC<BoardMarkPanelProps> = ({
         <Panel
             ref={panelRef}
             role="dialog"
-            aria-label={t('kanban.boardMarks.panel')}
+            aria-label={panelLabel ?? t('kanban.boardMarks.panel')}
             tabIndex={-1}
             onKeyDown={(event) => {
                 if (event.key === 'Escape' || event.keyCode === 27) {

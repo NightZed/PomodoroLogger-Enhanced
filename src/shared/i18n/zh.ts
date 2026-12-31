@@ -319,6 +319,11 @@ export const zh: CatalogShape<typeof en> = {
                 mood: '心情',
             },
         },
+        cardMarks: {
+            trigger: '卡片标识',
+            triggerWithIcon: (icon: string): string => `卡片标识 · ${icon}`,
+            panel: '卡片标识',
+        },
         boardEditor: {
             createTitle: '新建看板',
             editTitle: '编辑',

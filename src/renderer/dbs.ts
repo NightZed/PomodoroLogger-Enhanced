@@ -1,4 +1,5 @@
-import type { DbName, DbRepositories } from '../main/db/types';
+import { dbNames, type DbName } from '../shared/dbNames';
+import type { DbRepositories } from '../main/db/types';
 
 /**
  * Renderer-side database handles.
@@ -9,8 +10,6 @@ import type { DbName, DbRepositories } from '../main/db/types';
  * captures they used before (`Timer/action.ts` and `Kanban/action.ts` wrap a
  * handle in an `AsyncDB` while the module graph evaluates).
  */
-
-const dbNames: DbName[] = ['sessionDB', 'settingDB', 'kanbanDB', 'cardsDB', 'listsDB', 'moveDB'];
 
 function createRemoteRepository(name: DbName) {
     const call =

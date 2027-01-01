@@ -4,7 +4,7 @@ release/
 # Development/test runtime data (databases, backups, screenshots, logs).
 .local/
 .idea/
-# Agent tool dir. Skills are install artifacts (see skills-lock.json).
+# Agent tool dir.
 .codebuddy/
 coverage/
 yarn.error

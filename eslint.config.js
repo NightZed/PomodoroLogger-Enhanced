@@ -103,7 +103,7 @@ module.exports = tseslint.config(
             // `feedback.confirm` / `feedback.alert` for decisions and
             // acknowledgements.
             'no-restricted-imports': [
-                'warn',
+                'error',
                 {
                     paths: [
                         {

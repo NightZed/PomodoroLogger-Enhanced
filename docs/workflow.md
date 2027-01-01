@@ -110,6 +110,8 @@ skill 的 `disable-model-invocation` 决定谁可以触发。**只能手动调�
 | --- | --- |
 | `/tdd`、`/code-review`、`/diagnosing-bugs`、`/grilling`、`/domain-modeling`、`/codebase-design`、`/prototype`、`/research`、`/pr` | 阶段内工具，按流程图调用；`/wizard`、`/writing-for-agents` 不在主干，按需自动使用 |
 
+不在主干流程里、也不进阶段内工具表的：`/ask-matt`（流程路由辅助）、`/grill-me`（`grilling` 的入口别名）、`/setup-matt-pocock-skills`（仓库一次性配置）、`/wait-what`（沟通澄清）、`/teach`。
+
 ## 实现、审阅与提交
 
 `/implement`、`/implement-spec` 已经包含各自的内部流程，执行时不要在外面重复跑：
@@ -138,8 +140,3 @@ skill 的 `disable-model-invocation` 决定谁可以触发。**只能手动调�
 ## 产出归档
 
 `.scratch/` 只放**还没做完的**工作。已经做完、后面的人还会依赖的内容 → `docs/architecture/`（稳定事实）或 `docs/adr/`（决策记录）；`.scratch/` 清空即删目录。
-
-## skill 去向
-
-- 进入主干：`triage`、`wayfinder`、`grilling` / `grill-with-docs`、`domain-modeling`、`prototype`、`research`、`to-questionnaire`、`to-spec`、`to-tickets`、`implement`、`implement-spec`、`tdd`、`codebase-design`、`diagnosing-bugs`、`improve-codebase-architecture`、`code-review`、`pr`、`handoff`、`retro`。
-- 不进主干：`ask-matt`（流程路由辅助）、`grill-me`（`grilling` 的入口别名）、`setup-matt-pocock-skills`（仓库一次性配置）、`wait-what`（沟通澄清）、`teach`、`wizard`、`writing-for-agents`（不在需求实现链条上，按需使用）。

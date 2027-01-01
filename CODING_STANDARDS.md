@@ -7,7 +7,7 @@
 - 窗口、IPC、提示：`docs/architecture/window-modes.md`、`process-ipc.md`
 - 构建与发布：`docs/architecture/build-release.md`
 - 测试：`docs/testing.md`
-- 全局护栏：`AGENTS.md`
+- 关键约束（未自动化）：`AGENTS.md`
 
 ## 审阅判据（判断类）
 

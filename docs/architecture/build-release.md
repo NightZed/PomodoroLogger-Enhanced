@@ -17,6 +17,19 @@ Babel 8（`babel-loader`）负责 webpack 和 Jest 里的全部转译。这里**
 
 生产构建使用 webpack 默认压缩器（5.114.3 修复后已撤掉临时的显式 Terser 配置）。升级 webpack 后仍需构建生产包实测界面与弹窗（`pnpm build` 后跑 `pnpm start:prod`），不要只看构建成功，也不要用低于 5.114.3 的版本构建发布。
 
+## 本地运行生产包
+
+`pnpm start:prod` 会先经 `prestart:prod` 跑一次 `pnpm build`，再启动 Electron。release 构建每个 Electron profile 会拿单实例锁，所以不给独立 profile 的话，只要安装版开着，这次运行会立刻退出（`src/main/init.ts`）。
+
+只有 Electron 的 profile 换了位置：SQLite 数据库仍在 `%APPDATA%\PomodoroLogger` 下（`src/main/config.ts`），也就是说这次运行读写的是和安装版同一份数据。下面这行 `$env:` 同时改掉数据目录（它在本 shell 会话剩余时间里一直生效）：
+
+```powershell
+pnpm start:prod -- --user-data-dir="$PWD/.local/prod-run"
+
+$env:APPDATA = "$PWD/.local/prod-appdata"
+pnpm start:prod -- --user-data-dir="$PWD/.local/prod-run"
+```
+
 ## Linux AppImage
 
 固定走新 static runtime：`build.toolsets.appimage: "1.0.3"`。

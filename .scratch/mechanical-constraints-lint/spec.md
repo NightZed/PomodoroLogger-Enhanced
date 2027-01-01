@@ -8,7 +8,7 @@ Status: ready-for-agent
 
 - 禁止直接导入 antd 的 `message` / `notification` / `Modal` 已有 ESLint 限制，但级别只是 `warn`，`pnpm lint` 仍然通过。
 - 渲染层不得在运行时依赖主进程模块、Node 内置模块或 `electron`，目前没有任何自动检查；渲染层里有合法的 `import type` 与测试对真实数据库的运行时导入，规则需要区分。
-- 只读扫描禁用 `findSync` 只写在 `docs/architecture/data.md` 里，全仓库仍有一处 `findSync` 调用。
+- 只读扫描禁用 `findSync` 只写在 `docs/architecture/data.md` 里；会话 repository 上缺少 `_id` 条件的全量扫描没有任何自动检查，会话落库的重复检查也还在用 `findSync`（只需查 id）。
 - 可访问性要求（图标控件要有可访问名称、交互元素语义正确）只靠审阅与组件测试；`eslint-plugin-jsx-a11y` 尚未安装。
 - 生产构建的 webpack 版本下限（5.114.3）和「禁止引入依赖 TS 编译器 API 的 loader」只写在 `docs/architecture/build-release.md`，没有测试在配置变化时报警。
 
@@ -33,8 +33,8 @@ Status: ready-for-agent
 4. 作为项目维护者，我希望渲染层继续可以使用主进程导出的类型（`import type`），以便类型共享不受边界规则影响。
 5. 作为项目维护者，我希望渲染层的测试文件仍能运行时导入主进程的真实数据库实现，以便现有使用真实事务的测试继续成立。
 6. 作为项目维护者，我希望渲染层目前唯一一处对共享常量的运行时依赖被整理成不违反边界的形态，以便边界规则不需要为它开运行时豁免。
-7. 作为项目维护者，我希望在主进程源码里调用 `findSync` 时 lint 报错并提示使用 `idsSync` / `findFieldsSync`，以便只读扫描造成的卡顿不会回到代码里。
-8. 作为项目维护者，我希望现有唯一一处 `findSync` 调用在落地这些规则前改成只查 id 的形式，并且会话落库的重复 `_id` 拒绝行为保持不变，以便清理违例不改变功能。
+7. 作为项目维护者，我希望对会话 repository 做缺少 `_id` 条件的 `findSync` 扫描时 lint 报错并提示使用 `idsSync` / `findFieldsSync`，以便只读扫描造成的卡顿不会回到代码里。
+8. 作为项目维护者，我希望会话落库中用于重复检查的 `findSync` 调用在落地这些规则前改成只查 id 的形式，并且会话落库的重复 `_id` 拒绝行为保持不变，以便清理违例不改变功能。
 9. 作为项目维护者，我希望 `eslint-plugin-jsx-a11y` 的最小规则集在现有代码基线上全部通过后再以 `error` 级别启用，以便新增的 UI 违规会被拦住，而不会引入大量无关噪音。
 10. 作为项目维护者，我希望现有可访问性违例直接修在组件或测试里，而不是靠无说明的 `eslint-disable` 压下去，以便规则长期有效。
 11. 作为未来修改代码的 agent，我希望 `pressable()` 的展开要求仍由测试与 code-review 把关，以便不为了一个自定义辅助函数引入脆弱的自定义 lint 规则。
@@ -54,7 +54,7 @@ Status: ready-for-agent
 - **antd 导入限制升级**：把现有对 antd `message` / `notification` / `Modal` 的 `no-restricted-imports` 限制从 `warn` 提升为 `error`，保留已有的窄文件豁免（`AppModal` 与 feedback 层分别直接使用 `Modal` / antd），错误信息继续指向 feedback 层与 `AppModal`。
 - **渲染层边界规则**：在渲染层非测试源码里禁止运行时导入主进程模块、Node 内置模块（含 `node:` 前缀）与 `electron`；允许 `import type`，测试文件不套用该边界规则。若实现需要，改用具 `allowTypeImports` 能力的 typescript-eslint 导入限制规则，而不是放宽到整目录忽略。
 - **共享常量的处理**：渲染层目前唯一一处运行时导入的主进程共享常量（数据库名称列表）迁到共享层，保持单一来源，不向边界规则增加运行时文件豁免；若迁移影响到其他调用方，一并改为从共享层引用。
-- **`findSync` 限制**：把现有唯一一处 `findSync` 调用改为只查 `_id` 的读取（重复检查语义不变），然后在主进程源码里禁止调用 `findSync`；规则错误信息指向 `idsSync` / `findFieldsSync` 与数据层文档。
+- **`findSync` 限制**：把会话落库的重复 `_id` 检查改为只查 id 的读取（`idsSync`，语义不变）；对会话 repository 的 `findSync` 增加限制——缺少查询参数、空查询或不含 `_id` 条件的扫描报 `error`，按 `_id` 精确 / 批量读取完整文档不受限（现有数据编辑与时长校准的按 id 批量读取保留）；规则错误信息指向 `idsSync` / `findFieldsSync` 与数据层文档。非会话 repository 的 `findSync` 不在规则范围。
 - **可访问性规则**：新增 `eslint-plugin-jsx-a11y` 开发依赖，仅启用覆盖可访问名称、角色与交互语义的最小子集；先修复现有违例，再以 `error` 级别落地。`pressable()` 是否被展开不写自定义 lint 规则，继续由现有组件测试与 code-review 把关；不引入与项目现状冲突的风格类 a11y 规则。
 - **不压制规则**：可访问性违例优先修组件本身或测试查询方式；确属规则误报时收窄规则配置并写明原因，不用无说明的 `eslint-disable` 批量压掉。
 - **配置测试接缝**：在现有 Node 配置测试套件中新增断言，不引入新测试框架：
@@ -64,7 +64,7 @@ Status: ready-for-agent
 - **规则自测**：使用 ESLint 编程接口对内存中的代表性源码片段做 `lintText` 验证实际生效配置，覆盖新增与升级的规则的正反样例：
   - 业务渲染层代码直接导入被禁的 antd API 报 `error`；`AppModal` / feedback 豁免路径不报。
   - 渲染层非测试代码运行时导入主进程模块 / Node 内置模块 / `electron` 报 `error`；类型导入与测试文件不报。
-  - 主进程调用 `findSync` 报 `error`；使用 `idsSync` / `findFieldsSync` 不报。
+  - 会话 repository 缺少 `_id` 条件的 `findSync` 扫描（无参数、空对象、不含 `_id` 的查询）报 `error`；`idsSync` / `findFieldsSync`、按 `_id` 精确或批量读取与非会话 repository 的 `findSync` 不报。
   - 可访问性规则：缺少可访问名称的图标控件与语义错误的交互元素报 `error`；带合法 `aria-label` / 正确语义的样例不报。
   - 至少断言严重级别为 `error`（而不是只要产生消息），确保降级为 `warn` 时自测会失败。
 - **文档同步**：落地后把已自动化的条目从 `CODING_STANDARDS.md` 的「机械类约束候选」移除，并在「已有自动化」中列出对应检查与执行位置；区域架构文档中的「为什么」保持不变，不把实现细节复制进 `AGENTS.md`。
@@ -94,7 +94,7 @@ Status: ready-for-agent
 
 ## Further Notes
 
-- 现状基线：antd `message` / `notification` / `Modal` 的导入限制已存在但为 `warn`，源码中唯一直接导入是 `AppModal`（`feedback` 层另有豁免）；`findSync` 全仓库仅一处调用（会话落库的重复 `_id` 检查）；渲染层当前没有对 Node 内置模块 / `electron` 的运行时导入，主进程模块的运行时导入仅一处共享数据库名称常量，另有大量 `import type` 与测试对真实数据库的导入；`eslint-plugin-jsx-a11y` 尚未安装；webpack 版本约束为 `^5.114.3`，项目使用 Babel 8 转译，没有 `ts-loader` / `ts-jest`。
+- 现状基线：antd `message` / `notification` / `Modal` 的导入限制已存在但为 `warn`，源码中唯一直接导入是 `AppModal`（`feedback` 层另有豁免）；会话 repository 上存在多处 `findSync`：会话落库的重复 `_id` 检查可改为 `idsSync`，数据编辑与时长校准按 `_id` 批量读取完整文档属合法用法；非会话 repository（卡片 / 列表 / 看板）也有全量读取，不在规则范围；渲染层当前没有对 Node 内置模块 / `electron` 的运行时导入，主进程模块的运行时导入仅一处共享数据库名称常量，另有大量 `import type` 与测试对真实数据库的导入；`eslint-plugin-jsx-a11y` 尚未安装；webpack 版本约束为 `^5.114.3`，项目使用 Babel 8 转译，没有 `ts-loader` / `ts-jest`。
 - 现有自动化包括 commitlint、Husky + lint-staged、CI 的 `pnpm lint` / `pnpm typecheck` / `pnpm test --ci`。
 - 规则与测试落地后应运行 `pnpm lint`、`pnpm typecheck`、相关配置测试以及受影响模块的测试；共享基础设施有改动时按 `docs/testing.md` 跑全量。
 - 新增 `eslint-plugin-jsx-a11y` 会改变开发依赖与锁文件，属预期改动；不要为此调整 webpack、Babel 或其他构建依赖。

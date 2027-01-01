@@ -12,6 +12,88 @@ const tseslint = require('typescript-eslint');
 const reactHooks = require('eslint-plugin-react-hooks');
 const prettier = require('eslint-config-prettier/flat');
 
+const SESSION_REPOSITORY_NAME = /session/i;
+
+function propertyName(member) {
+    if (member.computed) {
+        return member.property.type === 'Literal' ? String(member.property.value) : null;
+    }
+    if (member.property.type === 'Identifier') {
+        return member.property.name;
+    }
+    return member.property.type === 'Literal' ? String(member.property.value) : null;
+}
+
+function isSessionRepository(node) {
+    switch (node.type) {
+        case 'Identifier':
+            return SESSION_REPOSITORY_NAME.test(node.name);
+        case 'MemberExpression': {
+            const name = propertyName(node);
+            return name !== null && SESSION_REPOSITORY_NAME.test(name);
+        }
+        case 'TSAsExpression':
+        case 'TSNonNullExpression':
+        case 'TSTypeAssertion':
+        case 'ChainExpression':
+            return isSessionRepository(node.expression);
+        default:
+            return false;
+    }
+}
+
+function hasIdCondition(argument) {
+    if (argument === undefined || argument.type !== 'ObjectExpression') {
+        return false;
+    }
+    return argument.properties.some((property) => {
+        if (property.type !== 'Property' || property.kind !== 'init') {
+            return false;
+        }
+        if (!property.computed && property.key.type === 'Identifier') {
+            return property.key.name === '_id';
+        }
+        return property.key.type === 'Literal' && property.key.value === '_id';
+    });
+}
+
+const sessionFindSyncRule = {
+    meta: {
+        type: 'problem',
+        docs: {
+            description:
+                'Disallow findSync scans without an _id condition on the session repository'
+        },
+        schema: [],
+        messages: {
+            restricted:
+                'findSync on the session repository parses every session document on the main ' +
+                'thread. Use idsSync() for ids, findFieldsSync(query, fields) for selected fields, ' +
+                'or filter by _id to read full documents. See docs/architecture/data.md.'
+        }
+    },
+    create(context) {
+        return {
+            CallExpression(node) {
+                const callee = node.callee;
+                if (callee.type !== 'MemberExpression') {
+                    return;
+                }
+                if (propertyName(callee) !== 'findSync') {
+                    return;
+                }
+                if (!isSessionRepository(callee.object)) {
+                    return;
+                }
+                if (hasIdCondition(node.arguments[0])) {
+                    return;
+                }
+                context.report({ node, messageId: 'restricted' });
+            }
+        };
+    }
+};
+
 module.exports = tseslint.config(
     {
         ignores: [
@@ -95,7 +177,15 @@ module.exports = tseslint.config(
     },
     {
         files: ['src/**/*.{ts,tsx}'],
+        plugins: {
+            local: {
+                rules: {
+                    'session-find-sync': sessionFindSyncRule
+                }
+            }
+        },
         rules: {
+            'local/session-find-sync': 'error',
             // Every in-app message goes through the feedback layer, which is what
             // keeps channel (toast / notice / dialog), position, lifetime, styling
             // and copy consistent. Content dialogs go through AppModal so they

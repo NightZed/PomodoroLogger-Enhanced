@@ -10,6 +10,7 @@ const js = require('@eslint/js');
 const globals = require('globals');
 const tseslint = require('typescript-eslint');
 const reactHooks = require('eslint-plugin-react-hooks');
+const jsxA11y = require('eslint-plugin-jsx-a11y');
 const prettier = require('eslint-config-prettier/flat');
 
 module.exports = tseslint.config(
@@ -130,6 +131,143 @@ module.exports = tseslint.config(
         files: ['src/renderer/components/feedback/**/*.{ts,tsx}'],
         rules: {
             'no-restricted-imports': 'off'
+        }
+    },
+    {
+        // Minimal accessibility subset for TSX: accessible names, ARIA roles
+        // and interaction semantics. Stylistic rules (autofocus, mouse hover
+        // pairing, ...) are left out because they conflict with deliberate
+        // project patterns; the rules behind them live in
+        // docs/architecture/renderer.md.
+        files: ['**/*.tsx'],
+        plugins: {
+            'jsx-a11y': jsxA11y
+        },
+        rules: {
+            // Accessible names.
+            'jsx-a11y/alt-text': 'error',
+            'jsx-a11y/anchor-has-content': 'error',
+            'jsx-a11y/control-has-associated-label': [
+                'error',
+                {
+                    // Icon bridges render a glyph rather than text, so they
+                    // cannot serve as a control's accessible name. They are
+                    // ignored as elements themselves; a button wrapping only
+                    // an icon must still carry its own aria-label.
+                    controlComponents: ['Icon', 'AntdIcon', 'IconComponent'],
+                    ignoreElements: [
+                        'audio',
+                        'canvas',
+                        'embed',
+                        'Icon',
+                        'AntdIcon',
+                        'IconComponent',
+                        'input',
+                        'textarea',
+                        'tr',
+                        'video'
+                    ],
+                    ignoreRoles: [
+                        'grid',
+                        'listbox',
+                        'menu',
+                        'menubar',
+                        'radiogroup',
+                        'row',
+                        'tablist',
+                        'toolbar',
+                        'tree',
+                        'treegrid'
+                    ],
+                    includeRoles: ['alert', 'dialog']
+                }
+            ],
+            'jsx-a11y/label-has-associated-control': 'error',
+            // Roles and ARIA attributes.
+            'jsx-a11y/aria-props': 'error',
+            'jsx-a11y/aria-proptypes': 'error',
+            'jsx-a11y/aria-role': 'error',
+            'jsx-a11y/aria-unsupported-elements': 'error',
+            'jsx-a11y/role-has-required-aria-props': 'error',
+            'jsx-a11y/role-supports-aria-props': 'error',
+            'jsx-a11y/no-interactive-element-to-noninteractive-role': [
+                'error',
+                { tr: ['none', 'presentation'], canvas: ['img'] }
+            ],
+            'jsx-a11y/no-noninteractive-element-to-interactive-role': [
+                'error',
+                {
+                    ul: ['listbox', 'menu', 'menubar', 'radiogroup', 'tablist', 'tree', 'treegrid'],
+                    ol: ['listbox', 'menu', 'menubar', 'radiogroup', 'tablist', 'tree', 'treegrid'],
+                    li: [
+                        'menuitem',
+                        'menuitemradio',
+                        'menuitemcheckbox',
+                        'option',
+                        'row',
+                        'tab',
+                        'treeitem'
+                    ],
+                    table: ['grid'],
+                    td: ['gridcell'],
+                    fieldset: ['radiogroup', 'presentation']
+                }
+            ],
+            // Interaction semantics: keyboard access, focusability, handlers.
+            'jsx-a11y/interactive-supports-focus': [
+                'error',
+                {
+                    tabbable: [
+                        'button',
+                        'checkbox',
+                        'link',
+                        'searchbox',
+                        'spinbutton',
+                        'switch',
+                        'textbox'
+                    ]
+                }
+            ],
+            'jsx-a11y/click-events-have-key-events': 'error',
+            'jsx-a11y/no-static-element-interactions': [
+                'error',
+                {
+                    allowExpressionValues: true,
+                    handlers: [
+                        'onClick',
+                        'onMouseDown',
+                        'onMouseUp',
+                        'onKeyPress',
+                        'onKeyDown',
+                        'onKeyUp'
+                    ]
+                }
+            ],
+            'jsx-a11y/no-noninteractive-element-interactions': [
+                'error',
+                {
+                    handlers: [
+                        'onClick',
+                        'onError',
+                        'onLoad',
+                        'onMouseDown',
+                        'onMouseUp',
+                        'onKeyPress',
+                        'onKeyDown',
+                        'onKeyUp'
+                    ],
+                    alert: ['onKeyUp', 'onKeyDown', 'onKeyPress'],
+                    body: ['onError', 'onLoad'],
+                    dialog: ['onKeyUp', 'onKeyDown', 'onKeyPress'],
+                    iframe: ['onError', 'onLoad'],
+                    img: ['onError', 'onLoad']
+                }
+            ],
+            'jsx-a11y/no-noninteractive-tabindex': [
+                'error',
+                { tags: [], roles: ['tabpanel'], allowExpressionValues: true }
+            ],
+            'jsx-a11y/tabindex-no-positive': 'error'
         }
     },
     prettier

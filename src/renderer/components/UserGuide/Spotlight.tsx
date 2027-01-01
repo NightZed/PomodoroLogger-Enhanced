@@ -154,7 +154,12 @@ export const Spotlight: FC<SpotlightProps> = (props: SpotlightProps) => {
                     height: h,
                 })}
             />
-            <div style={holeStyle} onClick={onTargetClick} data-tour-hole={targetSelector} />
+            <div
+                style={holeStyle}
+                aria-hidden="true"
+                onClick={onTargetClick}
+                data-tour-hole={targetSelector}
+            />
         </>
     );
 };

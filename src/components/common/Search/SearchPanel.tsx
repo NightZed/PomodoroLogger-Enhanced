@@ -2,7 +2,6 @@ import React from 'react';
 import styled from 'styled-components';
 
 import { Markdown } from '../../../renderer/components/Kanban/style/Markdown';
-import { pressable } from '../pressable';
 
 interface PanelProps {
     tags?: string[];
@@ -13,6 +12,12 @@ interface PanelProps {
 const StyledPanel = styled(Markdown)`
     line-height: 1.5;
     max-width: 280px;
+`;
+
+const Tag = styled.button`
+    appearance: none;
+    border: 0;
+    font-family: inherit;
 `;
 
 const Title = styled.p`
@@ -45,9 +50,9 @@ export const SearchPanel = ({ history: _history, tags, search }: PanelProps) => 
                     <Group>
                         {tags.map((x) => (
                             <React.Fragment key={x}>
-                                <span className="pl-tag" onClick={setSearch(x)} {...pressable()}>
+                                <Tag type="button" className="pl-tag" onClick={setSearch(x)}>
                                     {x}
-                                </span>
+                                </Tag>
                                 <span />
                             </React.Fragment>
                         ))}

@@ -7,7 +7,7 @@
 
 import { Tokenizer } from './tokenizer';
 import { DBWorker } from './DBWorker';
-import { dbNames, DbName } from '../../main/db/types';
+import { dbNames, type DbName } from '../../shared/dbNames';
 
 const dbWorkers = Object.fromEntries(dbNames.map((name) => [name, new DBWorker(name)])) as {
     [name in DbName]: DBWorker;

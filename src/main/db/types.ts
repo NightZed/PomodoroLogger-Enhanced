@@ -7,7 +7,9 @@
  * storage, not about rewriting every action.
  */
 
-export type DbName = 'sessionDB' | 'settingDB' | 'kanbanDB' | 'cardsDB' | 'listsDB' | 'moveDB';
+import { dbNames, type DbName } from '../../shared/dbNames';
+
+export { dbNames, type DbName };
 
 export interface UpdateOptions {
     upsert?: boolean;
@@ -92,12 +94,3 @@ export interface DbRepositories {
     listsDB: DbRepository;
     moveDB: DbRepository;
 }
-
-export const dbNames: DbName[] = [
-    'sessionDB',
-    'settingDB',
-    'kanbanDB',
-    'cardsDB',
-    'listsDB',
-    'moveDB',
-];

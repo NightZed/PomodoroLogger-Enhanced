@@ -11,6 +11,18 @@ const globals = require('globals');
 const tseslint = require('typescript-eslint');
 const reactHooks = require('eslint-plugin-react-hooks');
 const prettier = require('eslint-config-prettier/flat');
+const { builtinModules } = require('module');
+
+// Both the bare name and the `node:` form are Node built-ins. Node already
+// lists a few prefix-only built-ins (`node:sqlite`, `node:test`), so avoid
+// doubling those.
+const nodeBuiltinModules = [
+    ...new Set(
+        builtinModules.flatMap((name) =>
+            name.startsWith('node:') ? [name] : [name, `node:${name}`]
+        )
+    )
+];
 
 module.exports = tseslint.config(
     {
@@ -112,6 +124,49 @@ module.exports = tseslint.config(
                             message:
                                 'Use the feedback layer for toasts/notices and AppModal for ' +
                                 'dialogs (src/renderer/components/AppModal).'
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        // Renderer runtime code runs in the browser sandbox: it reaches the
+        // main process only through `window.api` and has no Node globals.
+        // `import type` is erased before runtime, so main-process payload types
+        // stay shareable. Renderer tests may import the real database layer.
+        files: ['src/renderer/**/*.{ts,tsx}'],
+        ignores: ['src/renderer/**/*.{test,spec}.{ts,tsx}'],
+        rules: {
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                {
+                    paths: [
+                        {
+                            name: 'electron',
+                            allowTypeImports: true,
+                            message:
+                                'Renderer runtime code must reach the main process through ' +
+                                'window.api (preload bridge), not import electron directly. ' +
+                                'See docs/architecture/process-ipc.md.'
+                        }
+                    ],
+                    patterns: [
+                        {
+                            group: nodeBuiltinModules,
+                            allowTypeImports: true,
+                            message:
+                                'Renderer runtime code cannot import Node built-in modules; ' +
+                                'the renderer has no Node globals. ' +
+                                'See docs/architecture/process-ipc.md.'
+                        },
+                        {
+                            regex: '^(\\.\\./)+main(/|$)|^src/main(/|$)',
+                            allowTypeImports: true,
+                            message:
+                                'Renderer runtime code cannot import main-process modules; ' +
+                                'use window.api (preload bridge) or move shared code to ' +
+                                'src/shared. See docs/architecture/process-ipc.md.'
                         }
                     ]
                 }

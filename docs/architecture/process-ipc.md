@@ -1,6 +1,6 @@
 # 进程模型、IPC 与反馈层
 
-> `AGENTS.md` 的「进程 / IPC / 弹窗提示」区域详情。新增 IPC 能力、加对话框或提示前先读这里；改完回 `AGENTS.md` 核对硬约束。
+> 新增 IPC 能力、加对话框或提示、改动 feedback 层前先读这里。
 
 ## 启动链路
 
@@ -44,7 +44,7 @@
 
 内容型对话框必须用 `AppModal`（`src/renderer/components/AppModal.tsx`），它套了统一的「立即弹出」动效；直接 import antd 的 `Modal` 同样被拦。
 
-「有可用更新」是 `feedback` 之外的例外：`UpdateDialog` 直接用 `AppModal`，因为 feedback 的 `confirm` 是图标 + 窄栏，装不下一份更新说明。它自己管宽度、markdown 排版和滚动区；窗口档位仍按 `confirm` 那一档恢复，见 `AGENTS.md` 的硬约束。
+「有可用更新」是 `feedback` 之外的例外：`UpdateDialog` 直接用 `AppModal`，因为 feedback 的 `confirm` 是图标 + 窄栏，装不下一份更新说明。它自己管宽度、markdown 排版和滚动区；窗口档位仍按 `confirm` 那一档恢复，见 `window-modes.md` 的「弹窗与窗口档位」。
 
 **同帧关闭 + 打开要给 `instant`**：一个对话框在同一个 commit 里关闭、另一个打开时（例如「检查并修复数据」跳转到「校准应用时长」，或「导入完成」报告跳转到「检查并修复数据」），必须给关闭的那个传 `instant`。antd 每个 Modal 自带一层 `rgba(0,0,0,0.45)` 的 mask，两层重叠一帧会把画面压到约 0.70 再回弹，看起来就是闪一下。
 

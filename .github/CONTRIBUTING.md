@@ -6,9 +6,8 @@ I'm really happy you're reading this.😄 Thanks for taking the time to contribu
 - If you find a bug or want a new feature, [create an issue](https://github.com/NightZed/PomodoroLogger-Enhanced/issues)
 - If you want to work on an issue, comment on it to let me know
 
-Start with [`AGENTS.md`](../AGENTS.md) — it lists the hard constraints
-(data, kanban, rendering, accessibility, windows) and the reason behind each.
-Domain details live under [`docs/architecture/`](../docs/architecture); test conventions in [`docs/testing.md`](../docs/testing.md).
+Start with [`AGENTS.md`](../AGENTS.md) — workflow pointers, global guardrails, and the area index.
+Area-specific constraints and the reason behind each live under [`docs/architecture/`](../docs/architecture); test conventions in [`docs/testing.md`](../docs/testing.md); review-time standards in [`CODING_STANDARDS.md`](../CODING_STANDARDS.md).
 
 ## Setup
 

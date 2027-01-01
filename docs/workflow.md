@@ -1,10 +1,11 @@
 # 需求开发流程
 
-本仓库人机协作的通用流程，适用于新功能、缺陷修复、重构与文档改动。阶段名保持敏捷通用，括注的 skill 名是当前安装的 `mattpocock/skills` 示例，仅作工具提示。
+本仓库人机协作的通用流程，适用于新功能、缺陷修复、重构与文档改动。括注的 skill 名是当前安装的 `mattpocock/skills` 提供的对应 skill。
 
 - 图例：矩形为阶段；双边框为人工决策 / 确认点；菱形为判断；虚线为按需触发的活动。
 - 规模分流：小改动直接实现；中等改动可先写轻量 spec 再实现；大需求走完整流程。
-- 人工确认点共有六处：立项决策、回答需求问题、确认 spec、确认 ticket 拆分、验收每票或改动、确认合并 / 发布。
+- 人工确认点共有六处：立项决策、回答需求问题、确认 spec、确认 ticket 拆分、验收每票或改动、确认合并 / 发布。agent 不得越过人工确认点。
+- 节点只编排各 skill 与人工确认点；skill 已包含的内部步骤（如 `/implement` 的 TDD、提交、`/code-review`）不重复执行。
 
 ## 图 1：主流程
 
@@ -36,14 +37,16 @@ flowchart TD
     A2 --> TICKETS["拆票 /to-tickets"]
     TICKETS --> A3[["人工：确认 ticket 拆分"]]
     A3 --> IMPL["逐票实现（细节见图 2）<br/>/implement 或 /implement-spec"]
-    IMPL --> REV
+    IMPL --> A4[["人工：验收每票或整体改动"]]
+    A4 --> PR["/pr 写 PR 正文（走 PR 时）"]
     DIAG --> DEV
 
-    DEV --> REV["/code-review<br/>Standards + Spec 两轴"]
+    DEV --> COMMIT["提交"]
+    COMMIT --> REV["/code-review<br/>Standards + Spec 两轴"]
+    REV -->|"不通过"| DEV
     REV --> ACC[["人工：验收（小改动可跳过）"]]
     ACC -->|"不通过"| DEV
-    ACC -->|"通过"| COMMIT["提交"]
-    COMMIT --> PR["/pr 写 PR 正文（走 PR 时）"]
+    ACC -->|"通过"| PR
     PR --> CI{"CI 通过？"}
     CI -->|"否"| DEV
     CI -->|"是"| A5[["人工：合并 / 发布确认"]]
@@ -65,13 +68,13 @@ flowchart TD
     MODE -->|"逐票推进"| ONE["取下一张 ticket<br/>/implement 或普通对话"]
     ONE --> TDD["/tdd 红 → 绿 → 重构<br/>设计参考 codebase-design"]
     TDD --> DISC{"实现中发现：<br/>需求或之前的 ticket 要改？"}
-    DISC -->|"否"| REV["/code-review<br/>Standards + Spec 两轴"]
+    DISC -->|"否"| COMMIT["提交（/implement 自动提交）"]
+    COMMIT --> REV["/code-review<br/>Standards + Spec 两轴"]
     REV --> PASS{"审阅通过？"}
     PASS -->|"否"| TDD
     PASS -->|"是"| ACC[["人工：验收当前 ticket"]]
     ACC -->|"不通过"| TDD
-    ACC -->|"通过"| COMMIT["提交"]
-    COMMIT --> MORE{"还有未完成的 ticket？"}
+    ACC -->|"通过"| MORE{"还有未完成的 ticket？"}
     MORE -->|"是"| ONE
     MORE -->|"否"| DONE
 
@@ -92,8 +95,49 @@ flowchart TD
 
 1. 暂停当前 ticket，由人工确认变更范围。
 2. 回到需求文档：`/grill-with-docs` 澄清 → `/to-spec` 修订 spec → `/to-tickets` 更新受影响的 ticket。
-3. 若影响已经确认或已经完成的 ticket，重开并调整；已提交的提交按 git 约定处理——还没推送可以重写，已推送就新建提交。
+3. 若影响已经确认或已经完成的 ticket，重开并调整；已提交的提交按下方「提交信息与 git 约定」处理——还没推送可以重写，已推送就新建提交。
 4. 重新进入实现流程。
+
+## Skill 调用分工
+
+skill 的 `disable-model-invocation` 决定谁可以触发。**只能手动调用的**必须由用户输入 `/name`，agent 不得自动调用，到了流程图对应阶段提醒用户调用；**可由 agent 自动触发的**在流程中由 agent 直接调用。
+
+| 只能由用户手动调用 | 说明 |
+| --- | --- |
+| `/triage`、`/wayfinder`、`/grill-with-docs`（`/grill-me` 是入口别名）、`/to-questionnaire`、`/to-spec`、`/to-tickets`、`/implement`、`/implement-spec`、`/improve-codebase-architecture`、`/handoff`、`/retro`、`/ask-matt`、`/wait-what`、`/teach`、`/setup-matt-pocock-skills` | 入口或阶段决策，用户调用 |
+
+| 可由 agent 自动触发 | 说明 |
+| --- | --- |
+| `/tdd`、`/code-review`、`/diagnosing-bugs`、`/grilling`、`/domain-modeling`、`/codebase-design`、`/prototype`、`/research`、`/pr` | 阶段内工具，按流程图调用；`/wizard`、`/writing-for-agents` 不在主干，按需自动使用 |
+
+## 实现、审阅与提交
+
+`/implement`、`/implement-spec` 已经包含各自的内部流程，执行时不要在外面重复跑：
+
+- `/implement` 已包含：改动行为前调用 `/tdd`、完成后提交当前分支、再调用 `/code-review` 审阅本次会话的提交、修复后追加提交。图 2 中这些节点是对 skill 内部步骤的展开展示，不是要再执行一遍。
+- `/implement-spec` 已包含：新建集成分支；每个 ticket 由独立子代理在各自的 worktree / 分支上实现（内部做 `/tdd`）并提交，完成后合并回集成分支；全部完成后统一对集成分支跑 `/code-review`，问题由一个子代理统一修复；若 issue tracker 按 PR 收尾或用户要求，首次合并后开 draft PR，最后改写 PR 正文并标为 ready，否则按 issue tracker 方式收尾 ticket 并清理 worktree。
+
+仓库只补充 skill 没有的约定：
+
+- **人工验收**在审阅通过后进行，通过才进入下一张 ticket；`/implement-spec` 完成后仍要人工验收整体改动。
+- **全量测试**：实现任务收尾时按 skill 要求本地跑一次 `pnpm test`；开发过程中按影响面选范围，规则见 `docs/testing.md`。
+- 未获人工验收、合并 / 发布确认，不进入下一步（六处人工确认点）。
+
+## 提交信息与 git 约定
+
+- 提交信息必须符合 Conventional Commits（commitlint）；`type` 和 `scope` 保持英文小写（`fix(timer): …`）。
+- `type` 决定 semantic-release 的版本号：用户可感知的改动才用 `feat` / `fix` / `perf`（`feat` minor，其余 patch）。内部重构、测试、文档、构建、依赖用 `refactor` / `test` / `docs` / `chore` / `build` / `ci`——这些默认 hidden，不进发布说明。把内部改动写成 `fix` 会让用户读到一条看不懂的「修复」，下次发布还会再出现一次。
+- 发布说明的每条只有 `type(scope): subject` 一行——generator 不渲染正文（`.releaserc.json`），这一行就是用户最终读到的全部。subject 写「在哪个界面、发生了什么变化、用户能感知到什么」，不写「重载」「回传」「恢复状态」这类内部视角的说法；≤50 个汉字，一行读完，句末不加句号。
+  正文首段写用户视角的结果（为什么改、改完是什么样），第二段起再写实现与取舍；`-` 列表只列具体改动点，不要用它替代首段。
+- Husky + lint-staged 会对暂存文件跑 prettier 和 `eslint --fix`。
+- 撤销未推送的提交要重写，而不是 revert：`git reset --soft <base>`（工作可丢弃时用 `git reset --hard`），然后重新提交想要的改动。
+  `revert:` 不是 semantic-release 认识的类型，所以 revert 提交会往 changelog 里加一条发版根本不需要的记录，而被它抵消的那条又会留下来，描述一个已经不再发布的功能。
+  `git status -sb` 会告诉你这些提交是否还在本地（`ahead N`）；一旦到了 `origin`，就什么都不要重写，改用新提交（需要时用 revert）。
+- 刚提交完就发现 bug：还没推送时并进引入它的那条提交（HEAD 用 `commit --amend`，更早用 `rebase`），修复点写进该提交正文；不要新开一条「修上一条」——发布说明会多出「引入 + 修复」两条噪音，历史里也会留一个已知坏掉的中间状态。已推送就新建提交，类型按这次修复是否可感知选 `fix` 或 `chore`。
+
+## 产出归档
+
+`.scratch/` 只放**还没做完的**工作。已经做完、后面的人还会依赖的内容 → `docs/architecture/`（稳定事实）或 `docs/adr/`（决策记录）；`.scratch/` 清空即删目录。
 
 ## skill 去向
 

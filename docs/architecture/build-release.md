@@ -1,12 +1,14 @@
 # 打包、发版与依赖安装
 
-> `AGENTS.md` 的「打包 / 发版 / 依赖」区域详情。改动构建产物、CI、更新通道或依赖安装行为前先读这里；改完回 `AGENTS.md` 核对硬约束。
+> 改动构建产物、CI、更新通道或依赖安装行为前先读这里；打包、Babel / webpack 工具链、CI、更新通道与 pnpm 安装细节都在本文。
 
 ## 构建工具链
 
 Babel 8（`babel-loader`）负责 webpack 和 Jest 里的全部转译。这里**没有** `ts-loader` / `ts-jest`：`typescript` 被别名到 `@typescript/typescript6`，因为 typescript-eslint 需要 TS 6 的 JS 编译器 API，而 `@typescript/native` 只提供类型检查用的 `tsc`。加一个依赖 TS 编译器 API 的 loader 会直接搞坏构建。
 
 产物四个：`dist/main.js`（入口 `src/main/main.ts`）、`dist/preload.js`、`dist/worker.js`（子进程 worker）、`dist/app.js` + `dist/index.html`（渲染层）。只有 `.tsx` 会拿到 React 转换，所以 `preset-react` 一直限定在 `.tsx`——`.ts` 里的泛型箭头函数因此不会产生歧义。
+
+原生 / 纯 ESM 模块（`better-sqlite3`、`get-windows`、`electron-updater`）在主进程构建里是 webpack `externals`，在 Jest 里通过 `jest.config.js` 的 `moduleNameMapper` / `transformIgnorePatterns` 打桩。
 
 **webpack 不低于 5.114.3**：webpack 5.114 起默认 JS 压缩器从 Terser 换成了内置的 `jsMinify`（5.113 里只在 `futureDefaults` 下启用），5.114.0 ~ 5.114.2 确认过它有两处静默误编译，均已在上游修复：
 

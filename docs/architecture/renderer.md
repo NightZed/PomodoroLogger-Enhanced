@@ -1,6 +1,6 @@
 # 渲染层：状态、页面与渲染性能
 
-> `AGENTS.md` 的「渲染层状态与 UI」区域详情。页面卸载的四档规则在 `window-modes.md`，看板在 `kanban.md`，滑块在 `settings.md`。改动 Redux 结构、页面切换、主题、悬停提示或窗口渲染性能前先读这里。
+> 页面卸载的四档规则在 `window-modes.md`，看板在 `kanban.md`，滑块在 `settings.md`。改动 Redux 结构、页面切换、主题、悬停提示、可访问性、样式或窗口渲染性能前先读这里。
 
 ## Redux 结构
 
@@ -151,11 +151,13 @@ antd v6 会给 Modal 自动分配 `zIndexPopupBase + 100`，从另一个 Modal �
 
 ### 可访问性
 
-提示不提供可访问名称。只有图标或符号的触发元素必须自己带 `aria-label`，内容随状态变时（播放/暂停、显示/隐藏）要一起变。非 `<button>` 的可点击元素另需 `pressable()`，见 `AGENTS.md`。
+提示不提供可访问名称。只有图标或符号的触发元素必须自己带 `aria-label`，内容随状态变时（播放/暂停、显示/隐藏）要一起变。非 `<button>` 的可点击元素必须展开 `components/common/pressable.ts` 的 `pressable()`：它给出 `role`、`tabIndex` 与 Enter/Space 转发；浏览器只对真实 `<button>` 合成这两个键的 click，不展开的话键盘用户点不动。
 
 复合控件按状态切换语义，不要一直挂按钮角色：`Search` 收起时整条是一个不可聚焦的 `div`，键盘用户只能靠 Ctrl+F；现在收起态挂 `pressable()` 与 `aria-label`，展开后立刻撤掉 `role` / `tabIndex` / 按键转发，否则按钮的 Enter/Space 处理会在输入框里 `preventDefault()`，空格打不出来。
 
 输入控件的名称来自 `aria-label` 或关联的 `label`，`placeholder` 不算（输入后它就不见了）。不移动焦点的结果变化要让屏幕阅读器感知：空结果、加载完成用 `role="status"`，失败走 `alert`。
+
+弹窗与全窗口浮层不要手写裸遮罩：`AppModal` 与 feedback 层已经带 dialog 语义、焦点管理和 Esc。新增交互至少手动用 Tab + Enter/Space 走一遍；测试按 role 与可访问名称查询（见 `docs/testing.md`）。
 
 焦点环由 `GlobalStyle` 统一提供（`data-pressable` 是它的挂点，`outline: 2px solid var(--pl-primary)`、`outline-offset: 2px`）；antd 按钮自带的 4px 浅色 outline 被 `GlobalStyle` 里同色同宽同偏移的规则覆盖，tabs 的页签环也改成同色同宽的内缩环。没有自身圆角的焦点控件通过零特异性的 `:where([data-pressable]:focus-visible)` 拿 4px 默认圆角，已有圆角的控件（胶囊、卡片、antd 按钮等）保持自己的圆角。不要在组件里写 `outline: none` 而不留替代：为了去掉原生边框而关掉它时，用 `:focus-visible` 或 `:focus-within` 给一个可见替代，且颜色走主题变量——主题切换后焦点必须仍然看得见。
 

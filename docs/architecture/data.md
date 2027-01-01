@@ -1,6 +1,6 @@
 # 数据层（单写入者）
 
-> `AGENTS.md` 的「数据层」区域详情。改动 SQLite 访问、repository 或迁移前先读这里；改完回 `AGENTS.md` 核对硬约束。
+> 改动 SQLite 访问、repository 或迁移前先读这里；只读扫描规则见本文「只读扫描：禁用 `findSync`」。
 
 ## 唯一连接
 

@@ -1,6 +1,6 @@
 # 看板：窗口化、拖拽与卡片渲染
 
-> `AGENTS.md` 的「看板」区域详情。改动 `components/Kanban/**` 前先读这里；删除、隐藏、会话归属与数据修复在 `kanban-data.md`。改完回 `AGENTS.md` 核对硬约束。
+> 改动 `components/Kanban/**` 前先读这里；删除、隐藏、会话归属与数据修复在 `kanban-data.md`。
 
 ## 为什么窗口化
 

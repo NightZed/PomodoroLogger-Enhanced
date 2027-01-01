@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 实际安装的 webpack 版本低于 5.114.3 时测试失败，并在失败信息中显示实际版本
 - [ ] 出现 `ts-loader`、`ts-jest` 或其他依赖 TS 编译器 API 的转译 loader 时测试失败

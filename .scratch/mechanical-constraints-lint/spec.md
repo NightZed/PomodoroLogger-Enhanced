@@ -1,6 +1,6 @@
 # 机械约束转为 ESLint / 配置测试
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

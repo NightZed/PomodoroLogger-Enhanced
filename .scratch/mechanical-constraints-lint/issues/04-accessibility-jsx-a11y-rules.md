@@ -4,7 +4,7 @@
 
 **Blocked by:** 01（ESLint 规则自测接缝与 antd 导入限制升级）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 新增 `eslint-plugin-jsx-a11y` 开发依赖并同步锁文件
 - [ ] 仅启用覆盖可访问名称、角色与交互语义的最小子集，以 `error` 级别生效；不启用与项目现状冲突的风格类规则

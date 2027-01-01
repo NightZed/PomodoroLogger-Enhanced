@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] antd `message` / `notification` / `Modal` 的导入限制从 `warn` 提升为 `error`，保留 `AppModal` 与 feedback 层两个窄豁免
 - [ ] 规则错误信息继续指向 feedback 层与 `AppModal`，可指导修复

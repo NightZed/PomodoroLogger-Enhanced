@@ -4,7 +4,7 @@
 
 **Blocked by:** 01（ESLint 规则自测接缝与 antd 导入限制升级）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 渲染层非测试源码运行时导入主进程模块、Node 内置模块或 `electron` 报 `error`
 - [ ] 渲染层源码的 `import type` 不报错；渲染层测试文件的运行时主进程导入不套用该边界规则

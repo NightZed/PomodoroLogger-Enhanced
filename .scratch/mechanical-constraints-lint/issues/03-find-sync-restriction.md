@@ -4,7 +4,7 @@
 
 **Blocked by:** 01（ESLint 规则自测接缝与 antd 导入限制升级）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 会话落库的重复 `_id` 检查改为只查 id 的读取（`idsSync`），重复 `_id` 仍被拒绝，正常写入与看板 / 卡片记账行为不变
 - [ ] 会话 repository 缺少查询参数、空查询或不含 `_id` 条件的 `findSync` 调用报 `error`，错误信息指向 `idsSync` / `findFieldsSync` 与数据层文档

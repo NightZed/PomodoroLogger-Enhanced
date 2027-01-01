@@ -213,6 +213,7 @@ const SlotPanel: FC<{
     }, []);
 
     return (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The group only catches Escape bubbling from child controls; it is not an interactive entry point.
         <div
             ref={ref}
             role="group"

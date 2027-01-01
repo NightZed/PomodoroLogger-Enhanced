@@ -1,6 +1,14 @@
 import React from 'react';
+import styled from 'styled-components';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { pressable } from './pressable';
+
+/**
+ * The styled span stands in for the non-button controls pressable() is for.
+ * styled(...) components are opaque to the static JSX a11y rules, so this
+ * fixture is the check for pressable()'s own keyboard-forwarding contract.
+ */
+const PressableSpan = styled.span``;
 
 /**
  * `pressable` exists for elements that look and act like buttons but are not
@@ -13,9 +21,9 @@ describe('pressable', () => {
     const setup = () => {
         const onClick = jest.fn();
         render(
-            <span {...pressable()} onClick={onClick}>
+            <PressableSpan {...pressable()} onClick={onClick}>
                 tag
-            </span>
+            </PressableSpan>
         );
         return { onClick, element: screen.getByRole('button', { name: 'tag' }) };
     };

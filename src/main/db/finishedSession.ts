@@ -36,7 +36,7 @@ export async function recordFinishedSession(
 
     // Reads happen before the transaction opens: a rejected write leaves the
     // database untouched, and a read failure cannot leave a half-opened one.
-    if (sessionsRepo.findSync({ _id: session._id }).length > 0) {
+    if (sessionsRepo.idsSync({ _id: session._id }).length > 0) {
         throw new Error(`session ${session._id} already exists`);
     }
 

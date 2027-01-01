@@ -30,9 +30,11 @@
 
 规则自测统一经 `test/eslintHarness.ts` 读取仓库真实 flat config 后 `lintText` 校验，并断言严重级别为 `error`。
 
+已知限制：`eslint-plugin-jsx-a11y` 只分析 JSX 元素，`styled(...)` 包装组件与 `pressable()` 展开后的交互语义不由这些静态规则覆盖，仍由组件测试与 code-review 把关。
+
 - `no-restricted-imports`（`error`）：业务代码不得从 `antd` 导入 `message` / `notification` / `Modal`，统一走 `feedback` 层与 `AppModal`；`src/renderer/components/AppModal.tsx` 与 `src/renderer/components/feedback/**` 豁免。原因见 `docs/architecture/process-ipc.md`。自测：`test/eslintConfig.test.ts`。
-- `@typescript-eslint/no-restricted-imports`（`error`）：`src/renderer` 非测试代码不得运行时导入 `src/main` 模块、Node 内置模块（含 `node:` 前缀）与 `electron`；允许 `import type`，渲染层测试文件不套用。原因见 `docs/architecture/process-ipc.md`。自测：`test/eslintRendererBoundary.test.ts`。
-- `local/session-find-sync`（`error`）：会话 repository 上缺少 `_id` 条件的 `findSync`（无参数、空查询、查询不含 `_id`）报错，提示改用 `idsSync()` / `findFieldsSync()` 或按 `_id` 读取；按 `_id` 精确 / 批量读取与非会话 repository 不受限。原因见 `docs/architecture/data.md`。自测：`test/eslintFindSync.test.ts`。
+- `@typescript-eslint/no-restricted-imports`（`error`）：渲染层代码（`src/renderer` 与共享的 `src/components`）的非测试源码不得运行时导入 `src/main` 模块、Node 内置模块（含 `node:` 前缀）与 `electron`；允许 `import type`，渲染层测试文件不套用。原因见 `docs/architecture/process-ipc.md`。自测：`test/eslintRendererBoundary.test.ts`。
+- `local/session-find-sync`（`error`）：会话 repository 上缺少 `_id` 条件的 `findSync`（无参数、空查询、查询不含 `_id`）报错，提示改用 `idsSync()` / `findFieldsSync()` 或按 `_id` 读取；按 `_id` 精确 / 批量读取与非会话 repository 不受限。启发式按调用对象名称含 `session` 识别会话 repository，别名变量可能漏报；变量或非对象字面量查询参数保守报错。原因见 `docs/architecture/data.md`。自测：`test/eslintFindSync.test.ts`。
 - `eslint-plugin-jsx-a11y`（`error`，仅 `.tsx`）：最小规则集覆盖可访问名称（`alt-text`、`anchor-has-content`、`control-has-associated-label`、`label-has-associated-control`）、角色与 ARIA（`aria-props`、`aria-proptypes`、`aria-role`、`aria-unsupported-elements`、`role-has-required-aria-props`、`role-supports-aria-props`、`no-interactive-element-to-noninteractive-role`、`no-noninteractive-element-to-interactive-role`）与交互语义（`interactive-supports-focus`、`click-events-have-key-events`、`no-static-element-interactions`、`no-noninteractive-element-interactions`、`no-noninteractive-tabindex`、`tabindex-no-positive`）；不含风格类规则。原因见 `docs/architecture/renderer.md` 的「可访问性」。自测：`test/eslintA11y.test.ts`。
 
 ### 构建工具链配置测试（`pnpm test`，CI 的 `Test` 步骤）

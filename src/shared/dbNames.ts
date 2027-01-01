@@ -1,17 +1,18 @@
 /**
  * The databases the renderer may reach through `window.api.dbRequest`.
  *
- * Shared by the main-process repository layer, the preload whitelist and the
- * renderer's IPC proxies so the list has a single source of truth.
+ * Single source of truth for the main-process repository layer, the main IPC
+ * whitelist (`src/main/db/ipc.ts`) and the renderer's IPC proxies. The preload
+ * script only consumes the `DbName` type, not the runtime list.
  */
 
-export type DbName = 'sessionDB' | 'settingDB' | 'kanbanDB' | 'cardsDB' | 'listsDB' | 'moveDB';
-
-export const dbNames: DbName[] = [
+export const dbNames = [
     'sessionDB',
     'settingDB',
     'kanbanDB',
     'cardsDB',
     'listsDB',
     'moveDB',
-];
+] as const;
+
+export type DbName = (typeof dbNames)[number];

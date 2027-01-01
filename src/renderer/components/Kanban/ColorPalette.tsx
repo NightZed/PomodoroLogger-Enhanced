@@ -198,9 +198,6 @@ const SlotActions = styled.div`
  * Esc must not bubble to the outer popover's own handler, which would close
  * the whole editor; the focus is handed back to the dot after closing.
  */
-/** Styled wrapper so the group only catches Escape bubbling from its children. */
-const SlotPanelRoot = styled.div``;
-
 const SlotPanel: FC<{
     label: string;
     resetLabel: string;
@@ -216,7 +213,8 @@ const SlotPanel: FC<{
     }, []);
 
     return (
-        <SlotPanelRoot
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The group only catches Escape bubbling from child controls; it is not an interactive entry point.
+        <div
             ref={ref}
             role="group"
             aria-label={label}
@@ -233,7 +231,7 @@ const SlotPanel: FC<{
                     {resetLabel}
                 </Button>
             </SlotActions>
-        </SlotPanelRoot>
+        </div>
     );
 };
 

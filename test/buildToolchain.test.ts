@@ -5,6 +5,7 @@ import { TextDecoder as NodeTextDecoder } from 'util';
 
 const rootDir = path.resolve(__dirname, '..');
 const MINIMUM_WEBPACK_VERSION = '5.114.3';
+const BUILD_DOCS = 'docs/architecture/build-release.md';
 
 type PackageJson = {
     dependencies?: Record<string, string>;
@@ -36,7 +37,12 @@ const FORBIDDEN_TS_COMPILER_LOADERS = [
     'ts-jest',
 ];
 
-function parseVersion(version: string): { core: number[]; prerelease: string | null } {
+type ParsedVersion = {
+    core: [number, number, number];
+    prerelease: string | null;
+};
+
+function parseVersion(version: string): ParsedVersion {
     const match = /^(\d+)\.(\d+)\.(\d+)(?:-([^+]+))?/.exec(version);
     if (!match) {
         throw new Error(`无法解析版本号 "${version}"，需要 SemVer 形式（如 5.114.3）`);
@@ -46,6 +52,40 @@ function parseVersion(version: string): { core: number[]; prerelease: string | n
         core: [Number(match[1]), Number(match[2]), Number(match[3])],
         prerelease: match[4] ?? null,
     };
+}
+
+function comparePrereleaseIdentifiers(left: string, right: string): number {
+    const aParts = left.split('.');
+    const bParts = right.split('.');
+    const length = Math.max(aParts.length, bParts.length);
+
+    for (let i = 0; i < length; i += 1) {
+        const a = aParts[i];
+        const b = bParts[i];
+        if (a === undefined) {
+            return -1;
+        }
+        if (b === undefined) {
+            return 1;
+        }
+        if (a === b) {
+            continue;
+        }
+        const aNumeric = /^\d+$/.test(a);
+        const bNumeric = /^\d+$/.test(b);
+        if (aNumeric && bNumeric) {
+            return Number(a) - Number(b);
+        }
+        if (aNumeric) {
+            return -1;
+        }
+        if (bNumeric) {
+            return 1;
+        }
+        return a < b ? -1 : 1;
+    }
+
+    return 0;
 }
 
 function compareVersions(left: string, right: string): number {
@@ -67,7 +107,7 @@ function compareVersions(left: string, right: string): number {
     if (b.prerelease === null) {
         return -1;
     }
-    return a.prerelease.localeCompare(b.prerelease);
+    return comparePrereleaseIdentifiers(a.prerelease, b.prerelease);
 }
 
 function readInstalledWebpackVersion(): string {
@@ -209,27 +249,39 @@ function normalizeLoader(loader: string): string {
     return loader.split('?')[0].replace(/\\/g, '/');
 }
 
-function isBabelLoader(loader: string): boolean {
+function loaderPackageName(loader: string): string | null {
     const normalized = normalizeLoader(loader);
-    return (
-        normalized === 'babel-loader' ||
-        normalized.endsWith('/node_modules/babel-loader') ||
-        normalized.includes('/node_modules/babel-loader/')
-    );
+    const marker = '/node_modules/';
+    let remainder: string;
+    const markerIndex = normalized.lastIndexOf(marker);
+    if (markerIndex !== -1) {
+        remainder = normalized.slice(markerIndex + marker.length);
+    } else if (normalized.startsWith('node_modules/')) {
+        remainder = normalized.slice('node_modules/'.length);
+    } else if (
+        normalized.startsWith('.') ||
+        normalized.startsWith('/') ||
+        /^[A-Za-z]:\//.test(normalized)
+    ) {
+        return null;
+    } else {
+        remainder = normalized;
+    }
+
+    const segments = remainder.split('/');
+    if (segments[0].startsWith('@')) {
+        return segments.length > 1 ? `${segments[0]}/${segments[1]}` : segments[0];
+    }
+    return segments[0] || null;
+}
+
+function isBabelLoader(loader: string): boolean {
+    return loaderPackageName(loader) === 'babel-loader';
 }
 
 function forbiddenLoaderName(loader: string): string | null {
-    const normalized = normalizeLoader(loader);
-    for (const name of FORBIDDEN_TS_COMPILER_LOADERS) {
-        if (
-            normalized === name ||
-            normalized.endsWith(`/node_modules/${name}`) ||
-            normalized.includes(`/node_modules/${name}/`)
-        ) {
-            return name;
-        }
-    }
-    return null;
+    const name = loaderPackageName(loader);
+    return name !== null && FORBIDDEN_TS_COMPILER_LOADERS.includes(name) ? name : null;
 }
 
 function jestTransformerName(transformer: unknown): string | null {
@@ -254,10 +306,12 @@ describe('build toolchain contract', () => {
             webpackVersion: actualVersion,
             minimumVersion: MINIMUM_WEBPACK_VERSION,
             satisfiesMinimum: compareVersions(actualVersion, MINIMUM_WEBPACK_VERSION) >= 0,
+            docs: BUILD_DOCS,
         }).toEqual({
             webpackVersion: actualVersion,
             minimumVersion: MINIMUM_WEBPACK_VERSION,
             satisfiesMinimum: true,
+            docs: BUILD_DOCS,
         });
     });
 
@@ -272,10 +326,12 @@ describe('build toolchain contract', () => {
                 loader,
                 declaredInManifest: declared.has(loader),
                 installed: existsSync(path.join(rootDir, 'node_modules', loader, 'package.json')),
+                docs: BUILD_DOCS,
             }).toEqual({
                 loader,
                 declaredInManifest: false,
                 installed: false,
+                docs: BUILD_DOCS,
             });
         }
     });
@@ -285,16 +341,30 @@ describe('build toolchain contract', () => {
 
         it('do not reference a TypeScript compiler API loader in any rule', () => {
             for (const { file, config } of webpackConfigs) {
-                for (const rule of allRules(config)) {
+                const rules = allRules(config);
+                expect({
+                    file,
+                    ruleCount: rules.length,
+                    hasRules: rules.length > 0,
+                    docs: BUILD_DOCS,
+                }).toEqual({
+                    file,
+                    ruleCount: expect.any(Number),
+                    hasRules: true,
+                    docs: BUILD_DOCS,
+                });
+                for (const rule of rules) {
                     for (const loader of ruleLoaders(rule)) {
                         expect({
                             file,
                             loader,
                             forbiddenLoader: forbiddenLoaderName(loader),
+                            docs: BUILD_DOCS,
                         }).toEqual({
                             file,
                             loader,
                             forbiddenLoader: null,
+                            docs: BUILD_DOCS,
                         });
                     }
                 }
@@ -310,11 +380,13 @@ describe('build toolchain contract', () => {
                         target,
                         loaders,
                         onlyBabelLoader: loaders.length > 0 && loaders.every(isBabelLoader),
+                        docs: BUILD_DOCS,
                     }).toEqual({
                         file,
                         target,
                         loaders,
                         onlyBabelLoader: true,
+                        docs: BUILD_DOCS,
                     });
                 }
             }
@@ -341,10 +413,12 @@ describe('build toolchain contract', () => {
                 onlyBabelJest:
                     matching.length > 0 &&
                     matching.every((entry) => entry.transformer === 'babel-jest'),
+                docs: BUILD_DOCS,
             }).toEqual({
                 target,
                 matching,
                 onlyBabelJest: true,
+                docs: BUILD_DOCS,
             });
         }
     });

@@ -38,6 +38,18 @@ describe('ESLint renderer runtime boundary', () => {
                 "import { ipcRenderer } from 'electron';\n" +
                 'export const renderer = ipcRenderer;\n',
         },
+        {
+            scenario: 'Node built-in from shared components',
+            path: 'src/components/common/Example.ts',
+            sample: "import fs from 'fs';\nexport const readFile = fs.readFileSync;\n",
+        },
+        {
+            scenario: 'main-process module from shared components',
+            path: 'src/components/common/Example.ts',
+            sample:
+                "import { dbNames } from '../../../main/db/types';\n" +
+                'export const names = dbNames;\n',
+        },
     ])(
         'fails lint as an error when renderer source imports a $scenario at runtime',
         async ({ scenario, path, sample }) => {
@@ -92,6 +104,27 @@ describe('ESLint renderer runtime boundary', () => {
             "import { DBs, runInTransaction } from '../main/db';\n" +
             "import fs from 'node:fs';\n" +
             'export const testDeps = { DBs, runInTransaction, fs };\n';
+        const messages = await lintSource(path, sample);
+
+        expect({
+            path,
+            rule: boundaryRule,
+            sample,
+            violations: boundaryViolations(messages),
+        }).toEqual({
+            path,
+            rule: boundaryRule,
+            sample,
+            violations: [],
+        });
+    });
+
+    it('does not apply the boundary rule to shared component test files', async () => {
+        const path = 'src/components/common/Example.test.tsx';
+        const sample =
+            "import { dbNames } from '../../main/db/types';\n" +
+            "import fs from 'node:fs';\n" +
+            'export const testDeps = { dbNames, fs };\n';
         const messages = await lintSource(path, sample);
 
         expect({

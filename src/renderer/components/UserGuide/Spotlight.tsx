@@ -154,6 +154,9 @@ export const Spotlight: FC<SpotlightProps> = (props: SpotlightProps) => {
                     height: h,
                 })}
             />
+            {/* Pointer-only interceptor (not an interactive entry point): demo
+                steps swallow clicks here; the keyboard path uses the real
+                controls UserGuide already provides. */}
             <div
                 style={holeStyle}
                 aria-hidden="true"

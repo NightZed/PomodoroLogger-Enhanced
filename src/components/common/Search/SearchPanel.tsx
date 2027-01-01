@@ -14,10 +14,17 @@ const StyledPanel = styled(Markdown)`
     max-width: 280px;
 `;
 
-const Tag = styled.button`
+const TagButton = styled.button`
     appearance: none;
+    margin: 0;
+    padding: 0;
     border: 0;
-    font-family: inherit;
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: inherit;
+    text-align: inherit;
+    cursor: pointer;
 `;
 
 const Title = styled.p`
@@ -50,9 +57,14 @@ export const SearchPanel = ({ history: _history, tags, search }: PanelProps) => 
                     <Group>
                         {tags.map((x) => (
                             <React.Fragment key={x}>
-                                <Tag type="button" className="pl-tag" onClick={setSearch(x)}>
+                                <TagButton
+                                    type="button"
+                                    className="pl-tag"
+                                    data-pressable
+                                    onClick={setSearch(x)}
+                                >
                                     {x}
-                                </Tag>
+                                </TagButton>
                                 <span />
                             </React.Fragment>
                         ))}

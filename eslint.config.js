@@ -70,6 +70,16 @@ function hasIdCondition(argument) {
     });
 }
 
+/**
+ * Local rule: reject `findSync` scans on the session repository unless the
+ * query includes an `_id` condition.
+ *
+ * Heuristic limits: the session repository is recognised by the callee
+ * object's name containing `session`, so an aliased binding can slip through;
+ * query arguments that are variables or non-object literals are conservatively
+ * reported as errors; exact/batched `_id` reads and non-session repositories
+ * are allowed.
+ */
 const sessionFindSyncRule = {
     meta: {
         type: 'problem',
@@ -222,12 +232,17 @@ module.exports = tseslint.config(
         }
     },
     {
-        // Renderer runtime code runs in the browser sandbox: it reaches the
-        // main process only through `window.api` and has no Node globals.
-        // `import type` is erased before runtime, so main-process payload types
-        // stay shareable. Renderer tests may import the real database layer.
-        files: ['src/renderer/**/*.{ts,tsx}'],
-        ignores: ['src/renderer/**/*.{test,spec}.{ts,tsx}'],
+        // Renderer runtime code (including the shared src/components library
+        // that sits in the renderer bundle) runs in the browser sandbox: it
+        // reaches the main process only through `window.api` and has no Node
+        // globals. `import type` is erased before runtime, so main-process
+        // payload types stay shareable. Renderer tests may import the real
+        // database layer.
+        files: ['src/renderer/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
+        ignores: [
+            'src/renderer/**/*.{test,spec}.{ts,tsx}',
+            'src/components/**/*.{test,spec}.{ts,tsx}'
+        ],
         rules: {
             '@typescript-eslint/no-restricted-imports': [
                 'error',

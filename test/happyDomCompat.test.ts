@@ -207,4 +207,23 @@ describe('test environment shims (happy-dom-compat.js)', () => {
         element.remove();
         styleElement.remove();
     });
+
+    // Regression: happy-dom bound Storage methods onto the instance on first
+    // access, so a jest.spyOn(Storage.prototype, 'removeItem') installed after
+    // an earlier call observed nothing (UserGuide/actions tour progress test).
+    it('resolves Storage methods through Storage.prototype so later spies observe calls', () => {
+        localStorage.removeItem('compat-storage-pre');
+        sessionStorage.removeItem('compat-storage-pre');
+
+        const removeItem = jest.spyOn(Storage.prototype, 'removeItem');
+        try {
+            localStorage.removeItem('compat-storage-local');
+            sessionStorage.removeItem('compat-storage-session');
+
+            expect(removeItem).toHaveBeenCalledWith('compat-storage-local');
+            expect(removeItem).toHaveBeenCalledWith('compat-storage-session');
+        } finally {
+            removeItem.mockRestore();
+        }
+    });
 });

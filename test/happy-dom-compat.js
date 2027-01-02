@@ -27,17 +27,21 @@
  *    resolves in stylesheets like it does with the app shell mounted.
  * 10. Drop happy-dom's stale selector-match and computed-style caches after
  *     attribute changes so descendant styles are recomputed like jsdom does.
+ * 11. Keep `localStorage` / `sessionStorage` methods resolved through
+ *     `Storage.prototype`, so `jest.spyOn(Storage.prototype, ...)` observes
+ *     calls after the instance was already used.
  *
  * All of them are meant to be no-ops under jsdom: it already lacks the
  * animation event constructors and `IntersectionObserver`, creates its test
  * document with `<!DOCTYPE html>`, returns zero for SVG layout metrics,
  * serialises the colour properties below as `rgb()` / `rgba()` in both
  * computed and inline styles, returns standard node names from
- * `Node.prototype.nodeName`, continues its NodeIterator after a removal, and
- * recomputes descendant styles itself when an ancestor attribute changes.
- * This file must not touch product code or test assertions. Every shim depends
- * on a third-party or engine implementation detail noted at the shim itself;
- * when upgrading happy-dom, `@rc-component/motion`, antd, `@hello-pangea/dnd`,
+ * `Node.prototype.nodeName`, continues its NodeIterator after a removal,
+ * recomputes descendant styles itself when an ancestor attribute changes, and
+ * resolves Storage methods through the prototype already. This file must not
+ * touch product code or test assertions. Every shim depends on a third-party
+ * or engine implementation detail noted at the shim itself; when upgrading
+ * happy-dom, `@rc-component/motion`, antd, `@hello-pangea/dnd`,
  * `@testing-library/dom`, styled-components or DOMPurify, rerun
  * `test/happyDomCompat.test.ts` and the heavy interaction suites listed in
  * `docs/testing.md`.
@@ -866,4 +870,67 @@ if (typeof window !== 'undefined' && 'happyDOM' in window) {
             });
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// 11. Keep Storage methods resolved through Storage.prototype
+// ---------------------------------------------------------------------------
+// happy-dom's `Storage` constructor returns a Proxy whose `get` trap runs
+// `ClassMethodBinder.bind()` for every member it reads. On the first read of
+// `localStorage.removeItem` (or any other Storage member) the binder defines a
+// bound copy as an own property on the instance, which shadows the prototype
+// from then on. jsdom keeps Storage methods on `Storage.prototype` only, so a
+// test that calls `localStorage.removeItem(...)` before
+// `jest.spyOn(Storage.prototype, 'removeItem')` still observes later calls
+// through the spy; under happy-dom the spy on the prototype was bypassed by
+// the own bound copy, and UserGuide's "removes the saved tour progress when
+// the tour finishes" saw zero calls.
+//
+// Replacing each instance member with an accessor that reads from the
+// prototype on every access makes a spy installed at any time take effect.
+// happy-dom's `defineProperty` trap marks the property as not-to-bind, so the
+// binder does not reinstall own methods; named/indexed item access
+// (`localStorage.foo`), `length`, `key`, `clear` and iteration keep the
+// Storage Proxy semantics. Only the `Storage` instance members are changed,
+// not the window property, so tests replacing `window.localStorage` (see
+// updateNotesCache.test.ts) are unaffected.
+//
+// Only happy-dom is touched: `window.happyDOM` exists under
+// `@happy-dom/jest-environment` and is absent in jsdom, which already resolves
+// Storage methods through the prototype; this block is skipped there.
+//
+// Maintenance risk: this relies on happy-dom's Storage instances being Proxies
+// whose `get` reaches `Storage.prototype` members and whose `defineProperty`
+// trap stores own accessors on the wrapped target, plus the `window.happyDOM`
+// global. If a future happy-dom changes any of these, rerun
+// `test/happyDomCompat.test.ts` and the UserGuide / updateNotes suites.
+const alignStorageWithPrototype = (storage) => {
+    if (storage == null) {
+        return;
+    }
+    const prototype = Object.getPrototypeOf(storage);
+    if (prototype == null) {
+        return;
+    }
+    for (const property of Object.getOwnPropertyNames(prototype)) {
+        if (property === 'constructor') {
+            continue;
+        }
+        Object.defineProperty(storage, property, {
+            configurable: true,
+            get() {
+                return Reflect.get(prototype, property, this);
+            },
+        });
+    }
+};
+
+if (
+    typeof window !== 'undefined' &&
+    typeof window.happyDOM !== 'undefined' &&
+    window.localStorage != null &&
+    window.sessionStorage != null
+) {
+    alignStorageWithPrototype(window.localStorage);
+    alignStorageWithPrototype(window.sessionStorage);
 }

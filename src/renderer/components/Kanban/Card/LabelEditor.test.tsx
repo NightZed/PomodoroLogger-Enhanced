@@ -421,6 +421,70 @@ describe('LabelEditor editable palette', () => {
         expect(onChange).toHaveBeenCalledWith([{ name: 'bug', color: '#abcdef' }]);
     });
 
+    it('edits the fourth factory slot from the label popover and shows the new colour on the dot', () => {
+        render(<Harness labels={[{ name: 'bug', color: '#444444' }]} />, { container });
+        fireEvent.click(within(container).getByText('bug'));
+
+        const popup = popupLayer();
+        fireEvent.click(
+            within(popup).getByRole('button', { name: 'Edit color #444444', pressed: true })
+        );
+
+        const panel = slotPanel('Color slot 4');
+        const hex = within(panel).getByRole('textbox') as HTMLInputElement;
+        expect(hex.value).toBe('444444');
+        fireEvent.change(hex, { target: { value: '123456' } });
+        fireEvent.blur(hex);
+
+        const last = onPaletteChange.mock.calls[onPaletteChange.mock.calls.length - 1][0];
+        expect({ slot2: last[2], slot3: last[3], slot4: last[4] }).toEqual({
+            slot2: '#333333',
+            slot3: '#123456',
+            slot4: '#555555',
+        });
+        const dot = within(popup).getByRole('button', {
+            name: 'Edit color #123456',
+            pressed: true,
+        });
+        expect(dot.getAttribute('aria-pressed')).toBe('true');
+        // A palette edit is a palette draft; the label itself is untouched.
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('follows an external palette change on the selected dot', () => {
+        const initial = LABEL_COLORS.slice();
+        const { rerender } = render(
+            <LabelEditor
+                labels={[{ name: 'bug', color: '#eb5a46' }]}
+                onChange={onChange}
+                suggestions={[]}
+                palette={initial}
+                onPaletteChange={onPaletteChange}
+            />,
+            { container }
+        );
+        fireEvent.click(within(container).getByText('bug'));
+        expect(
+            within(popupLayer()).getByRole('button', { name: 'Edit color #eb5a46', pressed: true })
+        ).toBeTruthy();
+
+        const next = initial.slice();
+        next[3] = '#abcdef';
+        rerender(
+            <LabelEditor
+                labels={[{ name: 'bug', color: '#eb5a46' }]}
+                onChange={onChange}
+                suggestions={[]}
+                palette={next}
+                onPaletteChange={onPaletteChange}
+            />
+        );
+
+        expect(
+            within(popupLayer()).getByRole('button', { name: 'Edit color #abcdef', pressed: true })
+        ).toBeTruthy();
+    });
+
     it('resets only the slot being edited', () => {
         render(<Harness />, { container });
 

@@ -110,6 +110,34 @@ expect({ dependency, installed: packageIsInstalled(dependency) })
 
 实现任务收尾：按 `/implement` skill 的要求，一个实现任务完成时在本地跑一次 `pnpm test` 全量，再进入提交 / 审阅收尾（`docs/workflow.md`「实现、审阅与提交」）。
 
+## 重交互测试与查询成本
+
+`getByRole(role, { name })` 在 jsdom 里很贵：它会对作用域内每个同角色候选逐个解析可访问名称，解析时要读 `display` / `visibility`，而每次 `getComputedStyle` 都按当前样式表重算级联——页面里 antd 与 styled-components 注入约两千条规则（数百 KB CSS）。候选越多、作用域越大，单次查询越慢，整棵编辑器树上的带名称查询可达数秒。
+
+因此编辑器交互测试分两层：
+
+- 面板与子组件行为直接渲染小组件测试：看板标记面板（`BoardMarkPanel.test.tsx`）、标签编辑器的调色板与标签弹层（`LabelEditor.test.tsx`）。
+- 完整编辑器只保留端到端关键路径：`BoardEditor.marks.test.tsx`、`CardEditor.labels.test.tsx`、`CardEditor.marks.test.tsx`、`Kanban.form.test.tsx`（打开、选择、保存 / 取消、草稿提交与丢弃、关闭焦点等）。
+
+写这类测试的约定：
+
+- 在已取得的局部容器内查询（`within(panel)`、`within(dialog)`），同一用例内复用已查到的元素；需要一组按钮时用一次 `getAllByRole` 取回再断言，不要在整页 `screen` 上反复扫描。
+- 一个用例同时验证多个独立行为时拆成多个用例，既降低单用例耗时，也让失败直接定位。
+- 不为速度删断言、放宽断言或改成 class / 测试 id 查询，仍按 role 与可访问名称断言。
+
+2027-01-02 实测（Windows 10，4 核 i5-6500，全量 `pnpm test`，固定同一台机器与并发配置；从 JUnit 的 `<testsuite time>` / `<testcase time>` 取数）：
+
+| 套件 | 优化前套件耗时 / 最重用例 | 优化后套件耗时 / 最重用例 |
+| --- | --- | --- |
+| `BoardEditor.marks` | 201.1 s / 27.2 s | 165.8 s / 19.4 s |
+| `CardEditor.marks` | 249.2 s / 49.4 s | 167.7 s / 16.1 s |
+| `CardEditor.labels` | 87.4 s / 31.3 s | 31.8 s / 12.4 s |
+| `Kanban.form` | 101.7 s / 33.3 s | 68.1 s / 15.8 s |
+
+全量墙钟从 421.0 s 降到 308.9 s，单用例最大值从 49.4 s 降到 19.4 s（>30 s 用例从 4 条降到 0），用例数从 1,799 增到 1,819（新增面板用例与拆分用例）。四个文件已不再设置文件级 90 秒超时，全局 `testTimeout` 仍为 30 秒；`List/action.test.ts` 的固定 30 秒保持不变。直接渲染的小组件很便宜，例如 `BoardMarkPanel.test.tsx` 全套 14 条用例 7.5 s、最长单条 0.9 s。
+
+重新评估的触发条件：编辑器测试数量继续增长，或再有单用例逼近 30 秒阈值时，在同一台固定机器上重跑全量 `pnpm test` 并从 JUnit 记录单用例最大 / 中位耗时与套件总耗时。只有结构瘦身后仍有用例超阈值，才进入轻量 DOM（`happy-dom`）或真实浏览器组件层评估；目前未触发，不做迁移。已经验证无效、不要重复的方向：只在编辑当前槽时挂载颜色选择器；在 jsdom 兼容层跳过伪元素样式或按元素缓存计算样式。
+
 ## 发现但本次不修的存量测试违规
 
 改代码、改测试或提交前审阅时看到的既有用例违规（越界 mock、断言 `className`、断言 mock 被调用或调用次数、mock 第三方组件的内部文件如 `antd/lib/input/TextArea`），只要这次不改，就在 `.scratch/test-compliance/spec.md` 的待修复节追加一行（没有该文件就建，单文件即可，不拆票），提交信息里点一句指过去。

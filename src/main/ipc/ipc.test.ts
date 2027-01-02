@@ -189,7 +189,10 @@ describe('main/ipc', () => {
     it('validates arguments before invoking the handler', async () => {
         const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
 
-        await expect(handlers['windowAction'](trustedEvent, 'invalid')).rejects.toThrow(TypeError);
+        await expect(handlers['minimizeWindow'](trustedEvent, 'not-a-boolean')).rejects.toThrow(
+            TypeError
+        );
+        expect(mockWin.setAlwaysOnTop).not.toHaveBeenCalled();
         expect(consoleError).toHaveBeenCalled();
     });
 

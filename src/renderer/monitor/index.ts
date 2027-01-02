@@ -51,14 +51,12 @@ export class Monitor {
      * Throw the current session away completely: stop collecting and drop the
      * record.
      *
-     * Use this whenever the session is discarded (Stop, mode switch,
-     * unmount). `clear()` alone is the right call once the record has been
-     * staged or saved.
+     * Kept as the semantic name for discarding a session (Stop, mode switch,
+     * unmount); since the periodic screenshot feature was removed it has the
+     * same effect as `clear()`.
      */
     discard = () => {
-        this.winMonitor.stop();
-        this.recorder.stop();
-        this.recorder.clear();
+        this.clear();
     };
 
     get sessionData(): PomodoroRecord {

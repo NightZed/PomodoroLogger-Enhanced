@@ -97,5 +97,6 @@ Status: resolved
 - 删除 renderer 的截图采集与可用性判断模块及对应测试；活动窗口监控、会话记录器、`Monitor`、会话管理器不再有截图定时、`screenshots` 字段或删除截图封装。
 - 删除 main 的 `SaveScreenshot` / `DeleteScreenshots` / `DesktopSource` IPC、参数校验、preload 绑定与类型、桌面捕获源与截图文件写入/删除逻辑；`ClearUserFiles` 保留为删除遗留 `screenshots` 目录（不重建），启动时不再创建该目录。
 - 删除 `screenShotInterval` 设置（状态、默认值、action、reducer、重置、设置页开关与重启提示）与中英文三个截图 i18n key；会话 schema 与建表 DDL 不再定义 `screenshots` 列，旧库列/旧 `doc` 字段与磁盘旧截图不主动删除。
-- 更新设置、日志/数据目录、会话、诊断、i18n 与测试规范文档；`docs/testing.md` 的 happy-dom 评估记录注明 `screenshot` 套件已随退役删除。
-- 验证：`pnpm typecheck` 与 `pnpm lint` 通过；修改的 11 个测试文件共 311 个用例全部通过，`src/main` + `src/renderer/monitor` 29 个套件 262 个用例通过；共删除 2 个测试文件与 15 个截图相关用例（预计全量用例数 1,822 → 1,807）。按 `docs/testing.md` 本地验证范围未在本地跑全量，交由 PR CI 确认。
+- 更新设置、日志/数据目录、会话、诊断、i18n 与测试规范文档；`docs/testing.md` 的 happy-dom 评估记录注明 `screenshot` 套件已随退役删除；`docs/architecture/data.md` 与 `session.md` 记录退役与旧数据保留策略。
+- 评审修复：删除失去消费者的 `isPackaged`（`buildInfo`）桥接与测试、`Monitor.discard` 复用 `clear`、补充新库无 `screenshots` 列且新会话不写该字段的仓储测试、修正过时注释与文档引用。
+- 验证：`pnpm typecheck` 与 `pnpm lint` 通过；受影响测试（`src/renderer/monitor`、`src/main`、Setting、Timer action/Timer）31 个套件 476 个用例全部通过；共删除 3 个测试文件（截图相关 2 个 + `buildInfo.test.ts`，共 8 个用例）与其他 10 个截图相关用例，新增 1 个仓储断言用例（预计全量用例数 1,822 → 1,805）。按 `docs/testing.md` 本地验证范围未在本地跑全量，交由 PR CI 确认。

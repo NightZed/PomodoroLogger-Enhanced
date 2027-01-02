@@ -58,7 +58,7 @@ export const logDir = isProduction ? join(baseDir, 'logs') : join(localDataDir, 
 /**
  * Folder that holds everything above (`db`, `db-bk`), i.e. what the settings
  * page's "Open Data Folder" button shows in the file manager. Created as a
- * side effect of the `mkdirSync` calls below.
+ * side effect of the `mkdirSync` call below.
  */
 export const dataDir = isProduction ? baseDir : localDataDir;
 

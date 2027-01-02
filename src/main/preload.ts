@@ -52,7 +52,6 @@ import type {
 import type { TrayActionKey } from '../renderer/components/Timer/sessionState';
 import { parseInitialTheme } from './ipc/initialTheme';
 import { parseInitialLanguage } from './ipc/initialLanguage';
-import { parseBuildInfo } from './ipc/buildInfo';
 
 const invoke = <T>(channel: string, ...args: unknown[]): Promise<T> =>
     ipcRenderer.invoke(channel, ...args) as Promise<T>;
@@ -109,10 +108,6 @@ if (initialTheme?.splashBackground) {
 
 const api: ExposedAPI = {
     platform: currentPlatform(),
-    isPackaged:
-        typeof process !== 'undefined' && Array.isArray(process.argv)
-            ? parseBuildInfo(process.argv)
-            : false,
     initialTheme,
     initialLanguage:
         typeof process !== 'undefined' && Array.isArray(process.argv)

@@ -372,6 +372,28 @@ describe('SQLite repository query/update mapping', () => {
             connection.close();
         }
     });
+
+    it('does not create a screenshots column or write a screenshots field for new sessions', async () => {
+        const { connection, sessions } = setup();
+        try {
+            const columns = (connection.prepare('PRAGMA table_info(sessions)').all() as any[]).map(
+                (column) => column.name
+            );
+            expect(columns).not.toContain('screenshots');
+
+            await sessions.insert({
+                _id: 'new',
+                startTime: 1000,
+                spentTimeInHour: 0,
+                switchTimes: 0,
+                apps: {},
+            });
+            const [row] = await sessions.find({ _id: 'new' });
+            expect(row).not.toHaveProperty('screenshots');
+        } finally {
+            connection.close();
+        }
+    });
 });
 
 describe('column-only reads', () => {

@@ -42,3 +42,5 @@ repository 沿用旧的 NeDB API（`find` / `findOne` / `insert` / `update` / `r
 | 生产                    | `%APPDATA%\PomodoroLogger`             |
 
 由 `src/main/config.ts` 决定。
+
+周期截图功能已退役（见 `docs/architecture/session.md`）：新库的 `sessions` 表不再创建 `screenshots` 列，新会话也不写入该字段；旧库已有的 `screenshots` 列与旧 `doc` 中的 `screenshots` 字段保留不动、不再读写，不做删列迁移。旧 `settings` 表中的 `screenShotInterval` 键同样不再加载。旧版本遗留的 `<dataDir>/screenshots` 目录只在「删除全部用户数据」时清理。

@@ -6,6 +6,8 @@
 
 `src/renderer/monitor` 采集活动窗口（`src/main/activeWin.ts` 包装 `get-windows`，懒加载并记录到 `logs/active-win.log`），按应用/按标题把时间聚合成 `PomodoroRecord`。
 
+周期截图功能已退役：监控不再采集或保存截图，`PomodoroRecord` 不含 `screenshots` 字段。旧版本遗留的 `screenshots/` 目录与数据库旧字段的处理见 `docs/architecture/data.md`。
+
 番茄结束时由主进程 `recordFinishedSession`（`src/main/db/finishedSession.ts`）在一条事务里写入会话行、看板汇总与卡片归属，失败整笔回滚、不挂卡，渲染层用 `applyFinishedSession` 替换事务返回的行。
 
 会话开始时 `startTimer` 把当时的时长快照进 `TimerState.sessionDuration`。运行中改设置页的专注/休息时长只影响下一场：落库的 `spentTimeInHour`、进度环、已用时间与 Finish 最短专注判定都读这份快照，不能回头读实时的 `focusDuration`——否则中途调长/调短设置，已跑的那场记录会按新值写，和实际目标时长对不上。

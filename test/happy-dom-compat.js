@@ -21,18 +21,20 @@
  *    node (DOMPurify sanitises while iterating).
  * 7. Hide the `IntersectionObserver` constructor so lazy viewport rendering
  *    falls back to immediate rendering, as it does under jsdom.
+ * 8. Normalise hex colours in inline `element.style` reads to `rgb()` /
+ *    `rgba()`.
  *
  * All of them are meant to be no-ops under jsdom: it already lacks the
  * animation event constructors and `IntersectionObserver`, creates its test
  * document with `<!DOCTYPE html>`, returns zero for SVG layout metrics,
- * serialises the colour properties below as `rgb()` / `rgba()`, returns
- * standard node names from `Node.prototype.nodeName`, and continues its
- * NodeIterator after a removal. This file must not touch product code or test
- * assertions. Every shim depends on a third-party or engine implementation
- * detail noted at the shim itself; when upgrading happy-dom,
- * `@rc-component/motion`, antd, `@hello-pangea/dnd`, styled-components or
- * DOMPurify, rerun `test/happyDomCompat.test.ts` and the heavy interaction
- * suites listed in `docs/testing.md`.
+ * serialises the colour properties below as `rgb()` / `rgba()` in both
+ * computed and inline styles, returns standard node names from
+ * `Node.prototype.nodeName`, and continues its NodeIterator after a removal.
+ * This file must not touch product code or test assertions. Every shim depends
+ * on a third-party or engine implementation detail noted at the shim itself;
+ * when upgrading happy-dom, `@rc-component/motion`, antd, `@hello-pangea/dnd`,
+ * styled-components or DOMPurify, rerun `test/happyDomCompat.test.ts` and the
+ * heavy interaction suites listed in `docs/testing.md`.
  */
 
 // ---------------------------------------------------------------------------
@@ -116,7 +118,7 @@ const SVG_LAYOUT_PROPERTIES = [
     'offsetWidth',
     'offsetHeight',
     'scrollWidth',
-    'scrollHeight'
+    'scrollHeight',
 ];
 
 if (typeof window !== 'undefined' && typeof window.SVGElement === 'function') {
@@ -151,7 +153,7 @@ if (typeof window !== 'undefined' && typeof window.SVGElement === 'function') {
                     }
                 }
                 return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-            }
+            },
         });
     }
 }
@@ -215,10 +217,11 @@ const COLOR_PROPERTIES = new Set([
     'flood-color',
     'lighting-color',
     '-webkit-text-fill-color',
-    '-webkit-text-stroke-color'
+    '-webkit-text-stroke-color',
 ]);
 
-const HEX_COLOR = /^#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])/;
+const HEX_COLOR =
+    /^#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])/;
 
 const toKebabCase = (property) => property.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
 
@@ -349,11 +352,7 @@ const normalizeHexColors = (value) => {
 };
 
 const normalizeComputedStyleValue = (property, value) => {
-    if (
-        typeof property !== 'string' ||
-        typeof value !== 'string' ||
-        !value.includes('#')
-    ) {
+    if (typeof property !== 'string' || typeof value !== 'string' || !value.includes('#')) {
         return value;
     }
     if (!COLOR_PROPERTIES.has(toKebabCase(property).toLowerCase())) {
@@ -370,21 +369,20 @@ const getComputedStyleWithColorNormalisation = (element, pseudoElement) =>
     new Proxy(engineGetComputedStyle(element, pseudoElement), {
         get(target, property, receiver) {
             if (property === 'getPropertyValue') {
-                return (name) =>
-                    normalizeComputedStyleValue(name, target.getPropertyValue(name));
+                return (name) => normalizeComputedStyleValue(name, target.getPropertyValue(name));
             }
             const value = Reflect.get(target, property, receiver);
             if (typeof value === 'function') {
                 return value.bind(target);
             }
             return normalizeComputedStyleValue(property, value);
-        }
+        },
     });
 
 Object.defineProperty(window, 'getComputedStyle', {
     configurable: true,
     writable: true,
-    value: getComputedStyleWithColorNormalisation
+    value: getComputedStyleWithColorNormalisation,
 });
 
 // ---------------------------------------------------------------------------
@@ -458,7 +456,7 @@ if (
                     default:
                         return baseNodeNameGet.call(this);
                 }
-            }
+            },
         });
     }
 }
@@ -617,7 +615,7 @@ if (nodeIteratorOwner) {
                     }
                     return null;
                 },
-                detach() {}
+                detach() {},
             };
             return iterator;
         };
@@ -627,7 +625,7 @@ if (nodeIteratorOwner) {
             writable: true,
             value: function createNodeIterator(root, whatToShow, filter) {
                 return createSnapshotNodeIterator(root, whatToShow, filter);
-            }
+            },
         });
     }
 }
@@ -658,5 +656,43 @@ for (const root of new Set([window, globalThis])) {
             delete target['IntersectionObserver'];
         }
         target = Object.getPrototypeOf(target);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 8. Normalise inline-style hex colours to rgb() / rgba()
+// ---------------------------------------------------------------------------
+// `element.style.color`, `element.style.backgroundColor` and
+// `style.getPropertyValue(...)` under happy-dom return the authored hex string
+// (`#efd300`), while jsdom and Chromium serialise colour properties as
+// `rgb(...)` / `rgba(...)`. Shim 4 (computed styles) only wraps
+// `getComputedStyle`; inline styles are separate per-element
+// `CSSStyleDeclaration` instances.
+//
+// happy-dom implements `CSSStyleDeclaration` as a Proxy whose property reads
+// (`style.backgroundColor`, `style['background-color']`) delegate to the
+// prototype's `getPropertyValue(name)`. Wrapping that single method normalises
+// every inline property read while leaving writes, the `style` attribute,
+// cascade parsing and `removeProperty` untouched, so assigning hex still works
+// and stylesheet rules keep cascading normally. Only the colour properties from
+// shim 4 are rewritten, only when the value contains a hex token: `var(...)`,
+// `url(...)`, quoted strings and custom properties (`--pl-bg`) keep their
+// authored value, and values already serialised as `rgb()` / `rgba()` pass
+// through unchanged (so jsdom is a no-op).
+//
+// Maintenance risk: this relies on happy-dom routing inline property reads
+// through `CSSStyleDeclaration.prototype.getPropertyValue` and on the colour
+// property list matching jsdom's serialisation. `cssText` and the serialised
+// `style` attribute are deliberately left as happy-dom produces them; extend
+// this section if a test starts asserting those. If happy-dom starts
+// serialising `rgb()` itself, the `#` check turns this into a pass-through.
+if (typeof window !== 'undefined' && typeof window.CSSStyleDeclaration === 'function') {
+    const styleDeclarationPrototype = window.CSSStyleDeclaration.prototype;
+    const engineGetPropertyValue = styleDeclarationPrototype.getPropertyValue;
+
+    if (typeof engineGetPropertyValue === 'function') {
+        styleDeclarationPrototype.getPropertyValue = function getPropertyValue(name) {
+            return normalizeComputedStyleValue(name, engineGetPropertyValue.call(this, name));
+        };
     }
 }

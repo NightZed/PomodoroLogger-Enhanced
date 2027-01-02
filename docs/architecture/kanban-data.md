@@ -118,7 +118,7 @@ UI 是两步（选看板 → 选列表）共用一个 `AppModal`（`BoardListPic
 
 **分页**统一走 `SessionEditor/usePagedSessions`：三个 hook（卡片会话、未挂卡、无看板）只是它的薄包装，行、`total`、`loading`、`failed`、`hasMore` 都按 `listKey` 门控——换卡/换板/关闭时不会先闪上一份数据，首屏未返回时也不会显示空态。首屏失败落错误态；加载更多失败保留已加载的行（清空会连带丢掉草稿）；第一页（含 revision 刷新）还没落地时「加载更多」不发请求，否则会带着旧 offset 顶掉那次刷新。revision 刷新失败也按首屏失败处理（行会被清空），因为刷新替换的第一页已经不可信。保存后不再额外重查：`applyEdits` 必填，事务结果进 store 时 `unassignedRevision` 递增，hook 据此重读第一页。三处列表的行都是 `SessionSummary`；摘要的完整记录（含 `apps`）在点开桑基图时按 id 读，读不到时 `SessionEditor` 自己写 `data.log`（context 里带 `list` 说明来源）并提示，不再由调用点各传一份。
 
-**选择器**：看板、卡片、列表都是弹窗而不是下拉（要承载搜索、排序与隐藏标记）。宽高走 `components/dialogLayout.ts` 的共享常量（`DAY_EDITOR_WIDTH` / `DIALOG_BODY_HEIGHT` / `DIALOG_BODY_MAX_HEIGHT`）——它们与按天弹窗只隔一次点击，尺寸不同会被读成窗口在跳。测试不要断言像素：jsdom 没有布局，写死 `860px` 只会钉住今天的设计。
+**选择器**：看板、卡片、列表都是弹窗而不是下拉（要承载搜索、排序与隐藏标记）。宽高走 `components/dialogLayout.ts` 的共享常量（`DAY_EDITOR_WIDTH` / `DIALOG_BODY_HEIGHT` / `DIALOG_BODY_MAX_HEIGHT`）——它们与按天弹窗只隔一次点击，尺寸不同会被读成窗口在跳。测试不要断言像素：测试环境（jsdom / happy-dom）没有布局，写死 `860px` 只会钉住今天的设计。
 
 看板选择器默认不提供「无看板」，只有会话编辑器在开发构建（`__DEV__`）里打开它：生产用户把一个会话放进没有看板的状态后，只能从总览的 inbox 入口或历史页把它找回来。
 

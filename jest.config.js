@@ -25,6 +25,10 @@ module.exports = {
     setupFiles: ['<rootDir>/test/setup-env.js'],
     setupFilesAfterEnv: [
         '<rootDir>/test/react-act-environment.js',
+        // Environment-level happy-dom alignment shims. Loaded before the
+        // jsdom textarea wrapper because both wrap getComputedStyle; the
+        // textarea proxy then sits on top of the colour-normalising one.
+        '<rootDir>/test/happy-dom-compat.js',
         '<rootDir>/test/jsdom-compat.js',
         '<rootDir>/test/console-gate.js',
         '<rootDir>/test/dbBridge.ts',

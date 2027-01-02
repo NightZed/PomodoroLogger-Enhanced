@@ -106,9 +106,57 @@ expect({ dependency, installed: packageIsInstalled(dependency) })
 
 改动后的验证按影响面选范围，不要默认全量：不确定影响面时**按目录跑**（`pnpm test src/renderer/components/Timer`），比按依赖图挑文件省时——渲染层是一张大连通图，改 i18n、Redux 根或 `Application` 引用的组件时，依赖图会命中其中几乎所有重测试，而并行下的瓶颈是最慢的单文件，删掉轻量的 main 测试省不出墙钟时间。
 
-提交前固定跑 `pnpm typecheck && pnpm lint`，约 11 秒。全量交给 CI：`.github/workflows/test.yml` 在每次推送 master 和 PR 上跑 `pnpm typecheck`、`pnpm lint`、`pnpm test --ci`。本地改到 `jest.config.js`、`test/setup-*` 这类共享基建时仍要跑一次 `pnpm test` 全量确认（新增测试文件会加重 worker 内存，见 `workerIdleMemoryLimit`）。
+提交前固定跑 `pnpm typecheck && pnpm lint`，约 11 秒。全量交给 CI：`.github/workflows/test.yml` 在每次推送 master 和 PR 上跑 `pnpm typecheck`、`pnpm lint`、`pnpm test --ci`。本地改到 `jest.config.js`、`test/` 共享支撑（`setup-*`、`dbBridge.ts` 等）或 `__mocks__/` 这类测试共享基建时仍要跑一次 `pnpm test` 全量确认（新增测试文件会加重 worker 内存，见 `workerIdleMemoryLimit`）。
 
-实现任务收尾：按 `/implement` skill 的要求，一个实现任务完成时在本地跑一次 `pnpm test` 全量，再进入提交 / 审阅收尾（`docs/workflow.md`「实现、审阅与提交」）。
+实现任务收尾不要求在本地跑全量：按影响面验证后即可进入提交 / 审阅收尾，只有上面说的测试共享基建改动除外。这条是人工已确认的覆盖：若 skill 的默认建议与本节不同，全量相关的规则以本节为准。收尾的其余约定见 `docs/workflow.md`「实现、审阅与提交」。
+
+## 重交互测试与查询成本
+
+`getByRole(role, { name })` 在 jsdom 里很贵：它会对作用域内每个同角色候选逐个解析可访问名称，解析时要读 `display` / `visibility`，而每次 `getComputedStyle` 都按当前样式表重算级联——页面里 antd 与 styled-components 注入约两千条规则（数百 KB CSS）。候选越多、作用域越大，单次查询越慢，整棵编辑器树上的带名称查询可达数秒。
+
+因此编辑器交互测试分两层：
+
+- 面板与子组件行为直接渲染小组件测试：看板标记面板（`BoardMarkPanel.test.tsx`）、标签编辑器的调色板与标签弹层（`LabelEditor.test.tsx`）。
+- 完整编辑器只保留端到端关键路径：`BoardEditor.marks.test.tsx`、`CardEditor.labels.test.tsx`、`CardEditor.marks.test.tsx`、`Kanban.form.test.tsx`（打开、选择、保存 / 取消、草稿提交与丢弃、关闭焦点等）。
+
+写这类测试的约定：
+
+- 在已取得的局部容器内查询（`within(panel)`、`within(dialog)`），同一用例内复用已查到的元素；需要一组按钮时用一次 `getAllByRole` 取回再断言，不要在整页 `screen` 上反复扫描。
+- 一个用例同时验证多个独立行为时拆成多个用例，既降低单用例耗时，也让失败直接定位。
+- 不为速度删断言、放宽断言或改成 class / 测试 id 查询，仍按 role 与可访问名称断言。
+- 接近预算的容器查询可以先用便宜的 ARIA 属性过滤（例如标记触发按钮在面板关闭时带 `aria-expanded="false"`）再计算可访问名称；标记面板没有分组角色时，允许把查询限定在 `BoardMarkPanel` 的可见分节容器上，并在测试里注明这是已接受的测试专用定位。
+
+口径与采集方法：
+
+- **本地单用例目标是单跑口径**：逐个串行执行 `pnpm test <文件路径>`，保存根目录的 `junit.xml`，取其中每个 `<testcase time>`；目标为每个用例单跑低于 10 秒。
+- **CI 的 30 秒阈值是全量口径**：全量 `pnpm test` 并行运行，取 JUnit 的 `<testcase time>` 核对是否超过全局 `testTimeout`（30 秒），并记录 shell 墙钟时间与最重套件。
+- **基线出处**：优化前的完整基线记录在集成分支提交 `b820b8a` 的 `.scratch/test-suite-performance/baseline.md`；`.scratch` 目录按仓库约定在人工验收后归档删除，本节的优化前数字取自该记录，删除后仍可对照。
+
+2027-01-02 单跑实测（Windows 10，4 核 i5-6500，Node v26.13.1 / pnpm 11.28.11；逐套件串行，`junit.xml` 的 `<testcase time>`）：
+
+| 套件 | 优化前：用例数 / 套件 / 最重 / 中位 | 评审修复后：用例数 / 套件 / 最重 / 中位 |
+| --- | --- | --- |
+| `BoardEditor.marks` | 14 / 157.0 s / 17.245 s / 10.938 s | 14 / 96.0 s / 9.428 s / 6.164 s |
+| `CardEditor.marks` | 9 / 208.2 s / 44.509 s / 20.027 s | 14 / 105.4 s / 9.589 s / 7.541 s |
+| `CardEditor.labels` | 3 / 49.8 s / 15.717 s / 15.468 s | 3 / 24.8 s / 8.723 s / 6.204 s |
+| `Kanban.form` | 5 / 72.5 s / 22.681 s / 16.466 s | 6 / 41.6 s / 8.801 s / 5.296 s |
+
+修复后四个套件的每个用例单跑都低于 10 秒（最重 9.589 秒）。2027-01-02 全量 `pnpm test` 并行实测（同一台机器与并发配置，`maxWorkers=4`；从 JUnit 的 `<testsuite time>` / `<testcase time>` 取数）：
+
+| 套件 | 优化前套件耗时 / 最重用例 | 优化后（前次全量）套件耗时 / 最重用例 | 评审修复后套件耗时 / 最重用例 |
+| --- | --- | --- | --- |
+| `BoardEditor.marks` | 201.1 s / 27.2 s | 165.8 s / 19.4 s | 128.3 s / 14.660 s |
+| `CardEditor.marks` | 249.2 s / 49.4 s | 167.7 s / 16.1 s | 137.5 s / 15.294 s |
+| `CardEditor.labels` | 87.4 s / 31.3 s | 31.8 s / 12.4 s | 30.7 s / 13.685 s |
+| `Kanban.form` | 101.7 s / 33.3 s | 68.1 s / 15.8 s | 53.4 s / 12.521 s |
+
+全量墙钟从 421.0 s 降到 308.9 s，本次评审修复后复测为 300.7 s（Jest 自报 299.2 s，187 个套件、1,822 个用例全部通过，0 失败；用例数因新增面板用例与拆分用例从 1,799 增到 1,822）。本次全量单用例最大值 28.305 s（来自既有 `CardEditor estimate unit` 套件的用例，属并行调度波动；前一次全量最大值为 19.4 s），**超过全局 30 秒阈值的用例为 0 条**（优化前 4 条）。四个文件已不再设置文件级 90 秒超时，全局 `testTimeout` 仍为 30 秒；`List/action.test.ts` 的固定 30 秒保持不变。直接渲染的小组件很便宜，例如 `BoardMarkPanel.test.tsx` 全量并行下 6.7 s（单跑全套 15 条用例约 7.9 s、最长单条不到 1 s）。
+
+以上均为本机实测，不是 CI 结果：CI 全量验收在推送 / PR 阶段由 `.github/workflows/test.yml` 运行 `pnpm typecheck`、`pnpm lint`、`pnpm test --ci` 确认，未发生的 CI 不记作已通过。
+
+重新评估的触发条件：CI 的 `Test` 步骤持续超过 5 分钟，或在固定机器上复测单用例达到 24 秒以上（偶发的一次并行调度波动不算，例如前文记录的 28.305 s），或测试数量明显增长时，先在固定机器上重跑全量 `pnpm test` 并从 JUnit 记录单用例最大 / 中位耗时与套件总耗时、重排慢套件；先做针对性结构瘦身，仍不达标才进入轻量 DOM（`happy-dom`）或真实浏览器组件层评估。2027-01-02 观测：CI `Test` 步骤约 3 分钟（180.7 秒；看板标识 / 卡片标识引入前的 master 运行 97–132 秒；其间合并卡片标识后有一次 409 秒的异常运行，2027-01-02 master 246 秒）；CI 日志中带耗时的 19 个套件耗时之和 627.1 秒（并行运行下各套件时间之和，非墙钟），四个标识相关重交互套件合计 287.4 秒（约 46%），`CardEditor.marks` 112.5 秒、`BoardEditor.marks` 97.3 秒居前两位。同日 happy-dom 受控评估（`CardEditor.marks`，同机单次测量，jsdom 基线在 105–128 秒间波动）：jsdom 126.8 秒、happy-dom 23.0 秒（约 5.5 倍），14 个用例中 13 个通过，1 个「Escape 关闭面板并归还焦点」失败——antd Popover 的离场动效在 happy-dom 下不结束、面板未卸载；为不引入环境特化垫片或改变语义，结论为停止、不迁移。详细记录见 `.scratch/happy-dom-evaluation/report.md`（该目录验收后按约定归档删除，需要时用 `git log -- .scratch/happy-dom-evaluation` 从提交历史取）。已经验证无效、不要重复的方向：只在编辑当前槽时挂载颜色选择器；在 jsdom 兼容层跳过伪元素样式或按元素缓存计算样式。
+
+第二轮评估（2027-01-02，在第一轮停止后以 4 个测试环境级垫片为前提重新评估，垫片未改断言、未 mock 应用内部）：17 个 DOM 较重候选套件 306 用例在 happy-dom 下全部通过，套件耗时之和 833.1 秒 → 211.4 秒（约 3.9 倍；两次同配置运行的墙钟约 3.5–4.2 倍改善）；全量 dry-run 180 / 187 套件通过（1,797 / 1,819 已报告用例通过；6 个套件共 22 个用例失败，另有 `screenshot` 套件因 worker 崩溃未运行 3 个用例），本地墙钟 116.6 秒（jsdom 基线约 300.7 秒来自前次记录，非本次同会话复跑）。结论：第一轮的停止结论在带垫片的混合环境下推进为部分迁移可行（重交互编辑器套件可迁移），但未达到可全量切换；重新评估的触发条件不变，若推进迁移需另行 spec 并在 CI（ubuntu + Node 24.x）复核。细节与失败分类见 `.scratch/happy-dom-migration-evaluation/report.md`（该目录验收后按约定归档删除，需要时按 `git log` 从提交历史取）。
 
 ## 发现但本次不修的存量测试违规
 

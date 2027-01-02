@@ -1,16 +1,18 @@
 import * as React from 'react';
 import { App as AntdApp } from 'antd';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { Form } from 'antd';
 import { EditKanbanForm } from './BoardEditor';
 import { FeedbackContextBridge } from '../feedback/Feedback';
-import { LABEL_COLORS } from './Card/labelPalette';
 import { lightTokens } from '../../theme/tokens';
 import { contrastRatio } from '../../../../test/colorContrast';
-
-// Accessible-name role queries over the editor's antd cascade are slow in
-// jsdom (roughly 15-20 s per full interaction locally, about twice on CI).
-jest.setTimeout(90_000);
+import {
+    ensurePopupLayer,
+    FACTORY_PALETTE,
+    fillPaletteSlot,
+    MARK_DRAFT_CHOICES,
+    popupLayer,
+} from './MarkPanel.testSupport';
 
 const FeedbackProviders = ({ children }: { children: React.ReactNode }) => (
     <AntdApp>
@@ -19,9 +21,11 @@ const FeedbackProviders = ({ children }: { children: React.ReactNode }) => (
     </AntdApp>
 );
 
-const renderEditor = (ui: React.ReactElement) => render(ui, { wrapper: FeedbackProviders });
-
-const FACTORY_PALETTE = [...LABEL_COLORS, null, null, null, null, null];
+/** Renders the editor into the production-like popup layer so queries can stay local. */
+const renderEditor = (ui: React.ReactElement) => {
+    ensurePopupLayer();
+    return render(ui, { wrapper: FeedbackProviders });
+};
 
 const Harness = (props: {
     visible?: boolean;
@@ -63,6 +67,7 @@ const PaletteHarness = (props: {
     color?: string;
     colorStyle?: 'stripe' | 'tint' | 'border';
     initialPalette?: Array<string | null>;
+    onPaletteCommit?: jest.Mock;
 }) => {
     const [palette, setPalette] = React.useState(props.initialPalette ?? FACTORY_PALETTE);
     return (
@@ -73,9 +78,66 @@ const PaletteHarness = (props: {
             color={props.color}
             colorStyle={props.colorStyle}
             boardColorPalette={palette}
-            onBoardColorPaletteChange={setPalette}
+            onBoardColorPaletteChange={(next) => {
+                props.onPaletteCommit?.(next);
+                setPalette(next);
+            }}
         />
     );
+};
+
+const mainDialog = (title: 'Edit' | 'Create a new board' = 'Edit'): HTMLElement =>
+    within(popupLayer()).getByRole('dialog', { name: title });
+
+const openPanelFrom = async (trigger: HTMLElement): Promise<HTMLElement> => {
+    fireEvent.click(trigger);
+    return within(popupLayer()).findByRole('dialog', { name: 'Board mark' });
+};
+
+const panelButton = (panel: HTMLElement, name: string | RegExp) =>
+    within(panel).getByRole('button', { name });
+
+/**
+ * Reads the mark trigger and the footer action in one role query over the
+ * editor dialog; repeated named queries over the same dialog recompute the
+ * accessible names of every button in it.
+ */
+const editorControls = (dialog: HTMLElement, action: 'Save' | 'Create') => {
+    const buttons = within(dialog).getAllByRole('button', {
+        name: new RegExp(`^(Board mark.*|${action})$`),
+    });
+    const trigger = buttons.find((button) =>
+        (button.getAttribute('aria-label') ?? '').startsWith('Board mark')
+    );
+    const actionButton = buttons.find((button) => (button.textContent ?? '').trim() === action);
+    if (!trigger || !actionButton) {
+        throw new Error(`Missing Board mark trigger or ${action} button`);
+    }
+    return { trigger, actionButton };
+};
+
+const clickButton = async (button: HTMLElement) => {
+    await act(async () => {
+        fireEvent.click(button);
+    });
+};
+
+/** Maps the matched panel buttons by their accessible label / visible text. */
+const buttonsByName = (container: HTMLElement, pattern: RegExp) => {
+    const map = new Map<string, HTMLElement>();
+    for (const button of within(container).getAllByRole('button', { name: pattern })) {
+        const name = button.getAttribute('aria-label') ?? (button.textContent ?? '').trim();
+        map.set(name, button);
+    }
+    return map;
+};
+
+const requireButton = (buttons: Map<string, HTMLElement>, name: string): HTMLElement => {
+    const found = buttons.get(name);
+    if (!found) {
+        throw new Error(`Missing button named ${name}`);
+    }
+    return found;
 };
 
 describe('EditKanbanForm board mark', () => {
@@ -84,47 +146,28 @@ describe('EditKanbanForm board mark', () => {
         document.body.innerHTML = '';
     });
 
-    const openPanel = (name: string | RegExp = 'Board mark') => {
-        fireEvent.click(screen.getByRole('button', { name }));
-    };
-
-    const fillSlot = async (slot: number, hex: string) => {
-        fireEvent.click(screen.getByRole('button', { name: `Add color ${slot}` }));
-        const panel = await screen.findByRole('group', { name: `Color slot ${slot}` });
-        const box = within(panel).getByRole('textbox') as HTMLInputElement;
-        fireEvent.change(box, { target: { value: hex } });
-        fireEvent.blur(box);
-    };
-
-    it('shows one trigger left of the name field and opens the single mark panel', async () => {
+    it('shows one trigger left of the name field and opens the single mark panel focused', async () => {
         renderEditor(<Harness />);
+        const dialog = mainDialog();
 
-        const trigger = screen.getByRole('button', { name: 'Board mark' });
-        const name = screen.getByRole('textbox', { name: 'Name' });
+        const trigger = within(dialog).getByRole('button', { name: 'Board mark' });
+        const name = within(dialog).getByRole('textbox', { name: 'Name' });
         // The trigger precedes the name input in the name row.
         expect(
             trigger.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
 
-        openPanel();
+        const panel = await openPanelFrom(trigger);
 
-        expect(await screen.findByRole('button', { name: 'Reading' })).toBeTruthy();
-        expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Board mark' }));
-        expect(screen.getByRole('button', { name: 'No icon' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Default' })).toBeTruthy();
-        // The colour row is the shared fifteen-slot palette, not fixed presets.
-        expect(screen.getByRole('button', { name: 'Use color #61bd4f' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Use color #344563' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Add color 11' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'No style' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Left stripe' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Tint background' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Tinted border' })).toBeTruthy();
+        expect(document.activeElement).toBe(panel);
+        expect(within(popupLayer()).getAllByRole('dialog', { name: 'Board mark' })).toHaveLength(1);
     });
 
     it('previews the derived default color and the picked color within the readable band', () => {
         const first = renderEditor(<Harness icon="code" />);
-        const defaultTrigger = screen.getByRole('button', { name: 'Board mark · Code' });
+        const defaultTrigger = within(mainDialog()).getByRole('button', {
+            name: 'Board mark · Code',
+        });
         const defaultShown = getComputedStyle(
             within(defaultTrigger).getByRole('img', { hidden: true })
         ).color;
@@ -133,7 +176,9 @@ describe('EditKanbanForm board mark', () => {
         first.unmount();
 
         renderEditor(<Harness icon="code" color="#f2d600" />);
-        const markedTrigger = screen.getByRole('button', { name: 'Board mark · Code' });
+        const markedTrigger = within(mainDialog()).getByRole('button', {
+            name: 'Board mark · Code',
+        });
         const pickedShown = getComputedStyle(
             within(markedTrigger).getByRole('img', { hidden: true })
         ).color;
@@ -142,90 +187,71 @@ describe('EditKanbanForm board mark', () => {
         expect(pickedShown).not.toBe(defaultShown);
     });
 
-    it('shows a tint preview while keeping the palette swatch raw', async () => {
-        renderEditor(<Harness icon="code" color="#f2d600" colorStyle="tint" />);
-        openPanel('Board mark · Code');
-
-        // The swatch stays the raw palette yellow (below 3:1 on the white
-        // surface), unlike the adapted colour used for the mark itself.
-        const swatch = screen.getByRole('button', { name: 'Edit color #f2d600' });
-        const swatchColor = getComputedStyle(swatch).backgroundColor;
-        expect(contrastRatio(swatchColor, lightTokens.bgElevated)).toBeLessThan(3);
-
-        const tintButton = screen.getByRole('button', { name: 'Tint background' });
-        const tintPreview = within(tintButton).getByRole('img', { hidden: true });
-        const previewColor = getComputedStyle(tintPreview).backgroundColor;
-        expect(previewColor).not.toBe('');
-        expect(contrastRatio(previewColor, lightTokens.bgElevated)).toBeGreaterThan(1.1);
-    });
-
-    it('previews the style with the adapted default color when no color was picked', async () => {
-        renderEditor(<Harness icon="code" colorStyle="tint" />);
-        openPanel('Board mark · Code');
-
-        const tintButton = screen.getByRole('button', { name: 'Tint background' });
-        const tintPreview = within(tintButton).getByRole('img', { hidden: true });
-        const previewColor = getComputedStyle(tintPreview).backgroundColor;
-        expect(previewColor).not.toBe('');
-        expect(contrastRatio(previewColor, lightTokens.bgElevated)).toBeGreaterThan(1.1);
-    });
-
-    it('keeps the panel open while choosing icon, color and style', async () => {
+    it('keeps the panel open while choosing an icon and updates the trigger name', async () => {
         renderEditor(<Harness />);
-        openPanel();
-        await screen.findByRole('button', { name: 'Reading' });
+        const dialog = mainDialog();
+        const trigger = within(dialog).getByRole('button', { name: 'Board mark' });
+        const panel = await openPanelFrom(trigger);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Reading' }));
-        expect(screen.getByRole('button', { name: 'Board mark · Reading' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Reading' }).getAttribute('aria-pressed')).toBe(
-            'true'
-        );
+        const reading = panelButton(panel, 'Reading');
+        fireEvent.click(reading);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Use color #f2d600' }));
-        expect(
-            screen.getByRole('button', { name: 'Edit color #f2d600' }).getAttribute('aria-pressed')
-        ).toBe('true');
-        expect(screen.getByRole('button', { name: 'Default' }).getAttribute('aria-pressed')).toBe(
-            'false'
-        );
+        expect(within(dialog).getByRole('button', { name: 'Board mark · Reading' })).toBeTruthy();
+        expect(reading.getAttribute('aria-pressed')).toBe('true');
+        expect(within(popupLayer()).getByRole('dialog', { name: 'Board mark' })).toBe(panel);
+    });
 
-        fireEvent.click(screen.getByRole('button', { name: 'Left stripe' }));
-        expect(
-            screen.getByRole('button', { name: 'Left stripe' }).getAttribute('aria-pressed')
-        ).toBe('true');
+    it('keeps the panel open while choosing a color and a style and marks them pressed', async () => {
+        renderEditor(<Harness />);
+        const dialog = mainDialog();
+        const trigger = within(dialog).getByRole('button', { name: 'Board mark' });
+        const panel = await openPanelFrom(trigger);
 
-        // Still open after all three picks.
-        expect(screen.getByRole('button', { name: 'Reading' })).toBeTruthy();
+        const [colorDot, stripe] = within(panel).getAllByRole('button', {
+            name: /^(Use color #f2d600|Left stripe)$/,
+        });
+        expect([colorDot, stripe].every(Boolean)).toBe(true);
+        fireEvent.click(colorDot);
+        expect(panelButton(panel, 'Edit color #f2d600').getAttribute('aria-pressed')).toBe('true');
+        expect(panelButton(panel, 'Default').getAttribute('aria-pressed')).toBe('false');
+
+        fireEvent.click(stripe);
+        expect(stripe.getAttribute('aria-pressed')).toBe('true');
+        // Still open after both picks.
+        expect(within(popupLayer()).getByRole('dialog', { name: 'Board mark' })).toBe(panel);
     });
 
     it('closes on Escape and returns focus to the trigger', async () => {
         renderEditor(<Harness />);
-        const trigger = screen.getByRole('button', { name: 'Board mark' });
-        fireEvent.click(trigger);
-        await screen.findByRole('button', { name: 'Reading' });
+        const dialog = mainDialog();
+        const trigger = within(dialog).getByRole('button', { name: 'Board mark' });
+        const panel = await openPanelFrom(trigger);
 
-        fireEvent.keyDown(screen.getByRole('button', { name: 'Reading' }), { key: 'Escape' });
+        fireEvent.keyDown(panel, { key: 'Escape' });
 
-        await waitFor(() => expect(screen.queryByRole('button', { name: 'Reading' })).toBeNull());
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Board mark' }));
+        await waitFor(() =>
+            expect(within(popupLayer()).queryByRole('dialog', { name: 'Board mark' })).toBeNull()
+        );
+        expect(document.activeElement).toBe(trigger);
     });
 
-    it('saves icon, color and style with the form and discards them on cancel', async () => {
+    it('saves the chosen icon, color and style with the form', async () => {
         const onSave = jest.fn();
-        const { rerender } = renderEditor(<Harness onSave={onSave} />);
-        fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
-            target: { value: 'Work' },
-        });
+        renderEditor(<Harness onSave={onSave} />);
+        const dialog = mainDialog();
+        const { trigger, actionButton } = editorControls(dialog, 'Save');
+        const name = within(dialog).getByRole('textbox', { name: 'Name' });
+        fireEvent.change(name, { target: { value: 'Work' } });
 
-        openPanel();
-        await screen.findByRole('button', { name: 'Reading' });
-        fireEvent.click(screen.getByRole('button', { name: 'Reading' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Use color #f2d600' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Left stripe' }));
+        const panel = await openPanelFrom(trigger);
+        const controls = within(panel).getAllByRole('button', { name: MARK_DRAFT_CHOICES });
+        expect(controls).toHaveLength(3);
+        const [reading, colorDot, stripe] = controls;
+        fireEvent.click(reading);
+        fireEvent.click(colorDot);
+        fireEvent.click(stripe);
 
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        });
+        await clickButton(actionButton);
         await waitFor(() =>
             expect(onSave).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -236,110 +262,151 @@ describe('EditKanbanForm board mark', () => {
                 })
             )
         );
+    });
+
+    it('discards mark drafts when the dialog closes without saving', async () => {
+        const { rerender } = renderEditor(<Harness />);
+        const dialog = mainDialog();
+        const trigger = within(dialog).getByRole('button', { name: 'Board mark' });
+        const panel = await openPanelFrom(trigger);
+        const draftControls = within(panel).getAllByRole('button', { name: MARK_DRAFT_CHOICES });
+        expect(draftControls).toHaveLength(3);
+        draftControls.forEach((control) => fireEvent.click(control));
 
         // Reopening an unconfigured board starts from its saved (empty) marks,
         // not from the cancelled draft.
         rerender(<Harness visible={false} />);
         rerender(<Harness visible={true} />);
-        expect(screen.getByRole('button', { name: 'Board mark' })).toBeTruthy();
+        expect(within(dialog).getByRole('button', { name: 'Board mark' })).toBeTruthy();
     });
 
-    it('fills an empty palette slot, auto-selects its colour and commits the slot on save', async () => {
+    it('fills an empty palette slot and commits the slot on save', async () => {
         const onSave = jest.fn();
-        const { rerender } = renderEditor(<PaletteHarness onSave={onSave} />);
-        fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
-            target: { value: 'Work' },
-        });
+        const onPaletteCommit = jest.fn();
+        const { rerender } = renderEditor(
+            <PaletteHarness onSave={onSave} onPaletteCommit={onPaletteCommit} />
+        );
+        const dialog = mainDialog();
+        const { trigger, actionButton } = editorControls(dialog, 'Save');
+        const name = within(dialog).getByRole('textbox', { name: 'Name' });
+        fireEvent.change(name, { target: { value: 'Work' } });
 
-        openPanel();
-        await fillSlot(11, 'ABCDEF');
+        const panel = await openPanelFrom(trigger);
+        await fillPaletteSlot(panel, 11, 'ABCDEF');
 
-        expect(
-            screen.getByRole('button', { name: 'Edit color #abcdef' }).getAttribute('aria-pressed')
-        ).toBe('true');
-
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        });
+        await clickButton(actionButton);
         await waitFor(() =>
             expect(onSave).toHaveBeenCalledWith(
                 expect.objectContaining({ name: 'Work', color: '#abcdef' })
             )
         );
+        const committed = onPaletteCommit.mock.calls[onPaletteCommit.mock.calls.length - 1][0];
+        expect(committed[10]).toBe('#abcdef');
 
         // Reopening shows the slot was committed to the shared palette.
-        rerender(<PaletteHarness visible={false} onSave={onSave} />);
-        rerender(<PaletteHarness visible={true} onSave={onSave} />);
-        openPanel();
-        expect(await screen.findByRole('button', { name: 'Use color #abcdef' })).toBeTruthy();
+        rerender(
+            <PaletteHarness visible={false} onSave={onSave} onPaletteCommit={onPaletteCommit} />
+        );
+        rerender(
+            <PaletteHarness visible={true} onSave={onSave} onPaletteCommit={onPaletteCommit} />
+        );
+        const reopened = await openPanelFrom(trigger);
+        expect(within(reopened).getByRole('button', { name: 'Use color #abcdef' })).toBeTruthy();
     });
 
     it('commits palette drafts when a new board is created', async () => {
         const onSave = jest.fn();
-        const { rerender } = renderEditor(<PaletteHarness isCreating onSave={onSave} />);
-        fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
-            target: { value: 'New board' },
-        });
+        const onPaletteCommit = jest.fn();
+        const { rerender } = renderEditor(
+            <PaletteHarness isCreating onSave={onSave} onPaletteCommit={onPaletteCommit} />
+        );
+        const dialog = mainDialog('Create a new board');
+        const { trigger, actionButton } = editorControls(dialog, 'Create');
+        const name = within(dialog).getByRole('textbox', { name: 'Name' });
+        fireEvent.change(name, { target: { value: 'New board' } });
 
-        openPanel();
-        await fillSlot(11, 'abcdef');
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-        });
+        const panel = await openPanelFrom(trigger);
+        await fillPaletteSlot(panel, 11, 'abcdef');
+        await clickButton(actionButton);
         await waitFor(() =>
             expect(onSave).toHaveBeenCalledWith(
                 expect.objectContaining({ name: 'New board', color: '#abcdef' })
             )
         );
+        const committed = onPaletteCommit.mock.calls[onPaletteCommit.mock.calls.length - 1][0];
+        expect(committed[10]).toBe('#abcdef');
 
-        rerender(<PaletteHarness visible={false} isCreating onSave={onSave} />);
-        rerender(<PaletteHarness visible={true} isCreating onSave={onSave} />);
-        openPanel();
-        expect(await screen.findByRole('button', { name: 'Use color #abcdef' })).toBeTruthy();
+        rerender(
+            <PaletteHarness
+                visible={false}
+                isCreating
+                onSave={onSave}
+                onPaletteCommit={onPaletteCommit}
+            />
+        );
+        rerender(
+            <PaletteHarness
+                visible={true}
+                isCreating
+                onSave={onSave}
+                onPaletteCommit={onPaletteCommit}
+            />
+        );
+        const reopened = await openPanelFrom(trigger);
+        expect(within(reopened).getByRole('button', { name: 'Use color #abcdef' })).toBeTruthy();
     });
 
     it('keeps palette edits as drafts and discards them when the dialog closes without saving', async () => {
         const { rerender } = renderEditor(<PaletteHarness />);
-
-        openPanel();
-        await fillSlot(11, 'abcdef');
+        const dialog = mainDialog();
+        const trigger = within(dialog).getByRole('button', { name: 'Board mark' });
+        const panel = await openPanelFrom(trigger);
+        await fillPaletteSlot(panel, 11, 'abcdef');
 
         rerender(<PaletteHarness visible={false} />);
         rerender(<PaletteHarness visible={true} />);
 
-        openPanel();
-        await screen.findByRole('button', { name: 'Reading' });
-        expect(screen.getByRole('button', { name: 'Add color 11' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'Edit color #abcdef' })).toBeNull();
+        const reopened = await openPanelFrom(trigger);
+        const slots = within(reopened).getAllByRole('button', {
+            name: /^(Add color 11|Edit color #abcdef)$/,
+        });
+        expect(slots.map((slot) => slot.getAttribute('aria-label'))).toEqual(['Add color 11']);
     });
 
     it('edits the selected palette slot and updates the board colour', async () => {
         const onSave = jest.fn();
+        const onPaletteCommit = jest.fn();
         const palette = FACTORY_PALETTE.slice();
         palette[10] = '#abcdef';
         const { rerender } = renderEditor(
-            <PaletteHarness color="#abcdef" initialPalette={palette} onSave={onSave} />
+            <PaletteHarness
+                color="#abcdef"
+                initialPalette={palette}
+                onSave={onSave}
+                onPaletteCommit={onPaletteCommit}
+            />
         );
-        fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
-            target: { value: 'Work' },
-        });
+        const dialog = mainDialog();
+        const { trigger, actionButton } = editorControls(dialog, 'Save');
+        const name = within(dialog).getByRole('textbox', { name: 'Name' });
+        fireEvent.change(name, { target: { value: 'Work' } });
 
-        openPanel();
-        const selected = screen.getByRole('button', { name: 'Edit color #abcdef' });
+        const panel = await openPanelFrom(trigger);
+        const selected = panelButton(panel, 'Edit color #abcdef');
         expect(selected.getAttribute('aria-pressed')).toBe('true');
         fireEvent.click(selected);
 
-        const panel = await screen.findByRole('group', { name: 'Color slot 11' });
-        const box = within(panel).getByRole('textbox') as HTMLInputElement;
+        const slot = await within(popupLayer()).findByRole('group', { name: 'Color slot 11' });
+        const box = within(slot).getByRole('textbox') as HTMLInputElement;
         fireEvent.change(box, { target: { value: '654321' } });
         fireEvent.blur(box);
 
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        });
+        await clickButton(actionButton);
         await waitFor(() =>
             expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ color: '#654321' }))
         );
+        const committed = onPaletteCommit.mock.calls[onPaletteCommit.mock.calls.length - 1][0];
+        expect(committed[10]).toBe('#654321');
 
         rerender(
             <PaletteHarness
@@ -347,6 +414,7 @@ describe('EditKanbanForm board mark', () => {
                 color="#abcdef"
                 initialPalette={palette}
                 onSave={onSave}
+                onPaletteCommit={onPaletteCommit}
             />
         );
         rerender(
@@ -355,10 +423,11 @@ describe('EditKanbanForm board mark', () => {
                 color="#abcdef"
                 initialPalette={palette}
                 onSave={onSave}
+                onPaletteCommit={onPaletteCommit}
             />
         );
-        openPanel();
-        expect(await screen.findByRole('button', { name: 'Use color #654321' })).toBeTruthy();
+        const reopened = await openPanelFrom(trigger);
+        expect(within(reopened).getByRole('button', { name: 'Use color #654321' })).toBeTruthy();
     });
 
     it('clears a selected extra slot while keeping the pending board colour', async () => {
@@ -366,24 +435,22 @@ describe('EditKanbanForm board mark', () => {
         const palette = FACTORY_PALETTE.slice();
         palette[10] = '#abcdef';
         renderEditor(<Harness color="#abcdef" boardColorPalette={palette} onSave={onSave} />);
-        fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
-            target: { value: 'Work' },
-        });
+        const dialog = mainDialog();
+        const { trigger, actionButton } = editorControls(dialog, 'Save');
+        const name = within(dialog).getByRole('textbox', { name: 'Name' });
+        fireEvent.change(name, { target: { value: 'Work' } });
 
-        openPanel();
-        fireEvent.click(screen.getByRole('button', { name: 'Edit color #abcdef' }));
-        const panel = await screen.findByRole('group', { name: 'Color slot 11' });
-        fireEvent.click(within(panel).getByRole('button', { name: 'Clear color' }));
+        const panel = await openPanelFrom(trigger);
+        fireEvent.click(panelButton(panel, 'Edit color #abcdef'));
+        const slot = await within(popupLayer()).findByRole('group', { name: 'Color slot 11' });
+        fireEvent.click(within(slot).getByRole('button', { name: 'Clear color' }));
 
-        expect(screen.getByRole('button', { name: 'Add color 11' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'Edit color #abcdef' })).toBeNull();
-        expect(screen.getByRole('button', { name: 'Default' }).getAttribute('aria-pressed')).toBe(
-            'false'
-        );
+        const afterClear = buttonsByName(panel, /^(Add color 11|Edit color #abcdef|Default)$/);
+        expect(afterClear.has('Edit color #abcdef')).toBe(false);
+        expect(requireButton(afterClear, 'Add color 11')).toBeTruthy();
+        expect(requireButton(afterClear, 'Default').getAttribute('aria-pressed')).toBe('false');
 
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        });
+        await clickButton(actionButton);
         await waitFor(() =>
             expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ color: '#abcdef' }))
         );
@@ -394,22 +461,18 @@ describe('EditKanbanForm board mark', () => {
         const palette = FACTORY_PALETTE.slice();
         palette[1] = '#123456';
         renderEditor(<Harness color="#123456" boardColorPalette={palette} onSave={onSave} />);
-        fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
-            target: { value: 'Work' },
-        });
+        const dialog = mainDialog();
+        const { trigger, actionButton } = editorControls(dialog, 'Save');
+        const name = within(dialog).getByRole('textbox', { name: 'Name' });
+        fireEvent.change(name, { target: { value: 'Work' } });
 
-        openPanel();
-        fireEvent.click(screen.getByRole('button', { name: 'Edit color #123456' }));
-        const panel = await screen.findByRole('group', { name: 'Color slot 2' });
-        fireEvent.click(within(panel).getByRole('button', { name: 'Restore default' }));
+        const panel = await openPanelFrom(trigger);
+        fireEvent.click(panelButton(panel, 'Edit color #123456'));
+        const slot = await within(popupLayer()).findByRole('group', { name: 'Color slot 2' });
+        fireEvent.click(within(slot).getByRole('button', { name: 'Restore default' }));
+        expect(panelButton(panel, 'Edit color #f2d600').getAttribute('aria-pressed')).toBe('true');
 
-        expect(
-            screen.getByRole('button', { name: 'Edit color #f2d600' }).getAttribute('aria-pressed')
-        ).toBe('true');
-
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        });
+        await clickButton(actionButton);
         await waitFor(() =>
             expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ color: '#f2d600' }))
         );
@@ -418,31 +481,28 @@ describe('EditKanbanForm board mark', () => {
     it('seeds the panel from the board marks and clears them via the panel', async () => {
         const onSave = jest.fn();
         renderEditor(<Harness icon="code" color="#eb5a46" colorStyle="tint" onSave={onSave} />);
-        fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
-            target: { value: 'Work' },
-        });
+        const dialog = mainDialog();
+        const { trigger, actionButton } = editorControls(dialog, 'Save');
+        const name = within(dialog).getByRole('textbox', { name: 'Name' });
+        fireEvent.change(name, { target: { value: 'Work' } });
 
-        expect(screen.getByRole('button', { name: 'Board mark · Code' })).toBeTruthy();
-        openPanel('Board mark · Code');
-        await screen.findByRole('button', { name: 'Code' });
-        expect(screen.getByRole('button', { name: 'Code' }).getAttribute('aria-pressed')).toBe(
-            'true'
+        const panel = await openPanelFrom(trigger);
+        const controls = buttonsByName(
+            panel,
+            /^(Code|Edit color #eb5a46|Tint background|No icon|Default|No style)$/
         );
         expect(
-            screen.getByRole('button', { name: 'Edit color #eb5a46' }).getAttribute('aria-pressed')
-        ).toBe('true');
-        expect(
-            screen.getByRole('button', { name: 'Tint background' }).getAttribute('aria-pressed')
-        ).toBe('true');
+            ['Code', 'Edit color #eb5a46', 'Tint background'].map((name) =>
+                requireButton(controls, name).getAttribute('aria-pressed')
+            )
+        ).toEqual(['true', 'true', 'true']);
 
-        fireEvent.click(screen.getByRole('button', { name: 'No icon' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Default' }));
-        fireEvent.click(screen.getByRole('button', { name: 'No style' }));
-        expect(screen.getByRole('button', { name: 'Board mark' })).toBeTruthy();
+        fireEvent.click(requireButton(controls, 'No icon'));
+        fireEvent.click(requireButton(controls, 'Default'));
+        fireEvent.click(requireButton(controls, 'No style'));
+        expect(within(dialog).getByRole('button', { name: 'Board mark' })).toBeTruthy();
 
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        });
+        await clickButton(actionButton);
         await waitFor(() => {
             const saved = onSave.mock.calls[0][0];
             expect(saved.icon).toBeUndefined();

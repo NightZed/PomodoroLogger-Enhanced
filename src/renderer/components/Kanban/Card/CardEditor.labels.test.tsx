@@ -7,8 +7,12 @@
  *
  * The card stores its label colour as a hex, so changing a palette slot must
  * not touch the card itself; only the dots in the editor follow the palette.
+ *
+ * The palette dots and slot panel behaviour lives in LabelEditor.test.tsx;
+ * these cases keep only the end-to-end card-editor paths (shared palette
+ * propagation, save commit, discard on close without saving).
  */
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 
 import {
     CARD,
@@ -19,26 +23,28 @@ import {
 } from './CardEditor.testSupport';
 import { actions as timerActions } from '../../Timer/action';
 import { LABEL_COLORS } from './labelPalette';
+import { popupLayer } from '../MarkPanel.testSupport';
 
-// jsdom resolves `display` / `visibility` for every candidate when a role query
-// matches an accessible name, over the full antd + styled-components cascade;
-// one editor interaction takes ~15 s here and roughly twice that on CI.
-jest.setTimeout(90_000);
-
-const openSlotPanel = async (slotLabel: string) => {
-    return screen.findByRole('group', { name: slotLabel });
-};
-
-const changeSlotColor = async (slotLabel: string, nextHex: string) => {
-    const panel = await openSlotPanel(slotLabel);
-    const hex = within(panel).getByRole('textbox') as HTMLInputElement;
-    fireEvent.change(hex, { target: { value: nextHex } });
-    fireEvent.blur(hex);
-};
+const editorDialog = (): HTMLElement => within(popupLayer()).getByRole('dialog', { name: 'Edit' });
 
 const LABELLED_CARD = {
     ...CARD,
     labels: [{ name: 'bug', color: '#eb5a46' }],
+};
+
+const openLabelPopover = (dialog: HTMLElement) => {
+    fireEvent.click(within(dialog).getByText('bug'));
+    return within(popupLayer()).getByRole('tooltip');
+};
+
+const editSlotFour = (popover: HTMLElement, hexValue: string) => {
+    fireEvent.click(
+        within(popover).getByRole('button', { name: 'Edit color #eb5a46', pressed: true })
+    );
+    const panel = within(popupLayer()).getByRole('group', { name: 'Color slot 4' });
+    const hex = within(panel).getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(hex, { target: { value: hexValue } });
+    fireEvent.blur(hex);
 };
 
 describe('CardEditor label palette', () => {
@@ -52,9 +58,12 @@ describe('CardEditor label palette', () => {
 
     it('updates the dots when the shared palette changes', async () => {
         await openCardEditor(store, 'card-1');
-        fireEvent.click(screen.getByText('bug'));
+        const dialog = editorDialog();
+        const popover = openLabelPopover(dialog);
 
-        expect(screen.getByRole('button', { name: 'Edit color #eb5a46' })).toBeTruthy();
+        expect(
+            within(popover).getByRole('button', { name: 'Edit color #eb5a46', pressed: true })
+        ).toBeTruthy();
 
         const next = store.getState().timer.labelColors.slice();
         next[3] = '#abcdef';
@@ -62,22 +71,26 @@ describe('CardEditor label palette', () => {
             await store.dispatch(timerActions.setLabelColors(next) as any);
         });
 
-        expect(screen.getByRole('button', { name: 'Edit color #abcdef' })).toBeTruthy();
+        expect(
+            within(popover).getByRole('button', { name: 'Edit color #abcdef', pressed: true })
+        ).toBeTruthy();
         // The palette slot moved; the label on the card did not.
         expect(store.getState().kanban.cards['card-1'].labels[0].color).toBe('#eb5a46');
     });
 
     it('commits palette edits only when the card is saved', async () => {
         await openCardEditor(store, 'card-1');
-        fireEvent.click(screen.getByText('bug'));
-        fireEvent.click(screen.getByRole('button', { name: 'Edit color #eb5a46' }));
-        await changeSlotColor('Color slot 4', '123456');
+        const dialog = editorDialog();
+        const saveButton = within(dialog).getByRole('button', { name: 'Save' });
+        const popover = openLabelPopover(dialog);
+        editSlotFour(popover, '123456');
 
         // Still a draft: the shared palette has not moved yet.
         expect(store.getState().timer.labelColors[3]).toBe(LABEL_COLORS[3]);
 
+        // Save through the editor's toolbar button.
         await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+            fireEvent.click(saveButton);
         });
 
         await waitFor(() => expect(store.getState().timer.labelColors[3]).toBe('#123456'));
@@ -85,18 +98,20 @@ describe('CardEditor label palette', () => {
 
     it('discards palette edits when the card editor is closed without saving', async () => {
         await openCardEditor(store, 'card-1');
-        fireEvent.click(screen.getByText('bug'));
-        fireEvent.click(screen.getByRole('button', { name: 'Edit color #eb5a46' }));
-        await changeSlotColor('Color slot 4', '123456');
+        const dialog = editorDialog();
+        const popover = openLabelPopover(dialog);
+        editSlotFour(popover, '123456');
 
         expect(store.getState().timer.labelColors[3]).toBe(LABEL_COLORS[3]);
 
         await closeCardEditor(store, 'card-1');
         await openCardEditor(store, 'card-1');
-        fireEvent.click(screen.getByText('bug'));
+        const reopened = openLabelPopover(editorDialog());
 
         // Reopening starts from the stored palette, not the discarded draft.
-        expect(screen.getByRole('button', { name: 'Edit color #eb5a46' })).toBeTruthy();
+        expect(
+            within(reopened).getByRole('button', { name: 'Edit color #eb5a46', pressed: true })
+        ).toBeTruthy();
         expect(store.getState().timer.labelColors[3]).toBe(LABEL_COLORS[3]);
     });
 });

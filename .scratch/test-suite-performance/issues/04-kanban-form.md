@@ -4,10 +4,19 @@
 
 **Blocked by:** 01（记录优化前的测试耗时基线）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 「编辑并删除看板」拆为独立的编辑保存用例与删除确认用例，单个行为失败可直接定位
 - [ ] 页面级用例只保留打开/取消、创建、编辑、删除等关键路径；面板级断言不在本套件重复
 - [ ] 带名称的角色查询限定在已定位的对话框容器内，同一用例复用查询结果
 - [ ] 移除该套件的文件级 90 秒超时；本地单用例耗时对比 01 基线明显下降（目标 10 秒以内），本地 JUnit 复核每个用例低于 30 秒
 - [ ] 所有既有行为断言保持通过且覆盖不减少；仅保留 dnd 这一处既有边界 mock
+
+## Comments
+
+### 2027-01-02 — 实现完成并关闭，评审修复已合入分支
+
+- 实现提交：`e64a7e7`（`test(kanban): 拆分看板表单长用例并限定对话框查询`）。
+- 结果：「编辑并删除看板」拆成独立编辑保存用例与删除确认用例，`Kanban.form` 共 6 条页面级关键路径用例并移除 90 秒文件级超时。单跑套件 72.5 s → 41.6 s，最重 22.681 s → 8.801 s，中位 16.466 s → 5.296 s；全量并行套件 101.7 s → 53.4 s，最重 33.3 s → 12.521 s。
+- 评审修复：去掉无名 `getByRole('group')` 与面板 dialog 过滤 hack，主对话框按标题 `Create a new board` / `Edit` 命名查询，打开标记面板改为 `dialog` 名称 `Board mark` 查询；删除确认框改为在 `dialog` 角色结果中按可见标题定位并 `within` 点击 `OK`（不再用 `closest('[role="dialog"]')` 属性选择器）；保留唯一 dnd mock。
+- 验证：`pnpm test src/renderer/components/Kanban/Kanban.form.test.tsx` 6 条全部通过，JUnit 每个用例单跑 <10 s；`pnpm typecheck`、`pnpm lint` 通过；全量 `pnpm test` 结果见 08 票 Comments。

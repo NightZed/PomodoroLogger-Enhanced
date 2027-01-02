@@ -24,7 +24,7 @@ export const CARD = {
     spentTimeInHour: { estimated: 1, actual: 0 },
 };
 
-const makeState = (card: any) => ({
+const makeState = (card: any, open: boolean) => ({
     kanban: {
         boards: {
             'board-1': {
@@ -39,12 +39,14 @@ const makeState = (card: any) => ({
             isSearching: false,
             sortedBy: 'recent',
             sortDirection: 'asc',
-            editCard: { isEditing: false, listId: '' },
+            editCard: open
+                ? { isEditing: true, listId: 'list-1', _id: card._id }
+                : { isEditing: false, listId: '' },
         },
     },
 });
 
-export const renderCardEditor = (card: any = CARD) => {
+const renderEditor = (card: any, open: boolean) => {
     const popupLayer = document.createElement('div');
     popupLayer.id = POPUP_CONTAINER_ID;
     document.body.appendChild(popupLayer);
@@ -53,7 +55,7 @@ export const renderCardEditor = (card: any = CARD) => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-    const store = createStore(rootReducer, makeState(card) as any, applyMiddleware(thunk));
+    const store = createStore(rootReducer, makeState(card, open) as any, applyMiddleware(thunk));
 
     const view = render(
         <Provider store={store}>
@@ -63,6 +65,11 @@ export const renderCardEditor = (card: any = CARD) => {
 
     return { ...view, store };
 };
+
+export const renderCardEditor = (card: any = CARD) => renderEditor(card, false);
+
+/** Renders the editor already open, skipping the extra open dispatch render. */
+export const renderOpenCardEditor = (card: any = CARD) => renderEditor(card, true);
 
 /** Opens the editor the way a card click does; `cardId` undefined creates. */
 export const openCardEditor = async (store: any, cardId?: string) => {

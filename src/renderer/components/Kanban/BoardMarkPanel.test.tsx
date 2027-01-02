@@ -2,21 +2,27 @@ import * as React from 'react';
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { BoardMarkPanel } from './BoardMarkPanel';
 import type { BoardColorStyle } from './type';
-import { POPUP_CONTAINER_ID } from '../popupLayer';
-import { LABEL_COLORS } from './Card/labelPalette';
 import { lightTokens } from '../../theme/tokens';
 import { contrastRatio } from '../../../../test/colorContrast';
-import {
-    adaptBoardMarkColor,
-    createBoardMarkColorOf,
-} from '../../../components/Visualization/boardColors';
+import { ensurePopupLayer, FACTORY_PALETTE, popupLayer } from './MarkPanel.testSupport';
 
-const FACTORY_PALETTE = [...LABEL_COLORS, null, null, null, null, null];
 const SURFACE = lightTokens.bgElevated;
 
-const popupLayer = () => document.getElementById(POPUP_CONTAINER_ID) as HTMLElement;
-
-const noop = () => undefined;
+/**
+ * Fixed colours for the preview cases, so an assertion here fails if the panel
+ * paints a different colour than the one its props promise:
+ * - raw palette yellow #f2d600 adapted to #ffffff by the 3:1-7:1 rule;
+ * - the first derived board slot #FFA3AC adapted to #ffffff, matching the
+ *   default BoardEditor paints when no colour has been picked.
+ */
+const RAW_YELLOW = '#f2d600';
+const RAW_YELLOW_RGB = 'rgb(242, 214, 0)';
+const ADAPTED_YELLOW = '#a99500';
+const ADAPTED_YELLOW_TINT = 'rgb(227, 221, 173)';
+const RAW_YELLOW_TINT = 'rgb(251, 242, 173)';
+const DERIVED_DEFAULT_COLOR = '#c98188';
+const DERIVED_DEFAULT_TINT = 'rgb(238, 215, 217)';
+const RAW_DERIVED_TINT = 'rgb(255, 226, 228)';
 
 interface PanelHarnessProps {
     icon?: string;
@@ -24,12 +30,10 @@ interface PanelHarnessProps {
     colorStyle?: BoardColorStyle;
     palette?: Array<string | null>;
     effectiveColor?: string;
-    panelLabel?: string;
     onIconChange?: (icon: string | undefined) => void;
     onColorChange?: (color: string | undefined) => void;
     onColorStyleChange?: (style: BoardColorStyle | undefined) => void;
     onPaletteChange?: (palette: Array<string | null>) => void;
-    onRequestClose?: () => void;
 }
 
 const PanelHarness = (props: PanelHarnessProps) => {
@@ -46,11 +50,8 @@ const PanelHarness = (props: PanelHarnessProps) => {
             color={color}
             colorStyle={colorStyle}
             palette={palette}
-            effectiveColor={
-                props.effectiveColor ?? adaptBoardMarkColor(color ?? LABEL_COLORS[0], SURFACE)
-            }
+            effectiveColor={props.effectiveColor ?? DERIVED_DEFAULT_COLOR}
             surface={SURFACE}
-            panelLabel={props.panelLabel}
             onIconChange={(next) => {
                 props.onIconChange?.(next);
                 setIcon(next);
@@ -67,7 +68,7 @@ const PanelHarness = (props: PanelHarnessProps) => {
                 props.onPaletteChange?.(next);
                 setPalette(next);
             }}
-            onRequestClose={props.onRequestClose ?? noop}
+            onRequestClose={() => undefined}
         />
     );
 };
@@ -86,9 +87,7 @@ const slotPanel = (slot: number) =>
 
 describe('BoardMarkPanel', () => {
     beforeEach(() => {
-        const layer = document.createElement('div');
-        layer.id = POPUP_CONTAINER_ID;
-        document.body.appendChild(layer);
+        ensurePopupLayer();
     });
 
     afterEach(() => {
@@ -128,7 +127,18 @@ describe('BoardMarkPanel', () => {
         expect(reading.getAttribute('aria-pressed')).toBe('false');
     });
 
-    it('seeds the icon, colour and style from its props and clears them', () => {
+    it('seeds the icon, colour and style from its props', () => {
+        const { panel } = renderPanel({
+            icon: 'code',
+            color: '#eb5a46',
+            colorStyle: 'tint',
+        });
+        expect(button(panel, 'Code').getAttribute('aria-pressed')).toBe('true');
+        expect(button(panel, 'Edit color #eb5a46').getAttribute('aria-pressed')).toBe('true');
+        expect(button(panel, 'Tint background').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('clears the icon, colour and style through No icon, Default and No style', () => {
         const onIconChange = jest.fn();
         const onColorChange = jest.fn();
         const onColorStyleChange = jest.fn();
@@ -140,15 +150,9 @@ describe('BoardMarkPanel', () => {
             onColorChange,
             onColorStyleChange,
         });
-        const code = button(panel, 'Code');
         const noIcon = button(panel, 'No icon');
-        const color = button(panel, 'Edit color #eb5a46');
         const defaultColor = button(panel, 'Default');
-        const tint = button(panel, 'Tint background');
         const noStyle = button(panel, 'No style');
-        expect(code.getAttribute('aria-pressed')).toBe('true');
-        expect(color.getAttribute('aria-pressed')).toBe('true');
-        expect(tint.getAttribute('aria-pressed')).toBe('true');
 
         fireEvent.click(noIcon);
         fireEvent.click(defaultColor);
@@ -304,39 +308,38 @@ describe('BoardMarkPanel', () => {
 
     it('keeps the palette swatch raw while the tint preview uses the adapted colour', () => {
         const { panel } = renderPanel({
-            color: '#f2d600',
+            color: RAW_YELLOW,
             colorStyle: 'tint',
-            effectiveColor: adaptBoardMarkColor('#f2d600', SURFACE),
+            effectiveColor: ADAPTED_YELLOW,
         });
 
         // The swatch stays the raw palette yellow (below 3:1 on the white
         // surface), unlike the adapted colour used for the mark itself.
         const swatch = button(panel, 'Edit color #f2d600');
+        expect(getComputedStyle(swatch).backgroundColor).toBe(RAW_YELLOW_RGB);
         expect(contrastRatio(getComputedStyle(swatch).backgroundColor, SURFACE)).toBeLessThan(3);
 
         const tintButton = button(panel, 'Tint background');
         const tintPreview = within(tintButton).getByRole('img', { hidden: true });
         const previewColor = getComputedStyle(tintPreview).backgroundColor;
-        expect(previewColor).not.toBe('');
+        // The adapted yellow tint, not the raw yellow tint or the swatch colour.
+        expect(previewColor).toBe(ADAPTED_YELLOW_TINT);
+        expect(previewColor).not.toBe(RAW_YELLOW_TINT);
         expect(contrastRatio(previewColor, SURFACE)).toBeGreaterThan(1.1);
     });
 
     it('previews the style with the adapted default colour when no colour was picked', () => {
-        const derived = createBoardMarkColorOf(
-            { preview: { name: 'Work' } },
-            lightTokens,
-            SURFACE,
-            { useManualColors: false }
-        )('Work');
         const { panel } = renderPanel({
             colorStyle: 'tint',
-            effectiveColor: derived,
+            effectiveColor: DERIVED_DEFAULT_COLOR,
         });
+        expect(button(panel, 'Default').getAttribute('aria-pressed')).toBe('true');
 
         const tintButton = button(panel, 'Tint background');
         const tintPreview = within(tintButton).getByRole('img', { hidden: true });
         const previewColor = getComputedStyle(tintPreview).backgroundColor;
-        expect(previewColor).not.toBe('');
+        expect(previewColor).toBe(DERIVED_DEFAULT_TINT);
+        expect(previewColor).not.toBe(RAW_DERIVED_TINT);
         expect(contrastRatio(previewColor, SURFACE)).toBeGreaterThan(1.1);
     });
 });

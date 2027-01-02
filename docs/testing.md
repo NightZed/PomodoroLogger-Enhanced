@@ -154,7 +154,7 @@ expect({ dependency, installed: packageIsInstalled(dependency) })
 
 以上均为本机实测，不是 CI 结果：CI 全量验收在推送 / PR 阶段由 `.github/workflows/test.yml` 运行 `pnpm typecheck`、`pnpm lint`、`pnpm test --ci` 确认，未发生的 CI 不记作已通过。
 
-重新评估的触发条件：CI 的 `Test` 步骤持续超过 5 分钟、单用例达到 24 秒以上（逼近全局 30 秒阈值），或测试数量明显增长时，先在固定机器上重跑全量 `pnpm test` 并从 JUnit 记录单用例最大 / 中位耗时与套件总耗时、重排慢套件；先做针对性结构瘦身，仍不达标才进入轻量 DOM（`happy-dom`）或真实浏览器组件层评估。2027-01-02 观测：CI `Test` 步骤约 3 分钟（180.7 秒；看板标识 / 卡片标识引入前的 master 运行 97–132 秒）；CI 日志中带耗时的 19 个套件合计 627.1 秒，四个标识相关重交互套件合计 287.4 秒（约 46%），`CardEditor.marks` 112.5 秒、`BoardEditor.marks` 97.3 秒居前两位。同日 happy-dom 受控评估（`CardEditor.marks`）：套件单跑 126.8 秒降到 23.0 秒（约 5.5 倍），14 个用例中 13 个通过，1 个「Escape 关闭面板并归还焦点」失败——antd Popover 的离场动效在 happy-dom 下不结束、面板未卸载；为不引入环境特化垫片或改变语义，结论为停止、不迁移。详细记录见 `.scratch/happy-dom-evaluation/report.md`（该目录验收后按约定归档删除，关键数字已写在本节）。已经验证无效、不要重复的方向：只在编辑当前槽时挂载颜色选择器；在 jsdom 兼容层跳过伪元素样式或按元素缓存计算样式。
+重新评估的触发条件：CI 的 `Test` 步骤持续超过 5 分钟，或在固定机器上复测单用例达到 24 秒以上（偶发的一次并行调度波动不算，例如前文记录的 28.305 s），或测试数量明显增长时，先在固定机器上重跑全量 `pnpm test` 并从 JUnit 记录单用例最大 / 中位耗时与套件总耗时、重排慢套件；先做针对性结构瘦身，仍不达标才进入轻量 DOM（`happy-dom`）或真实浏览器组件层评估。2027-01-02 观测：CI `Test` 步骤约 3 分钟（180.7 秒；看板标识 / 卡片标识引入前的 master 运行 97–132 秒；其间合并卡片标识后有一次 409 秒的异常运行，2027-01-02 master 246 秒）；CI 日志中带耗时的 19 个套件耗时之和 627.1 秒（并行运行下各套件时间之和，非墙钟），四个标识相关重交互套件合计 287.4 秒（约 46%），`CardEditor.marks` 112.5 秒、`BoardEditor.marks` 97.3 秒居前两位。同日 happy-dom 受控评估（`CardEditor.marks`，同机单次测量，jsdom 基线在 105–128 秒间波动）：jsdom 126.8 秒、happy-dom 23.0 秒（约 5.5 倍），14 个用例中 13 个通过，1 个「Escape 关闭面板并归还焦点」失败——antd Popover 的离场动效在 happy-dom 下不结束、面板未卸载；为不引入环境特化垫片或改变语义，结论为停止、不迁移。详细记录见 `.scratch/happy-dom-evaluation/report.md`（该目录验收后按约定归档删除，需要时用 `git log -- .scratch/happy-dom-evaluation` 从提交历史取）。已经验证无效、不要重复的方向：只在编辑当前槽时挂载颜色选择器；在 jsdom 兼容层跳过伪元素样式或按元素缓存计算样式。
 
 ## 发现但本次不修的存量测试违规
 

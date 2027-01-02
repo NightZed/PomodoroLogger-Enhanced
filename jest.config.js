@@ -27,8 +27,9 @@ module.exports = {
     setupFilesAfterEnv: [
         '<rootDir>/test/react-act-environment.js',
         // Environment-level happy-dom alignment shims. Loaded before the
-        // jsdom textarea wrapper because both wrap getComputedStyle; the
-        // textarea proxy then sits on top of the colour-normalising one.
+        // textarea wrapper in test/jsdom-compat.js because both wrap
+        // getComputedStyle; the textarea proxy then sits on top of the
+        // colour-normalising one.
         '<rootDir>/test/happy-dom-compat.js',
         '<rootDir>/test/jsdom-compat.js',
         '<rootDir>/test/console-gate.js',
@@ -36,14 +37,19 @@ module.exports = {
         '<rootDir>/test/i18n.ts',
     ],
     // jest 27+ defaults to the node environment, but the component tests need a
-    // DOM. The shared environment shims in `setupFilesAfterEnv` align happy-dom
-    // with the behaviour the suite was written against.
+    // DOM. The default is happy-dom; jsdom remains available as a per-file
+    // exception via the `@jest-environment jsdom` docblock (see docs/testing.md
+    // for the export-conditions caveat that comes with removing
+    // customExportConditions). The shared environment shims in
+    // `setupFilesAfterEnv` align happy-dom with the behaviour the suite was
+    // written against.
     //
     // No `testEnvironmentOptions.customExportConditions` is needed here:
     // jest-environment-jsdom added the "browser" condition, which resolved
     // nanoid (src/utils/uid.ts) to its ESM browser entry and broke Jest's
-    // CommonJS runtime. @happy-dom/jest-environment adds no such condition, so
-    // the resolver's require/node/default conditions pick the CJS entries.
+    // CommonJS runtime. @happy-dom/jest-environment does not inject the
+    // "browser" condition, so the resolver's require/node/default conditions
+    // pick the CJS entries.
     testEnvironment: '@happy-dom/jest-environment',
     testMatch: ['**/*.(spec|test).[jt]s?(x)'],
     // TypeScript 7 has no JavaScript compiler API, so ts-jest cannot be used.
@@ -92,10 +98,11 @@ module.exports = {
     // source change. Restoring it after `pnpm install` keeps the step
     // independent of how pnpm treats node_modules.
     cacheDirectory: '<rootDir>/node_modules/.cache/jest',
-    // jsdom + antd suites accumulate heap across the files a worker runs; a
-    // worker used to die with "Zone Allocation failed" near the end of a full
-    // run (UserGuide/Dialog.test.tsx was the usual last straw). Restart a
-    // worker once it goes idle above this ceiling instead of letting it die.
+    // DOM (default happy-dom) + antd suites accumulate heap across the files a
+    // worker runs; a worker used to die with "Zone Allocation failed" near the
+    // end of a full run (UserGuide/Dialog.test.tsx was the usual last straw).
+    // Restart a worker once it goes idle above this ceiling instead of letting
+    // it die.
     workerIdleMemoryLimit: '1GB',
     // Nothing consumes the HTML coverage report (locally or in CI), so emit flat
     // files only. This also avoids Windows-specific problems in reporters that

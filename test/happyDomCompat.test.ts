@@ -4,6 +4,11 @@
 // the same assertions pass in both environments and catch a shim regression
 // (or a dependency upgrade that breaks the assumption behind it) before the
 // rest of the suite fails in confusing ways.
+const isHappyDom = () => {
+    const happyDOM = (window as unknown as { happyDOM?: unknown }).happyDOM;
+    return typeof happyDOM === 'object' && happyDOM !== null;
+};
+
 describe('test environment shims (happy-dom-compat.js)', () => {
     it('hides the CSS animation event constructors from window', () => {
         expect('AnimationEvent' in window).toBe(false);
@@ -39,7 +44,7 @@ describe('test environment shims (happy-dom-compat.js)', () => {
         svg.remove();
     });
 
-    it('normalises computed colours from inline styles to rgb() / rgba()', () => {
+    it('normalises computed colours from element inline styles', () => {
         const element = document.createElement('div');
         element.style.color = '#0a0b0c';
         element.style.backgroundColor = '#12345680';
@@ -68,7 +73,7 @@ describe('test environment shims (happy-dom-compat.js)', () => {
         styleElement.remove();
     });
 
-    it('normalises inline style colours to rgb() / rgba()', () => {
+    it('normalises direct element.style colour reads to rgb() / rgba()', () => {
         const element = document.createElement('div');
         element.style.color = '#0a0b0c';
         element.style.backgroundColor = '#12345680';
@@ -116,9 +121,12 @@ describe('test environment shims (happy-dom-compat.js)', () => {
 
         const style = getComputedStyle(textarea);
 
-        // jsdom-compat supplies a '0px' floor for empty textarea longhands;
-        // the exact value depends on the engine, but it must stay a length.
-        expect(style.getPropertyValue('padding-top')).toMatch(/^\d+(\.\d+)?px$/);
+        // jsdom-compat supplies a '0px' floor when the engine leaves the
+        // textarea longhand empty (happy-dom), while jsdom's UA stylesheet
+        // returns its own default ('2px'); assert the exact expected value in
+        // each environment so a broken proxy or a changed default fails.
+        const expectedPaddingTop = isHappyDom() ? '0px' : '2px';
+        expect(style.getPropertyValue('padding-top')).toBe(expectedPaddingTop);
         expect(style.color).toBe('rgb(10, 11, 12)');
         expect(style.getPropertyValue('color')).toBe('rgb(10, 11, 12)');
 
@@ -175,7 +183,7 @@ describe('test environment shims (happy-dom-compat.js)', () => {
         expect('IntersectionObserver' in window).toBe(false);
     });
 
-    it('resolves theme colour variables in stylesheet rules', () => {
+    it('keeps hover background distinct from idle via theme variables', () => {
         const styleElement = document.createElement('style');
         styleElement.textContent =
             '.compat-theme-probe { background-color: transparent; }' +
@@ -189,23 +197,48 @@ describe('test environment shims (happy-dom-compat.js)', () => {
         element.classList.add('is-active');
         const hovered = getComputedStyle(element).backgroundColor;
 
-        // Without the default theme variables happy-dom resolves the undefined
-        // variable to an empty string, drops the declaration and leaves the
-        // idle value, so this is the observable difference the shim restores.
+        // The observable semantics the shim restores are the same in both
+        // environments: hover stays a non-empty colour distinct from idle.
         expect(hovered).not.toBe(idle);
         expect(hovered).not.toBe('');
 
-        const happyDOM = (window as unknown as { happyDOM?: unknown }).happyDOM;
-        if (typeof happyDOM === 'object' && happyDOM !== null) {
-            // happy-dom resolves the injected theme variable to a real colour.
+        if (isHappyDom()) {
+            // happy-dom resolves the injected :root theme variables to a real colour.
             expect(hovered).toMatch(/^rgba?\(/);
         } else {
-            // jsdom keeps the literal var() text; the shim must not alter it.
+            // jsdom's cssstyle does not resolve var() at all; the shim is skipped
+            // and must leave the literal token untouched.
             expect(hovered).toBe('var(--pl-bg-hover)');
         }
 
         element.remove();
         styleElement.remove();
+    });
+
+    it('keeps Storage item access, length, key and clear working through the prototype', () => {
+        const storage = localStorage;
+        try {
+            storage.clear();
+            storage.setItem('compat-a', '1');
+            storage.setItem('compat-b', '2');
+
+            expect(storage.getItem('compat-a')).toBe('1');
+            expect(storage.getItem('compat-missing')).toBeNull();
+            expect(storage.length).toBe(2);
+            expect(storage.key(0)).toBe('compat-a');
+            expect(storage.key(1)).toBe('compat-b');
+            expect(storage.key(2)).toBeNull();
+
+            storage.removeItem('compat-a');
+            expect(storage.getItem('compat-a')).toBeNull();
+            expect(storage.length).toBe(1);
+
+            storage.clear();
+            expect(storage.length).toBe(0);
+            expect(storage.key(0)).toBeNull();
+        } finally {
+            storage.clear();
+        }
     });
 
     // Regression: happy-dom bound Storage methods onto the instance on first
@@ -224,6 +257,45 @@ describe('test environment shims (happy-dom-compat.js)', () => {
             expect(removeItem).toHaveBeenCalledWith('compat-storage-session');
         } finally {
             removeItem.mockRestore();
+        }
+    });
+
+    it('lets spies on every Storage method observe calls after earlier use', () => {
+        const storage = localStorage;
+        try {
+            // Warm every member before installing spies, so a binding
+            // implementation would already have captured them on the instance.
+            storage.clear();
+            storage.setItem('compat-warm', '1');
+            storage.getItem('compat-warm');
+            storage.key(0);
+            storage.removeItem('compat-warm');
+            storage.clear();
+
+            const spies = [
+                jest.spyOn(Storage.prototype, 'setItem'),
+                jest.spyOn(Storage.prototype, 'getItem'),
+                jest.spyOn(Storage.prototype, 'key'),
+                jest.spyOn(Storage.prototype, 'removeItem'),
+                jest.spyOn(Storage.prototype, 'clear'),
+            ];
+            try {
+                storage.setItem('compat-spy', '2');
+                expect(storage.getItem('compat-spy')).toBe('2');
+                expect(storage.key(0)).toBe('compat-spy');
+                storage.removeItem('compat-spy');
+                storage.clear();
+
+                for (const spy of spies) {
+                    expect(spy).toHaveBeenCalled();
+                }
+            } finally {
+                for (const spy of spies) {
+                    spy.mockRestore();
+                }
+            }
+        } finally {
+            storage.clear();
         }
     });
 });

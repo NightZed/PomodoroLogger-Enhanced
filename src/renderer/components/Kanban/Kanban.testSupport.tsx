@@ -235,15 +235,18 @@ export const mockKanbanLayout = () => {
 };
 
 export const resetKanbanLayout = () => {
-    for (const property of Object.keys(KANBAN_LAYOUT_VALUES) as LayoutProperty[]) {
+    // Only restore properties this module actually saved: calling reset
+    // without a prior mock must not delete native getters (happy-dom shares
+    // HTMLElement.prototype across windows in a worker).
+    for (const property of Array.from(originalLayoutDescriptors.keys())) {
         const descriptor = originalLayoutDescriptors.get(property);
-        originalLayoutDescriptors.delete(property);
         if (descriptor) {
             Object.defineProperty(HTMLElement.prototype, property, descriptor);
         } else {
             delete (HTMLElement.prototype as any)[property];
         }
     }
+    originalLayoutDescriptors.clear();
 };
 
 /**

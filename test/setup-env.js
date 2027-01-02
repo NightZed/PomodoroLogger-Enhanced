@@ -1,5 +1,7 @@
 // Jest setup that must run before the test framework (see `setupFiles` in
-// jest.config.js): pin NODE_ENV and fill the few jsdom APIs antd relies on.
+// jest.config.js): pin NODE_ENV and fill the few DOM APIs antd relies on when
+// the default happy-dom environment (or a file-level jsdom exception) lacks
+// them.
 'use strict';
 
 // Jest only defaults NODE_ENV to 'test' when it is not already defined in the
@@ -34,7 +36,8 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
     });
 }
 
-// jsdom does not provide MessageChannel. Install a minimal spec-shaped one:
+// Neither the default happy-dom environment nor a jsdom exception provides
+// MessageChannel. Install a minimal spec-shaped one:
 // `port2.postMessage` delivers asynchronously to `port1.onmessage` (across
 // the pair, never back to the posting port), `close()` releases both ends,
 // and `start()` drains messages queued before it. Older antd/rc-select
@@ -109,7 +112,8 @@ if (typeof globalThis.MessageChannel === 'undefined') {
 }
 
 // antd v6 Popover/Select observe popup sizes with ResizeObserver on mount,
-// which jsdom lacks.
+// which jsdom lacks (happy-dom ships its own, so the presence check skips this
+// polyfill there).
 if (typeof globalThis.ResizeObserver === 'undefined') {
     globalThis.ResizeObserver = class {
         observe() {}

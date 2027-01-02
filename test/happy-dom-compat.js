@@ -3,17 +3,19 @@
 /**
  * Test-environment shims shared by the jsdom and happy-dom Jest environments.
  *
- * `jest.config.js` loads this file from `setupFilesAfterEnv`, before any test
- * module is evaluated and before the test framework runs. The shims below
- * align happy-dom with the jsdom behaviour the suite was written against:
+ * `jest.config.js` loads this file from `setupFilesAfterEnv`, after the test
+ * framework is installed and before any test module is evaluated. The shims
+ * below align happy-dom with the jsdom behaviour the suite was written
+ * against:
  *
  * 1. Hide the `AnimationEvent` / `TransitionEvent` constructors so antd's
  *    `@rc-component/motion` treats CSS transitions as unsupported, exactly as
  *    it does under jsdom.
  * 2. Insert an HTML5 doctype when the document has none, which
  *    `@hello-pangea/dnd` requires.
- * 3. Give `SVGElement` zero-valued layout metrics when the environment leaves
- *    them undefined (happy-dom only implements them on `HTMLElement`/`Element`).
+ * 3. Give `SVGElement` zero-valued layout metrics for the six layout properties
+ *    when the environment leaves them undefined (happy-dom only implements them
+ *    on `HTMLElement`/`Element`).
  * 4. Normalise hex colours in `getComputedStyle` results to `rgb()` / `rgba()`.
  * 5. Make `Node.prototype.nodeName` report standard node names when read
  *    through the base prototype getter (DOMPurify caches that getter).
@@ -27,25 +29,28 @@
  *    resolves in stylesheets like it does with the app shell mounted.
  * 10. Drop happy-dom's stale selector-match and computed-style caches after
  *     attribute changes so descendant styles are recomputed like jsdom does.
- * 11. Keep `localStorage` / `sessionStorage` methods resolved through
+ * 11. Keep `localStorage` / `sessionStorage` members resolved through
  *     `Storage.prototype`, so `jest.spyOn(Storage.prototype, ...)` observes
  *     calls after the instance was already used.
  *
- * All of them are meant to be no-ops under jsdom: it already lacks the
- * animation event constructors and `IntersectionObserver`, creates its test
- * document with `<!DOCTYPE html>`, returns zero for SVG layout metrics,
- * serialises the colour properties below as `rgb()` / `rgba()` in both
- * computed and inline styles, returns standard node names from
- * `Node.prototype.nodeName`, continues its NodeIterator after a removal,
- * recomputes descendant styles itself when an ancestor attribute changes, and
- * resolves Storage methods through the prototype already. This file must not
- * touch product code or test assertions. Every shim depends on a third-party
- * or engine implementation detail noted at the shim itself; when upgrading
- * happy-dom, `@rc-component/motion`, antd, `@hello-pangea/dnd`,
- * `@testing-library/dom`, styled-components or DOMPurify, rerun
- * `test/happyDomCompat.test.ts` and the heavy interaction suites listed in
- * `docs/testing.md`.
+ * Every shim is behaviour-equivalent and free of side effects under jsdom, but
+ * only some are literal no-ops there: shims 1-4 and 8 still patch or wrap the
+ * same prototypes under both engines (for example the colour normaliser and the
+ * inline-style wrapper run unconditionally, and the SVG getters are defined in
+ * both environments), while producing values that match jsdom's own. Shim 5 is
+ * behaviour-probed and shim 6 probes its NodeIterator; shim 3 preserves any
+ * inherited numeric value; shims 9-11 are gated on `window.happyDOM` and skip
+ * jsdom entirely, and shim 11 additionally probes for happy-dom's
+ * instance-binding behaviour before patching. This file must not touch product
+ * code or test assertions. Every shim depends on a third-party or engine
+ * implementation detail noted at the shim itself; when upgrading happy-dom,
+ * `@rc-component/motion`, antd, `@hello-pangea/dnd`, `@testing-library/dom`,
+ * styled-components or DOMPurify, check the shim list and upgrade regression
+ * table in `docs/adr/0002-happy-dom-test-environment.md` and rerun
+ * `test/happyDomCompat.test.ts` plus the suites listed there.
  */
+
+const isHappyDom = () => typeof window !== 'undefined' && window.happyDOM != null;
 
 // ---------------------------------------------------------------------------
 // 1. Hide CSS animation event constructors from `window` and its prototype chain
@@ -105,12 +110,12 @@ if (typeof document !== 'undefined' && document.doctype == null) {
 // ---------------------------------------------------------------------------
 // `src/components/Visualization/Bar/Bar.tsx` measures its `<svg>` with
 // `element.clientHeight` / `clientWidth`. jsdom reports zero, so the component
-// falls back to the height prop. happy-dom leaves `clientWidth`,
-// `clientHeight`, `offsetWidth` and `offsetHeight` undefined on SVG elements
-// (its getters live on `HTMLElement`, which SVG elements do not inherit), and
-// measurements built from undefined turn into `NaN` (React then receives
-// invalid `y` / `height` attributes and logs warnings that the console gate
-// fails on).
+// falls back to the height prop. happy-dom leaves all six properties
+// (`clientWidth`, `clientHeight`, `offsetWidth`, `offsetHeight`, `scrollWidth`,
+// `scrollHeight`) undefined on SVG elements (its getters live on `HTMLElement`,
+// which SVG elements do not inherit), and measurements built from undefined
+// turn into `NaN` (React then receives invalid `y` / `height` attributes and
+// logs warnings that the console gate fails on).
 //
 // Each getter reads any inherited getter first (jsdom's `Element` getters for
 // `clientWidth` / `scrollWidth` already return 0 on SVG) and returns 0 when the
@@ -178,8 +183,8 @@ if (typeof window !== 'undefined' && typeof window.SVGElement === 'function') {
 // string (`#f2d600`, `#12345680`), so computed styles are wrapped in a Proxy
 // that rewrites hex tokens only for the colour-bearing properties jsdom itself
 // normalises (colour longhands and the border/background shorthands that carry
-// them). Inline `element.style` serialisation is deliberately not covered here
-// (that is the separate inline-style ticket).
+// them). Inline `element.style` reads are a separate declaration and are
+// covered by shim 8 below, which reuses this same property list and normaliser.
 //
 // The wrapper is transparent for every non-matching property and for jsdom,
 // whose chosen properties already contain no hex tokens, so existing jsdom
@@ -361,7 +366,7 @@ const normalizeHexColors = (value) => {
     return result;
 };
 
-const normalizeComputedStyleValue = (property, value) => {
+const normalizeColorPropertyValue = (property, value) => {
     if (typeof property !== 'string' || typeof value !== 'string' || !value.includes('#')) {
         return value;
     }
@@ -379,13 +384,13 @@ const getComputedStyleWithColorNormalisation = (element, pseudoElement) =>
     new Proxy(engineGetComputedStyle(element, pseudoElement), {
         get(target, property, receiver) {
             if (property === 'getPropertyValue') {
-                return (name) => normalizeComputedStyleValue(name, target.getPropertyValue(name));
+                return (name) => normalizeColorPropertyValue(name, target.getPropertyValue(name));
             }
             const value = Reflect.get(target, property, receiver);
             if (typeof value === 'function') {
                 return value.bind(target);
             }
-            return normalizeComputedStyleValue(property, value);
+            return normalizeColorPropertyValue(property, value);
         },
     });
 
@@ -702,7 +707,7 @@ if (typeof window !== 'undefined' && typeof window.CSSStyleDeclaration === 'func
 
     if (typeof engineGetPropertyValue === 'function') {
         styleDeclarationPrototype.getPropertyValue = function getPropertyValue(name) {
-            return normalizeComputedStyleValue(name, engineGetPropertyValue.call(this, name));
+            return normalizeColorPropertyValue(name, engineGetPropertyValue.call(this, name));
         };
     }
 }
@@ -731,11 +736,7 @@ if (typeof window !== 'undefined' && typeof window.CSSStyleDeclaration === 'func
 // properties on `:root`, and on the default test tokens staying `lightTokens`.
 // If any of those changes, update this shim and its guard in
 // `test/happyDomCompat.test.ts`.
-if (
-    typeof window !== 'undefined' &&
-    typeof window.happyDOM === 'object' &&
-    window.happyDOM !== null
-) {
+if (isHappyDom()) {
     // Required lazily so the jsdom environment never loads the theme modules
     // from this setup file.
     const { toCssVariables } = require('../src/renderer/theme/applyTheme');
@@ -772,7 +773,7 @@ if (
 // changed. happy-dom stores these in an internal cache object reached through
 // a module-level symbol, so the symbol is located by its description (the
 // package is ESM-only and not otherwise importable here). It only runs under
-// happy-dom (`window.happyDOM` is absent in jsdom, where this block is skipped
+// happy-dom (`isHappyDom()` is false in jsdom, where this block is skipped
 // entirely) and keeps the colour-normalising wrapper from section 4 as the
 // inner call.
 //
@@ -785,7 +786,7 @@ if (
 // harmless no-op that only wastes the cache clear; if the symbol or cache shape
 // disappears, the shim is skipped and the `Search` suite and
 // `test/happyDomCompat.test.ts` will fail again.
-if (typeof window !== 'undefined' && 'happyDOM' in window) {
+if (isHappyDom()) {
     const isCacheMapLike = (value) =>
         Boolean(value) && typeof value.clear === 'function' && typeof value.get === 'function';
 
@@ -889,15 +890,25 @@ if (typeof window !== 'undefined' && 'happyDOM' in window) {
 // Replacing each instance member with an accessor that reads from the
 // prototype on every access makes a spy installed at any time take effect.
 // happy-dom's `defineProperty` trap marks the property as not-to-bind, so the
-// binder does not reinstall own methods; named/indexed item access
-// (`localStorage.foo`), `length`, `key`, `clear` and iteration keep the
-// Storage Proxy semantics. Only the `Storage` instance members are changed,
+// binder does not reinstall own methods. Every `Storage.prototype` own member
+// except `constructor` gets such an accessor, so `length`, `key`, `setItem`,
+// `getItem`, `removeItem` and `clear` all resolve to the prototype
+// implementation on each read. Named / indexed item access (`localStorage.foo`)
+// and key enumeration (`Object.keys(localStorage)`) still go through the
+// Storage Proxy's data traps. Only the `Storage` instance members are changed,
 // not the window property, so tests replacing `window.localStorage` (see
 // updateNotesCache.test.ts) are unaffected.
 //
-// Only happy-dom is touched: `window.happyDOM` exists under
-// `@happy-dom/jest-environment` and is absent in jsdom, which already resolves
-// Storage methods through the prototype; this block is skipped there.
+// The probe reads `removeItem` once and compares it with the prototype
+// member: happy-dom's binder returns a freshly bound function whose identity
+// differs from `Storage.prototype.removeItem`, whereas jsdom and a hypothetical
+// fixed happy-dom return the prototype member itself. Only when the identity
+// differs are the instance accessors installed (which override the bound
+// property the probe just created). If happy-dom stops binding methods to the
+// instance, the shim installs nothing and becomes a no-op.
+//
+// Only happy-dom is touched: `isHappyDom()` is false in jsdom, which already
+// resolves Storage methods through the prototype; this block is skipped there.
 //
 // Maintenance risk: this relies on happy-dom's Storage instances being Proxies
 // whose `get` reaches `Storage.prototype` members and whose `defineProperty`
@@ -909,7 +920,10 @@ const alignStorageWithPrototype = (storage) => {
         return;
     }
     const prototype = Object.getPrototypeOf(storage);
-    if (prototype == null) {
+    if (prototype == null || typeof prototype.removeItem !== 'function') {
+        return;
+    }
+    if (storage.removeItem === prototype.removeItem) {
         return;
     }
     for (const property of Object.getOwnPropertyNames(prototype)) {
@@ -925,12 +939,7 @@ const alignStorageWithPrototype = (storage) => {
     }
 };
 
-if (
-    typeof window !== 'undefined' &&
-    typeof window.happyDOM !== 'undefined' &&
-    window.localStorage != null &&
-    window.sessionStorage != null
-) {
+if (isHappyDom() && window.localStorage != null && window.sessionStorage != null) {
     alignStorageWithPrototype(window.localStorage);
     alignStorageWithPrototype(window.sessionStorage);
 }

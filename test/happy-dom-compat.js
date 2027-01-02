@@ -4,7 +4,7 @@
  * Test-environment shims shared by the jsdom and happy-dom Jest environments.
  *
  * `jest.config.js` loads this file from `setupFilesAfterEnv`, before any test
- * module is evaluated and before the test framework runs. The four shims below
+ * module is evaluated and before the test framework runs. The five shims below
  * align happy-dom with the jsdom behaviour the suite was written against:
  *
  * 1. Hide the `AnimationEvent` / `TransitionEvent` constructors so antd's
@@ -15,15 +15,20 @@
  * 3. Give `SVGElement` zero-valued layout metrics when the environment leaves
  *    them undefined (happy-dom only implements them on `HTMLElement`/`Element`).
  * 4. Normalise hex colours in `getComputedStyle` results to `rgb()` / `rgba()`.
+ * 5. Keep `localStorage` / `sessionStorage` methods resolved through
+ *    `Storage.prototype`, so `jest.spyOn(Storage.prototype, ...)` observes
+ *    calls after the instance was already used.
  *
- * All four are meant to be no-ops under jsdom: it already lacks the animation
+ * All five are meant to be no-ops under jsdom: it already lacks the animation
  * event constructors, creates its test document with `<!DOCTYPE html>`, returns
- * zero for SVG layout metrics, and serialises the colour properties below as
- * `rgb()` / `rgba()`. This file must not touch product code or test assertions.
- * Every shim depends on a third-party or engine implementation detail noted at
- * the shim itself; when upgrading happy-dom, `@rc-component/motion`, antd,
- * `@hello-pangea/dnd` or styled-components, rerun `test/happyDomCompat.test.ts`
- * and the heavy interaction suites listed in `docs/testing.md`.
+ * zero for SVG layout metrics, serialises the colour properties below as
+ * `rgb()` / `rgba()`, and resolves Storage methods through the prototype
+ * (shim 5 is skipped there). This file must not touch product code or test
+ * assertions. Every shim depends on a third-party or engine implementation
+ * detail noted at the shim itself; when upgrading happy-dom,
+ * `@rc-component/motion`, antd, `@hello-pangea/dnd` or styled-components,
+ * rerun `test/happyDomCompat.test.ts` and the heavy interaction suites listed
+ * in `docs/testing.md`.
  */
 
 // ---------------------------------------------------------------------------
@@ -107,7 +112,7 @@ const SVG_LAYOUT_PROPERTIES = [
     'offsetWidth',
     'offsetHeight',
     'scrollWidth',
-    'scrollHeight'
+    'scrollHeight',
 ];
 
 if (typeof window !== 'undefined' && typeof window.SVGElement === 'function') {
@@ -142,7 +147,7 @@ if (typeof window !== 'undefined' && typeof window.SVGElement === 'function') {
                     }
                 }
                 return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-            }
+            },
         });
     }
 }
@@ -206,10 +211,11 @@ const COLOR_PROPERTIES = new Set([
     'flood-color',
     'lighting-color',
     '-webkit-text-fill-color',
-    '-webkit-text-stroke-color'
+    '-webkit-text-stroke-color',
 ]);
 
-const HEX_COLOR = /^#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])/;
+const HEX_COLOR =
+    /^#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])/;
 
 const toKebabCase = (property) => property.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
 
@@ -340,11 +346,7 @@ const normalizeHexColors = (value) => {
 };
 
 const normalizeComputedStyleValue = (property, value) => {
-    if (
-        typeof property !== 'string' ||
-        typeof value !== 'string' ||
-        !value.includes('#')
-    ) {
+    if (typeof property !== 'string' || typeof value !== 'string' || !value.includes('#')) {
         return value;
     }
     if (!COLOR_PROPERTIES.has(toKebabCase(property).toLowerCase())) {
@@ -361,19 +363,81 @@ const getComputedStyleWithColorNormalisation = (element, pseudoElement) =>
     new Proxy(engineGetComputedStyle(element, pseudoElement), {
         get(target, property, receiver) {
             if (property === 'getPropertyValue') {
-                return (name) =>
-                    normalizeComputedStyleValue(name, target.getPropertyValue(name));
+                return (name) => normalizeComputedStyleValue(name, target.getPropertyValue(name));
             }
             const value = Reflect.get(target, property, receiver);
             if (typeof value === 'function') {
                 return value.bind(target);
             }
             return normalizeComputedStyleValue(property, value);
-        }
+        },
     });
 
 Object.defineProperty(window, 'getComputedStyle', {
     configurable: true,
     writable: true,
-    value: getComputedStyleWithColorNormalisation
+    value: getComputedStyleWithColorNormalisation,
 });
+
+// ---------------------------------------------------------------------------
+// 5. Keep Storage methods resolved through Storage.prototype
+// ---------------------------------------------------------------------------
+// happy-dom's `Storage` constructor returns a Proxy whose `get` trap runs
+// `ClassMethodBinder.bind()` for every member it reads. On the first read of
+// `localStorage.removeItem` (or any other Storage member) the binder defines a
+// bound copy as an own property on the instance, which shadows the prototype
+// from then on. jsdom keeps Storage methods on `Storage.prototype` only, so a
+// test that calls `localStorage.removeItem(...)` before
+// `jest.spyOn(Storage.prototype, 'removeItem')` still observes later calls
+// through the spy; under happy-dom the spy on the prototype was bypassed by
+// the own bound copy, and UserGuide's "removes the saved tour progress when
+// the tour finishes" saw zero calls.
+//
+// Replacing each instance member with an accessor that reads from the
+// prototype on every access makes a spy installed at any time take effect.
+// happy-dom's `defineProperty` trap marks the property as not-to-bind, so the
+// binder does not reinstall own methods; named/indexed item access
+// (`localStorage.foo`), `length`, `key`, `clear` and iteration keep the
+// Storage Proxy semantics. Only the `Storage` instance members are changed,
+// not the window property, so tests replacing `window.localStorage` (see
+// updateNotesCache.test.ts) are unaffected.
+//
+// Only happy-dom is touched: `window.happyDOM` exists under
+// `@happy-dom/jest-environment` and is absent in jsdom, which already resolves
+// Storage methods through the prototype; this block is skipped there.
+//
+// Maintenance risk: this relies on happy-dom's Storage instances being Proxies
+// whose `get` reaches `Storage.prototype` members and whose `defineProperty`
+// trap stores own accessors on the wrapped target, plus the `window.happyDOM`
+// global. If a future happy-dom changes any of these, rerun
+// `test/happyDomCompat.test.ts` and the UserGuide / updateNotes suites.
+const alignStorageWithPrototype = (storage) => {
+    if (storage == null) {
+        return;
+    }
+    const prototype = Object.getPrototypeOf(storage);
+    if (prototype == null) {
+        return;
+    }
+    for (const property of Object.getOwnPropertyNames(prototype)) {
+        if (property === 'constructor') {
+            continue;
+        }
+        Object.defineProperty(storage, property, {
+            configurable: true,
+            get() {
+                return Reflect.get(prototype, property, this);
+            },
+        });
+    }
+};
+
+if (
+    typeof window !== 'undefined' &&
+    typeof window.happyDOM !== 'undefined' &&
+    window.localStorage != null &&
+    window.sessionStorage != null
+) {
+    alignStorageWithPrototype(window.localStorage);
+    alignStorageWithPrototype(window.sessionStorage);
+}

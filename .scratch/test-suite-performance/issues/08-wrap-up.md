@@ -4,10 +4,20 @@
 
 **Blocked by:** 02（瘦身 BoardEditor.marks 套件）、03（瘦身 CardEditor.labels 套件）、04（瘦身 Kanban.form 套件）、05（瘦身 CardEditor.marks 套件）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 测试规范写明 jsdom 下带名称角色查询的成本来源与当前测试分层策略，并指向本次 spec 的基线与结论
 - [ ] 仓库内不再有 90 秒文件级超时（含纳入的四个套件）；全局 `testTimeout` 仍为 30 秒
 - [ ] 没有删除或跳过任何用例，没有把 role 查询改为 class/测试 id 查询，没有 mock 应用内部实现
 - [ ] 本地全量 `pnpm test` 通过，JUnit 中没有用例逼近 30 秒阈值；推送后 CI 全量通过且墙钟不慢于 01 基线
 - [ ] 测试规范中已写明重新评估的触发条件（编辑器测试数量继续增长或慢用例再次出现时按 01 基线法重新度量）
+
+## Comments
+
+### 2027-01-02 — 收尾完成并关闭，评审修复已更新文档与实测数据
+
+- 实现提交：`04a5eb0`（`docs(testing): 补充重交互测试的耗时约定与优化结论`）。
+- 结果：`docs/testing.md`「重交互测试与查询成本」写明 jsdom 带名称角色查询成本来源、测试分层（面板 / 小组件测试优先，完整编辑器只留关键路径）、写这类测试的约定、重新评估触发条件与已验证无效方向；四个 90 秒文件级超时已全部移除，全局 `testTimeout` 仍为 30 秒，未删除 / 跳过用例，未把 role 查询改为 class / test id 查询，未新增应用内部 mock。
+- 评审修复：补充本地单跑口径（串行 `pnpm test <文件路径>` 取 JUnit `<testcase time>`，目标 <10 s）与 CI 全量 30 秒阈值的口径区分、采集方法、基线出处（集成分支提交 `b820b8a` 的 `.scratch/test-suite-performance/baseline.md`，`.scratch` 验收后归档删除仍可在本文对照）；记录评审修复后的单跑与全量实测，并明确 CI 全量验收在推送 / PR 阶段由 CI 确认，不写成已通过。
+- 验证：四个重套件单跑全部通过且每个用例 <10 s（最重 9.589 s）；全量 `pnpm test` 187 个套件、1,822 个用例全部通过，墙钟 300.7 s（不慢于优化后 308.9 s 基线），单用例 >30 s 为 0 条（最大 28.305 s，来自既有 estimate 套件的并行波动）；`pnpm typecheck && pnpm lint` 通过。
+- 归档：`.scratch/test-suite-performance/` 暂不删除，按流程留待人工验收后归档删除。

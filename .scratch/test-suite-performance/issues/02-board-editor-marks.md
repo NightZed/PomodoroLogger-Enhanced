@@ -4,7 +4,7 @@
 
 **Blocked by:** 01（记录优化前的测试耗时基线）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 看板标记面板的图标网格、十五槽调色板、样式选项、预览与对比度断言移入直接渲染面板的小作用域组件测试，不再在完整表单树上重复
 - [ ] 完整看板表单套件只保留打开、选中、保存、取消、外部调色板变化、新建看板提交等关键路径
@@ -12,3 +12,12 @@
 - [ ] 同时验证多个行为的长用例拆成独立用例，用例名描述行为
 - [ ] 移除该套件的文件级 90 秒超时；本地单用例耗时对比 01 基线明显下降（目标 10 秒以内），本地 JUnit 复核每个用例低于 30 秒
 - [ ] 所有既有行为断言保持通过且覆盖不减少；查询仍使用 role 与可访问名称，不新增应用内部 mock，不新增 class/test id 查询
+
+## Comments
+
+### 2027-01-02 — 实现完成并关闭，评审修复已合入分支
+
+- 实现提交：`5d31cbd`（`test(kanban): 精简看板标记测试并下沉面板级断言`）。
+- 结果：面板级断言（图标网格、十五槽调色板、样式选项、预览对比度）移到 `BoardMarkPanel.test.tsx` 的小作用域测试；`BoardEditor.marks` 保留 14 条表单关键路径用例并移除 90 秒文件级超时。单跑套件 157.0 s → 96.0 s，最重 17.245 s → 9.428 s，中位 10.938 s → 6.164 s；全量并行套件 201.1 s → 128.3 s，最重 27.2 s → 14.660 s。
+- 评审修复：恢复 seed 用例的 `Code` / `Edit color #eb5a46` / `Tint background` pressed 断言、恢复三处重开表单的 `Use color #abcdef` / `Use color #654321` UI 断言，以及保存 / 新建改回按钮点击；表单查询收敛到命名 dialog / popupLayer 局部容器内并复用元素。
+- 验证：`pnpm test src/renderer/components/Kanban/BoardEditor.marks.test.tsx` 14 条全部通过，JUnit 每个用例单跑 <10 s；`pnpm typecheck`、`pnpm lint` 通过；全量 `pnpm test` 结果见 08 票 Comments。

@@ -112,7 +112,9 @@ expect({ dependency, installed: packageIsInstalled(dependency) })
 
 ## 重交互测试与查询成本
 
-`getByRole(role, { name })` 在 jsdom 里很贵：它会对作用域内每个同角色候选逐个解析可访问名称，解析时要读 `display` / `visibility`，而每次 `getComputedStyle` 都按当前样式表重算级联——页面里 antd 与 styled-components 注入约两千条规则（数百 KB CSS）。候选越多、作用域越大，单次查询越慢，整棵编辑器树上的带名称查询可达数秒。
+当前默认测试环境为 happy-dom（2027-01-02 全量切换，见本节末「全量切换到 happy-dom（现状）」与 ADR 0002），带可访问名称的角色查询成本已大幅下降；下面的成本机理、两层测试划分与查询约定仍然适用。
+
+jsdom 时期的 `getByRole(role, { name })` 很贵：它会对作用域内每个同角色候选逐个解析可访问名称，解析时要读 `display` / `visibility`，而每次 `getComputedStyle` 都按当前样式表重算级联——页面里 antd 与 styled-components 注入约两千条规则（数百 KB CSS）。候选越多、作用域越大，单次查询越慢，整棵编辑器树上的带名称查询可达数秒。
 
 因此编辑器交互测试分两层：
 
@@ -131,6 +133,10 @@ expect({ dependency, installed: packageIsInstalled(dependency) })
 - **本地单用例目标是单跑口径**：逐个串行执行 `pnpm test <文件路径>`，保存根目录的 `junit.xml`，取其中每个 `<testcase time>`；目标为每个用例单跑低于 10 秒。
 - **CI 的 30 秒阈值是全量口径**：全量 `pnpm test` 并行运行，取 JUnit 的 `<testcase time>` 核对是否超过全局 `testTimeout`（30 秒），并记录 shell 墙钟时间与最重套件。
 - **基线出处**：优化前的完整基线记录在集成分支提交 `b820b8a` 的 `.scratch/test-suite-performance/baseline.md`；`.scratch` 目录按仓库约定在人工验收后归档删除，本节的优化前数字取自该记录，删除后仍可对照。
+
+### 迁移前的 jsdom 基线（2027-01-02 及以前，历史记录）
+
+以下实测数字与两轮评估记录来自 jsdom 默认时期，保留作为历史对照；当前基线见下一节。
 
 2027-01-02 单跑实测（Windows 10，4 核 i5-6500，Node v26.13.1 / pnpm 11.28.11；逐套件串行，`junit.xml` 的 `<testcase time>`）：
 
@@ -154,9 +160,38 @@ expect({ dependency, installed: packageIsInstalled(dependency) })
 
 以上均为本机实测，不是 CI 结果：CI 全量验收在推送 / PR 阶段由 `.github/workflows/test.yml` 运行 `pnpm typecheck`、`pnpm lint`、`pnpm test --ci` 确认，未发生的 CI 不记作已通过。
 
-重新评估的触发条件：CI 的 `Test` 步骤持续超过 5 分钟，或在固定机器上复测单用例达到 24 秒以上（偶发的一次并行调度波动不算，例如前文记录的 28.305 s），或测试数量明显增长时，先在固定机器上重跑全量 `pnpm test` 并从 JUnit 记录单用例最大 / 中位耗时与套件总耗时、重排慢套件；先做针对性结构瘦身，仍不达标才进入轻量 DOM（`happy-dom`）或真实浏览器组件层评估。2027-01-02 观测：CI `Test` 步骤约 3 分钟（180.7 秒；看板标识 / 卡片标识引入前的 master 运行 97–132 秒；其间合并卡片标识后有一次 409 秒的异常运行，2027-01-02 master 246 秒）；CI 日志中带耗时的 19 个套件耗时之和 627.1 秒（并行运行下各套件时间之和，非墙钟），四个标识相关重交互套件合计 287.4 秒（约 46%），`CardEditor.marks` 112.5 秒、`BoardEditor.marks` 97.3 秒居前两位。同日 happy-dom 受控评估（`CardEditor.marks`，同机单次测量，jsdom 基线在 105–128 秒间波动）：jsdom 126.8 秒、happy-dom 23.0 秒（约 5.5 倍），14 个用例中 13 个通过，1 个「Escape 关闭面板并归还焦点」失败——antd Popover 的离场动效在 happy-dom 下不结束、面板未卸载；为不引入环境特化垫片或改变语义，结论为停止、不迁移。详细记录见 `.scratch/happy-dom-evaluation/report.md`（该目录验收后按约定归档删除，需要时用 `git log -- .scratch/happy-dom-evaluation` 从提交历史取）。已经验证无效、不要重复的方向：只在编辑当前槽时挂载颜色选择器；在 jsdom 兼容层跳过伪元素样式或按元素缓存计算样式。
+迁移前（jsdom 默认时期）的重新评估触发条件与观测：CI 的 `Test` 步骤持续超过 5 分钟，或在固定机器上复测单用例达到 24 秒以上（偶发的一次并行调度波动不算，例如前文记录的 28.305 s），或测试数量明显增长时，先在固定机器上重跑全量 `pnpm test` 并从 JUnit 记录单用例最大 / 中位耗时与套件总耗时、重排慢套件；先做针对性结构瘦身，仍不达标才进入轻量 DOM（`happy-dom`）或真实浏览器组件层评估。2027-01-02 观测：CI `Test` 步骤约 3 分钟（180.7 秒；看板标识 / 卡片标识引入前的 master 运行 97–132 秒；其间合并卡片标识后有一次 409 秒的异常运行，2027-01-02 master 246 秒）；CI 日志中带耗时的 19 个套件耗时之和 627.1 秒（并行运行下各套件时间之和，非墙钟），四个标识相关重交互套件合计 287.4 秒（约 46%），`CardEditor.marks` 112.5 秒、`BoardEditor.marks` 97.3 秒居前两位。同日第一轮 happy-dom 受控评估（`CardEditor.marks`，同机单次测量，jsdom 基线在 105–128 秒间波动）：jsdom 126.8 秒、happy-dom 23.0 秒（约 5.5 倍），14 个用例中 13 个通过，1 个「Escape 关闭面板并归还焦点」失败——antd Popover 的离场动效在 happy-dom 下不结束、面板未卸载；为不引入环境特化垫片或改变语义，结论为停止、不迁移。原始报告已随迁移收尾从 `.scratch` 删除，需要追溯时可按提交 `517c085c`（及后续校正 `a96f19eb`）从 git 历史查看（如 `git show 517c085c`）。已经验证无效、不要重复的方向：只在编辑当前槽时挂载颜色选择器；在 jsdom 兼容层跳过伪元素样式或按元素缓存计算样式。
 
-第二轮评估（2027-01-02，在第一轮停止后以 4 个测试环境级垫片为前提重新评估，垫片未改断言、未 mock 应用内部）：17 个 DOM 较重候选套件 306 用例在 happy-dom 下全部通过，套件耗时之和 833.1 秒 → 211.4 秒（约 3.9 倍；两次同配置运行的墙钟约 3.5–4.2 倍改善）；全量 dry-run 180 / 187 套件通过（1,797 / 1,819 已报告用例通过；6 个套件共 22 个用例失败，另有 `screenshot` 套件因 worker 崩溃未运行 3 个用例；该套件已随截图功能退役删除），本地墙钟 116.6 秒（jsdom 基线约 300.7 秒来自前次记录，非本次同会话复跑）。结论：第一轮的停止结论在带垫片的混合环境下推进为部分迁移可行（重交互编辑器套件可迁移），但未达到可全量切换；重新评估的触发条件不变，若推进迁移需另行 spec 并在 CI（ubuntu + Node 26.x）复核。细节与失败分类见 `.scratch/happy-dom-migration-evaluation/report.md`（该目录验收后按约定归档删除，需要时按 `git log` 从提交历史取）。
+第二轮评估（2027-01-02，在第一轮停止后以 4 个测试环境级垫片为前提重新评估，垫片未改断言、未 mock 应用内部）：17 个 DOM 较重候选套件 306 用例在 happy-dom 下全部通过，套件耗时之和 833.1 秒 → 211.4 秒（约 3.9 倍；两次同配置运行的墙钟约 3.5–4.2 倍改善）；全量 dry-run 180 / 187 套件通过（1,797 / 1,819 已报告用例通过；6 个套件共 22 个用例失败，另有 `screenshot` 套件因 worker 崩溃未运行 3 个用例；该套件已随截图功能退役删除），本地墙钟 116.6 秒（jsdom 基线约 300.7 秒来自前次记录，非本次同会话复跑）。当时的结论是「第一轮的停止结论在带垫片的混合环境下推进为部分迁移可行（重交互编辑器套件可迁移），但未达到可全量切换」，建议混合环境；该建议随后被用户确认的全量切换决策取代（见下与 ADR 0002）。原始报告已随迁移收尾从 `.scratch` 删除，需要追溯时可按提交 `1280669b`（及后续校正 `c09ddfc5`）从 git 历史查看（如 `git show c09ddfc5`）。
+
+### 全量切换到 happy-dom（现状）
+
+2027-01-02 默认测试环境由 `jsdom` 切换为 `@happy-dom/jest-environment`（提交 `873619d1`，集成分支合并 `10572a81`）。第二轮评估剩余的 5 类差异（markdown / DOMPurify 清洗、内联样式颜色、动态样式 / 主题变量、可访问树按钮角色、Storage spy）通过向共享测试支撑 `test/happy-dom-compat.js` 追加行为探测式垫片解决，最终共 11 个测试环境级垫片、0 个 jsdom 例外；决策、垫片清单、已知差异与升级回归见 ADR 0002。迁移未改产品代码、未放宽或删除断言、未跳过用例、未改全局 `testTimeout`（仍为 30 秒）。
+
+2027-01-02 本机（Windows 10，4 核，Node v26.13.1，pnpm 11，`maxWorkers=4`）单次全量 `pnpm test` 观测：
+
+| 指标 | 迁移前 jsdom（同日对照） | 迁移后 happy-dom |
+| --- | --- | --- |
+| 套件 / 用例 | 185 / 1,811（新增垫片自测前） | 185 / 1,818（新增 7 个垫片自测） |
+| Jest 自报 Time | 307.435 s | 114.047 s |
+| shell 墙钟 | 309 s | 约 116 s（多次 114–132 s） |
+| 最重用例 | 前次全量 28.305 s / 典型 19.4 s | 3.147 s |
+| 最重套件 | `CardEditor.marks` 137.5 s（评审修复后） | `CardEditor card mark panel` 32.702 s（14 用例） |
+| 失败 / 跳过用例 | 0 / 0 | 0 / 0 |
+| jsdom 例外套件数 | —（默认即 jsdom） | 0 |
+
+迁移后本地全量墙钟约 116 秒，对照本节历史 jsdom 本地基线 300.7 秒（截图退役前、187 套件）约 2.6 倍更快；JUnit 最重用例 3.147 秒为 `CardEditor estimate unit` 的「leaves the stored estimate alone when the unit is only switched」，全部用例均低于全局 30 秒超时（`time >= 30 s` 的计数为 0）；其后是 `automatic session continuation` 31.534 s（85 用例）、`EditKanban form` 27.746 s（14）、`Timer page` 19.267 s（81）、`LabelEditor suggestion input value` 17.184 s（24）。本地数据是单机单次观测；CI（ubuntu-latest + Node.js 26.x）的全量 `pnpm test --ci` 与 `Test` 步骤耗时（迁移前约 177 秒基线）待推送后在 PR 上确认，未发生的 CI 不记作已通过。
+
+### 重新评估的触发条件
+
+迁移后的本地基线为 185 套件 / 1,818 用例、全量墙钟约 116 秒（多次 114–132 秒）、最重用例 3.147 秒；CI `Test` 步骤迁移前基线约 177 秒，迁移后待 PR CI 实测记录后校准。出现以下任一情况时重新评估测试环境与垫片成本：
+
+- CI `Test` 步骤持续超过 3 分钟（迁移前约 177 秒基线；首次 PR CI 记录后校准），或单次超过 5 分钟；
+- 在固定 4 核机器上重跑全量 `pnpm test` 墙钟持续超过 180 秒（迁移后基线约 116 秒，多次 114–132 秒）；
+- 固定机器全量 JUnit 中单用例耗时达到 15 秒以上（迁移后最大值 3.147 秒；全局超时仍为 30 秒），偶发的一次并行调度波动不算；
+- 测试数量明显增长（当前 185 套件 / 1,818 用例）。
+
+触发后先在固定机器上按同口径重跑全量 `pnpm test`，从 JUnit 记录单用例最大 / 中位耗时与套件总耗时、重排慢套件；同时检查是否垫片（`test/happy-dom-compat.js` 的 11 个垫片，尤其 `getComputedStyle` 的 Proxy 链与缓存失效）的开销随依赖升级上升，按 ADR 0002「升级回归要求」核对；先做针对性结构瘦身或修正垫片，仍不达标才评估真实浏览器组件层。测量口径：本地全量在固定机器、`maxWorkers` 配置不变下取 shell 墙钟与 Jest `Time`，最重用例取 `junit.xml` 的 `<testcase time>`；CI 取 `Test` 步骤时长与同一次运行的 JUnit；以上阈值基于 2027-01-02 本地单次观测，待 CI 数据与后续复测校准。
 
 ## 发现但本次不修的存量测试违规
 
@@ -172,10 +207,35 @@ expect({ dependency, installed: packageIsInstalled(dependency) })
 
 ## 测试运行环境
 
-`jest.config.js` 使用 `jsdom`、Babel 转译、`maxWorkers: min(8, cpus)`、`workerIdleMemoryLimit`（worker 空闲超限即重启，防全量跑累积 OOM）、每测试 30 秒超时和 JUnit 输出（`junit.xml`）。
+`jest.config.js` 默认 `testEnvironment` 为 `@happy-dom/jest-environment`（`happy-dom@^21.0.4`，2027-01-02 从 jsdom 全量切换；决策、11 个环境垫片清单与升级回归见 ADR 0002）。其余配置：Babel 转译、`maxWorkers: min(8, cpus)`、`workerIdleMemoryLimit`（worker 空闲超限即重启，防全量跑累积 OOM）、每测试 30 秒超时和 JUnit 输出（`junit.xml`）。`testEnvironmentOptions.customExportConditions` 已删除（`@happy-dom/jest-environment` 不注入 `browser` 条件）。
 
-`test/setup-env.js` 钉住 `NODE_ENV=test`，并为 antd polyfill `matchMedia`/`MessageChannel`/`ResizeObserver`。
+`test/setup-env.js` 钉住 `NODE_ENV=test` 与 `navigator.language=en-US`，并为 antd polyfill `matchMedia`/`MessageChannel`/`ResizeObserver`；happy-dom 没有 `MessageChannel`（仍用其 polyfill）、自带 `ResizeObserver`（探测跳过）与 `matchMedia`，`navigator.language` 同样需固定。
 
-`test/` 里的 `setupFilesAfterEnv` 装配提供了 DB 桥接、React act 环境、jsdom 兼容和 console 拦截——新测试自动获得这些。
+`test/` 里的 `setupFilesAfterEnv` 装配提供了 DB 桥接、React act 环境、happy-dom 兼容垫片、jsdom 兼容和 console 拦截——新测试自动获得这些：
+
+- `test/happy-dom-compat.js`：共享测试环境垫片（11 个；每段注释写明原因、依赖的第三方 / 引擎内部行为与维护风险），按 `jest.config.js` 的 `setupFilesAfterEnv` 在 `test/jsdom-compat.js` 之前加载。
+- `test/happyDomCompat.test.ts`：垫片语义自测（13 个用例），守护 11 个垫片的可观察效果以及与 `jsdom-compat` textarea 代理链的组合；在 jsdom 下应保持 no-op。升级 `happy-dom` / `@happy-dom/jest-environment`、`antd` / `@rc-component/motion`、`styled-components`、`DOMPurify`、`@hello-pangea/dnd`、`@testing-library/dom`、产品主题入口（`applyTheme.ts` / `tokens.ts`），或改动 `test/happy-dom-compat.js`、`test/jsdom-compat.js`、`test/setup-env.js` 时，先跑它再跑 ADR 0002「升级回归要求」列出的对应套件。
+- `test/jsdom-compat.js`：保留；为 `getComputedStyle` 去掉伪元素第二参数并给 textarea 长属性补 `0px` 兜底，叠在 `happy-dom-compat.js` 外层，在 happy-dom 下同样生效。
+- `test/setup-env.js`（`setupFiles`）、`test/react-act-environment.js`、`test/console-gate.js`、`test/dbBridge.ts`、`test/i18n.ts`：与 DOM 环境差异无关，维持原职责；相应自测如 `test/setupEnv.test.ts`。
+
+### 新增 / 迁移套件的约定
+
+- 默认按 happy-dom 编写测试，不因「以前在 jsdom 下」而添加环境 docblock。
+- 测试失败时先定位再决定，不要默默在文件顶部加 `@jest-environment jsdom`：
+  1. 判断是 happy-dom 与原 jsdom 假设的环境差异、测试写法问题（断言了 jsdom 特有的非标准行为、依赖未定义 `var()` 的字面量、把零布局当真实尺寸等），还是需要补 / 改环境垫片；写法问题就修测试写法，保持行为断言。
+  2. 需要补 / 改垫片时：加到 `test/happy-dom-compat.js`，在 `test/happyDomCompat.test.ts` 补对应语义自测，更新 ADR 0002 的垫片清单与升级回归表；不改产品代码、不放宽断言、不 mock 应用内部。
+  3. 只有确认属于无法在 happy-dom 下无损对齐的引擎差异、补垫片会改变语义或代价不合理时，才提例外并按下面的规则登记。
+- 不改全局 `testTimeout`（30 秒），不新增文件级大超时；不为速度把 role + 可访问名称查询改成 class / 测试 id。
+
+### 例外登记规则
+
+- 测试文件第一行使用 `/** @jest-environment jsdom */`（Jest docblock），上方注释写明原因、影响套件与移除条件。
+- 同时在下表登记（当前 0 例外）：
+
+| 文件 | 环境 | 原因 / 移除条件 | 登记日期 |
+| --- | --- | --- | --- |
+| （无） | — | — | — |
+
+- 新例外需在实现票 / 审阅中说明并经人工确认；依赖升级或垫片使原因消失后移除 docblock 并删除对应行。
 
 `posttest` 删除 `.local/test`。

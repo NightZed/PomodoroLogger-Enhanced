@@ -74,7 +74,7 @@
 
 `Bar`（`src/components/Visualization/Bar`）的层数由自身高度决定，必须用 `ResizeObserver` 测量，并且**忽略 0 高度**。
 
-页签隐藏或布局未完成时挂载会读到 0，`maxItemInCol` 变成 1，每个列表只剩一块 60% 高的色块；`<svg>` 没有原生 `resize` 事件，旧实现无法自愈，只能重启应用。读到 0 时保留上一次的好值，等真实尺寸。jsdom 里也恒为 0，此时从 `height` prop 推出来的层数才是对的。
+页签隐藏或布局未完成时挂载会读到 0，`maxItemInCol` 变成 1，每个列表只剩一块 60% 高的色块；`<svg>` 没有原生 `resize` 事件，旧实现无法自愈，只能重启应用。读到 0 时保留上一次的好值，等真实尺寸。测试环境里也恒为 0（happy-dom 的 SVG 布局值由 `test/happy-dom-compat.js` 的垫片对齐为零，见 ADR 0002），此时从 `height` prop 推出来的层数才是对的。
 
 ### 看板配色
 

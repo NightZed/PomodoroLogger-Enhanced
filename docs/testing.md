@@ -180,13 +180,13 @@ jsdom 时期的 `getByRole(role, { name })` 很贵：它会对作用域内每个
 
 这些垫片依赖 happy-dom、`@happy-dom/jest-environment`、`@rc-component/motion`、`@hello-pangea/dnd`、`@testing-library/dom`、styled-components、DOMPurify 与主题入口（`applyTheme.ts` / `tokens.ts`）的内部行为 / 结构；升级或改动垫片时按 ADR 0002「升级回归要求」先跑自测再跑对应套件。
 
-判别力验证（各票临时预期失败探针，结果以 `.scratch/happy-dom-full-migration/issues/` 01–06 的 Comments 为准，探针均已删除）：01 的 4 条故意错误断言（`display:none` 被 `getByRole` 排除、焦点位置、计算样式颜色、Escape 处理器被调用）4/4 失败；02 把 5 条清洗断言改为 `toContain` 后 2 个清洗用例失败；03 的错误颜色期望失败（Received `rgb(239, 211, 0)`）；04 的 2 条故意错误断言 2/2 失败；05 的 `display:none` / `visibility:hidden` / `aria-hidden` 排除与错误断言按预期失败；06 的 spy 错误参数与错误调用次数断言失败（2 failed / 3 total）。垫片没有把断言变恒真。
+判别力验证（迁移期间各票的临时预期失败探针，探针均已删除；原始记录可从 git 历史中的迁移工单 `.scratch/happy-dom-full-migration/issues/` 查看）：01 的 4 条故意错误断言（`display:none` 被 `getByRole` 排除、焦点位置、计算样式颜色、Escape 处理器被调用）4/4 失败；02 把 5 条清洗断言改为 `toContain` 后 2 个清洗用例失败；03 的错误颜色期望失败（Received `rgb(239, 211, 0)`）；04 的 2 条故意错误断言 2/2 失败；05 的 `display:none` / `visibility:hidden` / `aria-hidden` 排除与错误断言按预期失败；06 的 spy 错误参数与错误调用次数断言失败（2 failed / 3 total）。垫片没有把断言变恒真。
 
 2027-01-02 本机（Windows 10，4 核，Node v26.13.1，pnpm 11，`maxWorkers=4`）单次全量 `pnpm test` 观测：
 
 | 指标 | 迁移前 jsdom（同日对照） | 迁移后 happy-dom |
 | --- | --- | --- |
-| 套件 / 用例 | 185 / 1,811（新增垫片自测前） | 185 / 1,818（新增 7 个垫片自测） |
+| 套件 / 用例 | 185 / 1,811（新增垫片自测前） | 185 / 1,818（新增 7 个垫片自测；审阅修复后 1,820） |
 | Jest 自报 Time | 307.435 s | 114.047 s |
 | shell 墙钟 | 309 s | 约 116 s（多次 114–132 s） |
 | 最重用例 | 前次全量 28.305 s / 典型 19.4 s | 3.147 s |
@@ -194,18 +194,18 @@ jsdom 时期的 `getByRole(role, { name })` 很贵：它会对作用域内每个
 | 失败 / 跳过用例 | 0 / 0 | 0 / 0 |
 | jsdom 例外套件数 | —（默认即 jsdom） | 0 |
 
-迁移后本地全量墙钟约 116 秒，对照本节历史 jsdom 本地基线 300.7 秒（截图退役前、187 套件）约 2.6 倍更快。JUnit 最重用例 3.147 秒为 `CardEditor estimate unit` 的「leaves the stored estimate alone when the unit is only switched」，全部用例均低于全局 30 秒超时（`time >= 30 s` 的计数为 0），其后没有接近 30 秒的用例。最重套件为 `CardEditor card mark panel` 32.702 s（14 用例）；其后按套件耗时依次是 `automatic session continuation` 31.534 s（85 用例）、`EditKanban form` 27.746 s（14）、`Timer page` 19.267 s（81）、`LabelEditor suggestion input value` 17.184 s（24）（括号内为套件内用例数，非单用例耗时）。审阅修复新增 2 个 Storage 自测（共 1,820 用例）后本地复跑：**185 / 185 套件、1,820 / 1,820 用例通过**，Jest Time 131.552 s、shell 墙钟约 133 s，JUnit 最重用例 3.514 s（`CardEditor estimate unit` 的同一用例；`time >= 30 s` 的计数仍为 0），最重套件 `automatic session continuation` 35.584 s。本地数据是单机观测；CI（ubuntu-latest + Node.js 26.x）的全量 `pnpm test --ci` 与 `Test` 步骤耗时（迁移前约 177 秒基线）待推送后在 PR 上确认，未发生的 CI 不记作已通过。
+迁移后本地全量墙钟约 116 秒，对照本节历史 jsdom 本地基线 300.7 秒（截图退役前、187 套件）约 2.6 倍更快。JUnit 最重用例 3.147 秒为 `CardEditor estimate unit` 的「leaves the stored estimate alone when the unit is only switched」，全部用例均低于全局 30 秒超时（`time >= 30 s` 的计数为 0），其后没有接近 30 秒的用例。最重套件为 `CardEditor card mark panel` 32.702 s（14 用例）；其后按套件耗时依次是 `automatic session continuation` 31.534 s（85 用例）、`EditKanban form` 27.746 s（14）、`Timer page` 19.267 s（81）、`LabelEditor suggestion input value` 17.184 s（24）（括号内为套件内用例数，非单用例耗时）。审阅修复新增 2 个 Storage 自测（共 1,820 用例）后本地复跑：**185 / 185 套件、1,820 / 1,820 用例通过**，Jest Time 131.552 s、shell 墙钟约 133 s，JUnit 最重用例 3.514 s（`CardEditor estimate unit` 的同一用例；`time >= 30 s` 的计数仍为 0），最重套件 `automatic session continuation` 35.584 s。本地数据是单机观测。CI（ubuntu-latest + Node.js 26.x）在 PR #95（运行 53291742839，head `bd13ed9b`）上全量 `pnpm test --ci` 通过（185 套件 / 1,820 用例，0 例外）；`Test` 步骤耗时 62 秒（11:36:17–11:37:19 UTC），相对迁移前约 177 秒基线（运行 53280873869）缩短约 65%（约 2.9 倍）；该次 job 总耗时约 105 秒（含安装依赖、lint、typecheck）。
 
 ### 重新评估的触发条件
 
-迁移后的本地基线为 185 套件 / 1,820 用例、全量墙钟约 116–133 秒、最重用例 3.147–3.514 秒（2027-01-02 迁移后为 1,818 用例 / 116 秒 / 3.147 秒，审阅修复新增 2 个 Storage 自测后复测为 1,820 用例 / Jest 131.552 s、墙钟约 133 s / 最重用例 3.514 秒）；CI `Test` 步骤迁移前基线约 177 秒（2027-01-02 截图退役后的 master 运行 53280873869），迁移后实测待 PR CI 确认后再校准。出现以下任一情况时重新评估测试环境与垫片成本：
+迁移后的本地基线为 185 套件 / 1,820 用例、全量墙钟约 116–133 秒、最重用例 3.147–3.514 秒（2027-01-02 迁移后为 1,818 用例 / 116 秒 / 3.147 秒，审阅修复新增 2 个 Storage 自测后复测为 1,820 用例 / Jest 131.552 s、墙钟约 133 s / 最重用例 3.514 秒）；CI `Test` 步骤迁移前基线约 177 秒（2027-01-02 截图退役后的 master 运行 53280873869），迁移后 PR #95（运行 53291742839）实测 62 秒。出现以下任一情况时重新评估测试环境与垫片成本：
 
-- CI `Test` 步骤持续超过 5 分钟（迁移前约 177 秒基线；迁移后待 PR CI 实测记录后校准）；
+- CI `Test` 步骤持续超过 5 分钟（迁移前约 177 秒基线；迁移后 PR #95 实测 62 秒）；
 - 在固定 4 核机器上重跑全量 `pnpm test` 墙钟持续超过 180 秒（迁移后基线约 116–133 秒）；
 - 固定机器全量 JUnit 中单用例耗时达到 24 秒以上（迁移后最大值 3.147–3.514 秒；全局超时仍为 30 秒），偶发的一次并行调度波动不算；
 - 测试数量明显增长（当前 185 套件 / 1,820 用例）。
 
-触发后先在固定机器上按同口径重跑全量 `pnpm test`，从 JUnit 记录单用例最大 / 中位耗时与套件总耗时、重排慢套件；同时检查垫片（`test/happy-dom-compat.js` 的 11 个垫片，尤其 `getComputedStyle` 的 Proxy 链与缓存失效）的开销是否随依赖升级上升，按 ADR 0002「升级回归要求」核对；先做针对性结构瘦身或修正垫片，仍不达标才评估真实浏览器组件层。测量口径：本地全量在固定机器、`maxWorkers` 配置不变下取 shell 墙钟与 Jest `Time`，最重用例取 `junit.xml` 的 `<testcase time>`；CI 取 `Test` 步骤时长与同一次运行的 JUnit；以上阈值基于 2027-01-02 本地单次观测，待 CI 数据与后续复测校准。
+触发后先在固定机器上按同口径重跑全量 `pnpm test`，从 JUnit 记录单用例最大 / 中位耗时与套件总耗时、重排慢套件；同时检查垫片（`test/happy-dom-compat.js` 的 11 个垫片，尤其 `getComputedStyle` 的 Proxy 链与缓存失效）的开销是否随依赖升级上升，按 ADR 0002「升级回归要求」核对；先做针对性结构瘦身或修正垫片，仍不达标才评估真实浏览器组件层。测量口径：本地全量在固定机器、`maxWorkers` 配置不变下取 shell 墙钟与 Jest `Time`，最重用例取 `junit.xml` 的 `<testcase time>`；CI 取 `Test` 步骤时长与同一次运行的 JUnit；以上阈值基于 2027-01-02 本地单次观测与 PR CI 数据，后续复测可校准。
 
 ## 发现但本次不修的存量测试违规
 

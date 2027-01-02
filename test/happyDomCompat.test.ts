@@ -148,4 +148,37 @@ describe('test environment shims (happy-dom-compat.js)', () => {
         );
         expect('IntersectionObserver' in window).toBe(false);
     });
+
+    it('resolves theme colour variables in stylesheet rules', () => {
+        const styleElement = document.createElement('style');
+        styleElement.textContent =
+            '.compat-theme-probe { background-color: transparent; }' +
+            ' .compat-theme-probe.is-active { background-color: var(--pl-bg-hover); }';
+        const element = document.createElement('div');
+        element.className = 'compat-theme-probe';
+        document.head.appendChild(styleElement);
+        document.body.appendChild(element);
+
+        const idle = getComputedStyle(element).backgroundColor;
+        element.classList.add('is-active');
+        const hovered = getComputedStyle(element).backgroundColor;
+
+        // Without the default theme variables happy-dom resolves the undefined
+        // variable to an empty string, drops the declaration and leaves the
+        // idle value, so this is the observable difference the shim restores.
+        expect(hovered).not.toBe(idle);
+        expect(hovered).not.toBe('');
+
+        const happyDOM = (window as unknown as { happyDOM?: unknown }).happyDOM;
+        if (typeof happyDOM === 'object' && happyDOM !== null) {
+            // happy-dom resolves the injected theme variable to a real colour.
+            expect(hovered).toMatch(/^rgba?\(/);
+        } else {
+            // jsdom keeps the literal var() text; the shim must not alter it.
+            expect(hovered).toBe('var(--pl-bg-hover)');
+        }
+
+        element.remove();
+        styleElement.remove();
+    });
 });

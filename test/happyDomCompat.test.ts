@@ -85,4 +85,54 @@ describe('test environment shims (happy-dom-compat.js)', () => {
 
         textarea.remove();
     });
+
+    it('reports standard node names through the Node.prototype.nodeName getter', () => {
+        const nodeNameGetter = Object.getOwnPropertyDescriptor(Node.prototype, 'nodeName')?.get;
+        expect(typeof nodeNameGetter).toBe('function');
+        if (!nodeNameGetter) {
+            return;
+        }
+
+        const element = document.createElement('div');
+        const text = document.createTextNode('text');
+        const comment = document.createComment('comment');
+
+        expect(nodeNameGetter.call(element)).toBe('DIV');
+        expect(nodeNameGetter.call(text)).toBe('#text');
+        expect(nodeNameGetter.call(comment)).toBe('#comment');
+        expect(nodeNameGetter.call(document)).toBe('#document');
+    });
+
+    it('keeps a NodeIterator walking after the current node is removed', () => {
+        const root = document.createElement('div');
+        const first = document.createElement('span');
+        const second = document.createElement('span');
+        const nested = document.createElement('em');
+        root.append(first, second);
+        second.appendChild(nested);
+
+        const iterator = document.createNodeIterator(root, 1, null);
+        const visited: string[] = [];
+        let node: Node | null;
+        while ((node = iterator.nextNode())) {
+            const element = node as Element;
+            visited.push(element.tagName);
+            if (element === first) {
+                root.removeChild(first);
+            }
+            if (element === nested) {
+                second.removeChild(nested);
+            }
+        }
+
+        expect(visited).toEqual(['DIV', 'SPAN', 'SPAN', 'EM']);
+        root.remove();
+    });
+
+    it('does not expose IntersectionObserver to tests', () => {
+        expect(
+            typeof (globalThis as unknown as Record<string, unknown>).IntersectionObserver
+        ).toBe('undefined');
+        expect('IntersectionObserver' in window).toBe(false);
+    });
 });

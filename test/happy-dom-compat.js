@@ -4,7 +4,7 @@
  * Test-environment shims shared by the jsdom and happy-dom Jest environments.
  *
  * `jest.config.js` loads this file from `setupFilesAfterEnv`, before any test
- * module is evaluated and before the test framework runs. The four shims below
+ * module is evaluated and before the test framework runs. The shims below
  * align happy-dom with the jsdom behaviour the suite was written against:
  *
  * 1. Hide the `AnimationEvent` / `TransitionEvent` constructors so antd's
@@ -15,15 +15,24 @@
  * 3. Give `SVGElement` zero-valued layout metrics when the environment leaves
  *    them undefined (happy-dom only implements them on `HTMLElement`/`Element`).
  * 4. Normalise hex colours in `getComputedStyle` results to `rgb()` / `rgba()`.
+ * 5. Make `Node.prototype.nodeName` report standard node names when read
+ *    through the base prototype getter (DOMPurify caches that getter).
+ * 6. Keep `document.createNodeIterator` walking after it removes the current
+ *    node (DOMPurify sanitises while iterating).
+ * 7. Hide the `IntersectionObserver` constructor so lazy viewport rendering
+ *    falls back to immediate rendering, as it does under jsdom.
  *
- * All four are meant to be no-ops under jsdom: it already lacks the animation
- * event constructors, creates its test document with `<!DOCTYPE html>`, returns
- * zero for SVG layout metrics, and serialises the colour properties below as
- * `rgb()` / `rgba()`. This file must not touch product code or test assertions.
- * Every shim depends on a third-party or engine implementation detail noted at
- * the shim itself; when upgrading happy-dom, `@rc-component/motion`, antd,
- * `@hello-pangea/dnd` or styled-components, rerun `test/happyDomCompat.test.ts`
- * and the heavy interaction suites listed in `docs/testing.md`.
+ * All of them are meant to be no-ops under jsdom: it already lacks the
+ * animation event constructors and `IntersectionObserver`, creates its test
+ * document with `<!DOCTYPE html>`, returns zero for SVG layout metrics,
+ * serialises the colour properties below as `rgb()` / `rgba()`, returns
+ * standard node names from `Node.prototype.nodeName`, and continues its
+ * NodeIterator after a removal. This file must not touch product code or test
+ * assertions. Every shim depends on a third-party or engine implementation
+ * detail noted at the shim itself; when upgrading happy-dom,
+ * `@rc-component/motion`, antd, `@hello-pangea/dnd`, styled-components or
+ * DOMPurify, rerun `test/happyDomCompat.test.ts` and the heavy interaction
+ * suites listed in `docs/testing.md`.
  */
 
 // ---------------------------------------------------------------------------
@@ -377,3 +386,277 @@ Object.defineProperty(window, 'getComputedStyle', {
     writable: true,
     value: getComputedStyleWithColorNormalisation
 });
+
+// ---------------------------------------------------------------------------
+// 5. Make `Node.prototype.nodeName` report standard node names
+// ---------------------------------------------------------------------------
+// DOMPurify 3.5.2 reads node names through the getter it caches from
+// `Node.prototype.nodeName` (`lookupGetter(Node.prototype, 'nodeName')`), so a
+// subclass's own getter is bypassed. happy-dom's base getter returns `''` for
+// every node (`Element.prototype` overrides it with the tag name, but the
+// cached base getter does not dispatch), which makes DOMPurify see every
+// element as an unknown empty tag name: allowed wrappers such as `<p>` are
+// removed and disallowed elements/attributes (`<script>`, `onerror`, ...)
+// survive. jsdom's base getter dispatches on the node type and returns the
+// same names, so the probe below leaves jsdom untouched.
+//
+// Maintenance risk: this depends on happy-dom keeping `Element.prototype` as
+// the only place that reports the tag name and on `Attr` / `DocumentType`
+// exposing `name` (and `ProcessingInstruction` `target`). If a future
+// happy-dom fixes the base getter, the probe stops patching and this shim
+// becomes a no-op.
+if (
+    typeof window !== 'undefined' &&
+    typeof window.Node === 'function' &&
+    typeof window.Element === 'function' &&
+    typeof document !== 'undefined'
+) {
+    const nodePrototype = window.Node.prototype;
+    const nodeNameDescriptor = Object.getOwnPropertyDescriptor(nodePrototype, 'nodeName');
+    const elementNodeNameDescriptor = Object.getOwnPropertyDescriptor(
+        window.Element.prototype,
+        'nodeName'
+    );
+    const nodeNameProbe = document.createElement('div');
+    const baseNodeNameNeedsFix =
+        Boolean(nodeNameDescriptor) &&
+        typeof nodeNameDescriptor.get === 'function' &&
+        nodeNameDescriptor.get.call(nodeNameProbe) !== nodeNameProbe.nodeName;
+
+    if (baseNodeNameNeedsFix) {
+        const elementNodeNameGet =
+            elementNodeNameDescriptor && typeof elementNodeNameDescriptor.get === 'function'
+                ? elementNodeNameDescriptor.get
+                : null;
+        const baseNodeNameGet = nodeNameDescriptor.get;
+
+        Object.defineProperty(nodePrototype, 'nodeName', {
+            configurable: true,
+            enumerable: nodeNameDescriptor.enumerable,
+            get() {
+                switch (this.nodeType) {
+                    case 1:
+                        return elementNodeNameGet
+                            ? elementNodeNameGet.call(this)
+                            : String(this.tagName);
+                    case 2:
+                        return String(this.name);
+                    case 3:
+                        return '#text';
+                    case 4:
+                        return '#cdata-section';
+                    case 7:
+                        return String(this.target);
+                    case 8:
+                        return '#comment';
+                    case 9:
+                        return '#document';
+                    case 10:
+                        return String(this.name);
+                    case 11:
+                        return '#document-fragment';
+                    default:
+                        return baseNodeNameGet.call(this);
+                }
+            }
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 6. Keep `createNodeIterator` walking after the current node is removed
+// ---------------------------------------------------------------------------
+// DOMPurify sanitises a parsed copy of the markup in one
+// `document.createNodeIterator(...)` walk and removes disallowed elements
+// (`<script>`, `<style>`, ...) as it goes. The DOM NodeIterator pre-removing
+// steps move the iterator back to the previous node so the walk resumes at the
+// removed node's next sibling. happy-dom's NodeIterator delegates to
+// TreeWalker, whose `nextNode()` starts from the current node's `parentNode` /
+// `nextSibling`; once that node has been removed both are null, so the walk
+// stops at the first removed node and everything after it (an `<img onerror>`,
+// a `javascript:` link, ...) is never sanitised.
+//
+// The replacement walks a document-order snapshot of the subtree taken on
+// first use and skips nodes that are no longer attached under the root, so
+// removed subtrees are not visited and later siblings still are. It does not
+// track nodes added after the snapshot because DOMPurify only reads and
+// removes nodes during its walk. The probe below detects the stopping
+// behaviour first; jsdom's iterator continues natively, so it is untouched.
+//
+// Maintenance risk: this depends on happy-dom exposing `createNodeIterator`
+// as a writable method on the document's prototype chain and on DOMPurify
+// using it for sanitisation. If a future happy-dom fixes its NodeIterator,
+// the probe stops replacing it and this shim becomes a no-op.
+const findPrototypeMethod = (object, methodName) => {
+    let prototype =
+        typeof object === 'object' && object !== null ? Object.getPrototypeOf(object) : null;
+    while (prototype) {
+        const descriptor = Object.getOwnPropertyDescriptor(prototype, methodName);
+        if (descriptor && typeof descriptor.value === 'function') {
+            return { prototype, descriptor };
+        }
+        prototype = Object.getPrototypeOf(prototype);
+    }
+    return null;
+};
+
+const nodeIteratorOwner =
+    typeof document === 'undefined' ? null : findPrototypeMethod(document, 'createNodeIterator');
+
+if (nodeIteratorOwner) {
+    const nativeCreateNodeIterator = nodeIteratorOwner.descriptor.value;
+    const iteratorProbeRoot = document.createElement('div');
+    const iteratorProbeFirst = document.createElement('span');
+    const iteratorProbeSecond = document.createElement('span');
+    iteratorProbeRoot.appendChild(iteratorProbeFirst);
+    iteratorProbeRoot.appendChild(iteratorProbeSecond);
+
+    const iteratorProbe = nativeCreateNodeIterator.call(
+        document,
+        iteratorProbeRoot,
+        0xffffffff,
+        null
+    );
+    let iteratorContinuesAfterRemoval = false;
+    let iteratorProbeNode;
+    while ((iteratorProbeNode = iteratorProbe.nextNode())) {
+        if (iteratorProbeNode === iteratorProbeFirst) {
+            iteratorProbeRoot.removeChild(iteratorProbeFirst);
+        } else if (iteratorProbeNode === iteratorProbeSecond) {
+            iteratorContinuesAfterRemoval = true;
+            break;
+        }
+    }
+
+    if (!iteratorContinuesAfterRemoval) {
+        const FILTER_ACCEPT = 1;
+        const FILTER_SKIP = 3;
+        const SHOW_ALL = 0xffffffff;
+
+        const createSnapshotNodeIterator = (root, whatToShow, filter) => {
+            const effectiveWhatToShow =
+                whatToShow === undefined || whatToShow === null ? SHOW_ALL : whatToShow >>> 0;
+            const runFilter = (node) => {
+                const nodeTypeMask = 1 << (node.nodeType - 1);
+                if ((effectiveWhatToShow & nodeTypeMask) === 0) {
+                    return FILTER_SKIP;
+                }
+                if (!filter) {
+                    return FILTER_ACCEPT;
+                }
+                if (typeof filter === 'function') {
+                    return filter(node);
+                }
+                if (typeof filter.acceptNode === 'function') {
+                    return filter.acceptNode(node);
+                }
+                return FILTER_ACCEPT;
+            };
+            const isAttachedToRoot = (node) => {
+                let current = node;
+                while (current) {
+                    if (current === root) {
+                        return true;
+                    }
+                    current = current.parentNode;
+                }
+                return false;
+            };
+            const iterator = {
+                root,
+                whatToShow: effectiveWhatToShow,
+                filter: filter ?? null,
+                referenceNode: root,
+                pointerBeforeReferenceNode: true,
+                _nodes: null,
+                _nextIndex: 0,
+                _ensureSnapshot() {
+                    if (iterator._nodes) {
+                        return;
+                    }
+                    const nodes = [];
+                    const collect = (node) => {
+                        nodes.push(node);
+                        const children = node.childNodes;
+                        for (let index = 0; index < children.length; index += 1) {
+                            collect(children[index]);
+                        }
+                    };
+                    collect(root);
+                    iterator._nodes = nodes;
+                },
+                nextNode() {
+                    iterator._ensureSnapshot();
+                    while (iterator._nextIndex < iterator._nodes.length) {
+                        const node = iterator._nodes[iterator._nextIndex];
+                        iterator._nextIndex += 1;
+                        if (!isAttachedToRoot(node)) {
+                            continue;
+                        }
+                        if (runFilter(node) === FILTER_ACCEPT) {
+                            iterator.referenceNode = node;
+                            iterator.pointerBeforeReferenceNode = false;
+                            return node;
+                        }
+                    }
+                    return null;
+                },
+                previousNode() {
+                    iterator._ensureSnapshot();
+                    while (iterator._nextIndex > 0) {
+                        iterator._nextIndex -= 1;
+                        const node = iterator._nodes[iterator._nextIndex];
+                        if (!isAttachedToRoot(node)) {
+                            continue;
+                        }
+                        if (runFilter(node) === FILTER_ACCEPT) {
+                            iterator.referenceNode = node;
+                            iterator.pointerBeforeReferenceNode = true;
+                            return node;
+                        }
+                    }
+                    return null;
+                },
+                detach() {}
+            };
+            return iterator;
+        };
+
+        Object.defineProperty(nodeIteratorOwner.prototype, 'createNodeIterator', {
+            configurable: true,
+            writable: true,
+            value: function createNodeIterator(root, whatToShow, filter) {
+                return createSnapshotNodeIterator(root, whatToShow, filter);
+            }
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 7. Hide `IntersectionObserver` so lazy rendering falls back like jsdom
+// ---------------------------------------------------------------------------
+// `src/renderer/components/Kanban/Card/Card.tsx` treats an available
+// `IntersectionObserver` as "cards render lazily until they intersect the
+// viewport". jsdom has no `IntersectionObserver`, so `canObserve()` is false
+// and every card renders its markdown immediately. happy-dom ships an
+// `IntersectionObserver` that never reports an intersection for the detached
+// test layout, so cards stay on the lightweight text preview and the markdown
+// (links, #tags, checkboxes) never renders. Hiding the constructor makes
+// happy-dom take the same path as jsdom; the "defers markdown" test installs
+// its own mock explicitly and keeps working.
+//
+// Maintenance risk: this hides a real browser API for the whole suite, so a
+// test that wants real observer behaviour must install its own stub (as
+// Card.test.tsx already does). If happy-dom stops exposing the constructor or
+// the lazy-rendering check changes, this shim becomes unnecessary. jsdom has
+// no `IntersectionObserver`, so the loop finds nothing and does nothing there.
+for (const root of new Set([window, globalThis])) {
+    let target = root;
+    while (target) {
+        const descriptor = Object.getOwnPropertyDescriptor(target, 'IntersectionObserver');
+        if (descriptor && descriptor.configurable) {
+            delete target['IntersectionObserver'];
+        }
+        target = Object.getPrototypeOf(target);
+    }
+}

@@ -4,7 +4,7 @@
  * Test-environment shims shared by the jsdom and happy-dom Jest environments.
  *
  * `jest.config.js` loads this file from `setupFilesAfterEnv`, before any test
- * module is evaluated and before the test framework runs. The four shims below
+ * module is evaluated and before the test framework runs. The five shims below
  * align happy-dom with the jsdom behaviour the suite was written against:
  *
  * 1. Hide the `AnimationEvent` / `TransitionEvent` constructors so antd's
@@ -15,8 +15,10 @@
  * 3. Give `SVGElement` zero-valued layout metrics when the environment leaves
  *    them undefined (happy-dom only implements them on `HTMLElement`/`Element`).
  * 4. Normalise hex colours in `getComputedStyle` results to `rgb()` / `rgba()`.
+ * 5. Drop happy-dom's stale selector-match and computed-style caches after
+ *    attribute changes so descendant styles are recomputed like jsdom does.
  *
- * All four are meant to be no-ops under jsdom: it already lacks the animation
+ * All five are meant to be no-ops under jsdom: it already lacks the animation
  * event constructors, creates its test document with `<!DOCTYPE html>`, returns
  * zero for SVG layout metrics, and serialises the colour properties below as
  * `rgb()` / `rgba()`. This file must not touch product code or test assertions.
@@ -107,7 +109,7 @@ const SVG_LAYOUT_PROPERTIES = [
     'offsetWidth',
     'offsetHeight',
     'scrollWidth',
-    'scrollHeight'
+    'scrollHeight',
 ];
 
 if (typeof window !== 'undefined' && typeof window.SVGElement === 'function') {
@@ -142,7 +144,7 @@ if (typeof window !== 'undefined' && typeof window.SVGElement === 'function') {
                     }
                 }
                 return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-            }
+            },
         });
     }
 }
@@ -206,10 +208,11 @@ const COLOR_PROPERTIES = new Set([
     'flood-color',
     'lighting-color',
     '-webkit-text-fill-color',
-    '-webkit-text-stroke-color'
+    '-webkit-text-stroke-color',
 ]);
 
-const HEX_COLOR = /^#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])/;
+const HEX_COLOR =
+    /^#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])/;
 
 const toKebabCase = (property) => property.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
 
@@ -340,11 +343,7 @@ const normalizeHexColors = (value) => {
 };
 
 const normalizeComputedStyleValue = (property, value) => {
-    if (
-        typeof property !== 'string' ||
-        typeof value !== 'string' ||
-        !value.includes('#')
-    ) {
+    if (typeof property !== 'string' || typeof value !== 'string' || !value.includes('#')) {
         return value;
     }
     if (!COLOR_PROPERTIES.has(toKebabCase(property).toLowerCase())) {
@@ -361,19 +360,141 @@ const getComputedStyleWithColorNormalisation = (element, pseudoElement) =>
     new Proxy(engineGetComputedStyle(element, pseudoElement), {
         get(target, property, receiver) {
             if (property === 'getPropertyValue') {
-                return (name) =>
-                    normalizeComputedStyleValue(name, target.getPropertyValue(name));
+                return (name) => normalizeComputedStyleValue(name, target.getPropertyValue(name));
             }
             const value = Reflect.get(target, property, receiver);
             if (typeof value === 'function') {
                 return value.bind(target);
             }
             return normalizeComputedStyleValue(property, value);
-        }
+        },
     });
 
 Object.defineProperty(window, 'getComputedStyle', {
     configurable: true,
     writable: true,
-    value: getComputedStyleWithColorNormalisation
+    value: getComputedStyleWithColorNormalisation,
 });
+
+// ---------------------------------------------------------------------------
+// 5. Invalidate happy-dom's selector-match cache after attribute changes
+// ---------------------------------------------------------------------------
+// `@testing-library/dom`'s `getByRole` filters candidates through
+// `isInaccessible`, which reads `display` / `visibility` from
+// `getComputedStyle`. happy-dom caches both the result of
+// `QuerySelector.matches` (keyed by selector text on each element) and the
+// computed-style property manager. When an ancestor's class (or other
+// attribute) changes, `CSSComputedStyle`'s invalidation relies on
+// `affectsCache`, but a descendant selector match is only registered with the
+// nodes visited before it failed; an ancestor further up the tree (e.g. a
+// `display: none` rule on `.collapsed .icon` where the styled root is a
+// grandparent) is never notified. The stale `display: none` match then keeps
+// descendant buttons/icons out of the accessible role tree after the ancestor
+// switches to its expanded class, whereas jsdom / browsers recompute the
+// cascade.
+//
+// The shim bumps a generation counter on attribute mutations and, inside
+// `getComputedStyle`, clears the element's own selector-match map and cached
+// computed-style result (and those of its ancestors) when the generation
+// changed. happy-dom stores these in an internal cache object reached through
+// a module-level symbol, so the symbol is located by its description (the
+// package is ESM-only and not otherwise importable here). It only runs under
+// happy-dom (`window.happyDOM` is absent in jsdom, where this block is skipped
+// entirely) and keeps the colour-normalising wrapper from section 4 as the
+// inner call.
+//
+// Maintenance risk: this depends on happy-dom's internal `cache` symbol
+// keeping its description and its `matches` map / `computedStyle` cached-result
+// shape (`{ result: WeakRef<CSSPropertyManager> | null }`), and on attribute
+// mutations going through `Element.prototype` methods (React,
+// styled-components and happy-dom's own className / classList / style setters
+// all do). If happy-dom fixes the invalidation bug itself, this shim becomes a
+// harmless no-op that only wastes the cache clear; if the symbol or cache shape
+// disappears, the shim is skipped and the `Search` suite and
+// `test/happyDomCompat.test.ts` will fail again.
+if (typeof window !== 'undefined' && 'happyDOM' in window) {
+    const isCacheMapLike = (value) =>
+        Boolean(value) && typeof value.clear === 'function' && typeof value.get === 'function';
+
+    const cacheSymbol = Object.getOwnPropertySymbols(document.createElement('div')).find(
+        (symbol) => symbol.description === 'cache'
+    );
+    const probeCache = cacheSymbol ? document.createElement('div')[cacheSymbol] : null;
+    const hasExpectedCacheShape =
+        Boolean(probeCache) &&
+        isCacheMapLike(probeCache.matches) &&
+        probeCache.computedStyle === null;
+
+    if (cacheSymbol && hasExpectedCacheShape) {
+        let styleGeneration = 0;
+        const clearedGenerationFor = new WeakMap();
+
+        const invalidateElementChain = (element) => {
+            let current = element;
+            while (current) {
+                if (clearedGenerationFor.get(current) === styleGeneration) {
+                    // The chain was already refreshed for this generation; all
+                    // of its ancestors are current as well.
+                    break;
+                }
+                const cache = current[cacheSymbol];
+                if (cache) {
+                    if (isCacheMapLike(cache.matches)) {
+                        cache.matches.clear();
+                    }
+                    if (cache.computedStyle) {
+                        cache.computedStyle.result = null;
+                    }
+                }
+                clearedGenerationFor.set(current, styleGeneration);
+                current = current.parentElement;
+            }
+        };
+
+        const previousGetComputedStyle = window.getComputedStyle;
+
+        Object.defineProperty(window, 'getComputedStyle', {
+            configurable: true,
+            writable: true,
+            value: (element, pseudoElement) => {
+                if (
+                    element &&
+                    element.nodeType === 1 &&
+                    clearedGenerationFor.get(element) !== styleGeneration
+                ) {
+                    invalidateElementChain(element);
+                }
+                return previousGetComputedStyle.call(window, element, pseudoElement);
+            },
+        });
+
+        const attributeMutators = [
+            'setAttribute',
+            'setAttributeNS',
+            'removeAttribute',
+            'removeAttributeNS',
+            'toggleAttribute',
+            'setAttributeNode',
+            'setAttributeNodeNS',
+        ];
+
+        for (const methodName of attributeMutators) {
+            const descriptor = Object.getOwnPropertyDescriptor(
+                window.Element.prototype,
+                methodName
+            );
+            if (!descriptor || typeof descriptor.value !== 'function') {
+                continue;
+            }
+            const original = descriptor.value;
+            Object.defineProperty(window.Element.prototype, methodName, {
+                ...descriptor,
+                value: function (...args) {
+                    const result = original.apply(this, args);
+                    styleGeneration += 1;
+                    return result;
+                },
+            });
+        }
+    }
+}

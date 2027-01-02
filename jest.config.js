@@ -21,7 +21,8 @@ module.exports = {
     // "76%" excluded 67 of 185 source files). Count every source file instead;
     // the report is lower but it is the real number.
     collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/**/*.test.{ts,tsx}', '!src/**/*.d.ts'],
-    // Pins NODE_ENV=test and installs jsdom polyfills before any test module.
+    // Pins NODE_ENV=test and installs DOM polyfills the environment lacks before
+    // any test module.
     setupFiles: ['<rootDir>/test/setup-env.js'],
     setupFilesAfterEnv: [
         '<rootDir>/test/react-act-environment.js',
@@ -34,17 +35,16 @@ module.exports = {
         '<rootDir>/test/dbBridge.ts',
         '<rootDir>/test/i18n.ts',
     ],
-    // jest 27+ defaults to the node environment, but the component tests need a DOM.
-    testEnvironment: 'jsdom',
-    // jest-environment-jsdom resolves package "exports" with the "browser"
-    // condition, so dual ESM/CJS packages are resolved to their ESM entry
-    // (nanoid -> index.browser.js, nanoid backs src/utils/uid.ts). Jest runs
-    // tests in a CommonJS/Node-like runtime, so it then fails with
-    // "Must use import to load ES Module". Resolve like Node does instead, which
-    // picks the "require" (index.cjs) entry of such packages.
-    testEnvironmentOptions: {
-        customExportConditions: ['node'],
-    },
+    // jest 27+ defaults to the node environment, but the component tests need a
+    // DOM. The shared environment shims in `setupFilesAfterEnv` align happy-dom
+    // with the behaviour the suite was written against.
+    //
+    // No `testEnvironmentOptions.customExportConditions` is needed here:
+    // jest-environment-jsdom added the "browser" condition, which resolved
+    // nanoid (src/utils/uid.ts) to its ESM browser entry and broke Jest's
+    // CommonJS runtime. @happy-dom/jest-environment adds no such condition, so
+    // the resolver's require/node/default conditions pick the CJS entries.
+    testEnvironment: '@happy-dom/jest-environment',
     testMatch: ['**/*.(spec|test).[jt]s?(x)'],
     // TypeScript 7 has no JavaScript compiler API, so ts-jest cannot be used.
     // Babel strips the types for Jest; `pnpm typecheck` is the type-checking
@@ -72,10 +72,6 @@ module.exports = {
             '<rootDir>/__mocks__/fileMock.js',
         '\\.(s?css|sass)$': '<rootDir>/__mocks__/styleMock.js',
         '(^|/)nativeWorkerFactory$': '<rootDir>/__mocks__/nativeWorkerFactory.js',
-        // @ant-design/icons@6 ships dual ESM/CJS; force the CJS 'lib/' entry so
-        // Jest's CommonJS runtime does not try to require() its ESM 'es/'
-        // build (breaks under customExportConditions: ['node']).
-        '^@ant-design/icons$': '<rootDir>/node_modules/@ant-design/icons/lib/index.js',
         // @ant-design/colors@v8 ships ESM 'es/'; icons@6 CJS build requires
         // '@ant-design/colors/es/generate', which breaks under Jest CJS.
         '^@ant-design/colors/es/generate$':
@@ -84,7 +80,7 @@ module.exports = {
     // Action tests exercise real SQLite transactions; give them room so a
     // loaded machine does not trip the default 5s per-test timeout.
     testTimeout: 30000,
-    // Most of the wall time is jsdom/antd setup and timer waiting rather than
+    // Most of the wall time is DOM/antd setup and timer waiting rather than
     // raw CPU work, so Jest's default (cores - 1) leaves a core idle. Use all
     // available cores, capped so a many-core machine does not spawn a worker
     // per test file.

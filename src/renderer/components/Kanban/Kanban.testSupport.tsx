@@ -196,30 +196,53 @@ export const openBoard = () =>
     });
 
 /**
- * jsdom reports every box as 0x0. The overview needs a width for its column
- * count and a card needs a height before the grid can measure it.
+ * happy-dom / jsdom report every box as 0x0. The overview needs a width for
+ * its column count and a card needs a height before the grid can measure it.
+ *
+ * happy-dom shares its DOM class prototypes across Window instances in one Jest
+ * worker (jsdom keeps them per Window), so `resetKanbanLayout` must restore the
+ * original descriptors instead of deleting the overrides: `clientWidth` /
+ * `clientHeight` / `offsetHeight` live on `HTMLElement.prototype` with no
+ * fallback, and deleting them leaves later suites in the same worker reading
+ * `undefined` (turning measured heights into `NaN`).
  */
+type LayoutProperty = 'clientWidth' | 'clientHeight' | 'offsetHeight' | 'scrollHeight';
+
+const KANBAN_LAYOUT_VALUES: Record<LayoutProperty, number> = {
+    clientWidth: 810,
+    clientHeight: 100,
+    offsetHeight: 100,
+    scrollHeight: 100,
+};
+
+const originalLayoutDescriptors = new Map<LayoutProperty, PropertyDescriptor | undefined>();
+
 export const mockKanbanLayout = () => {
-    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
-        configurable: true,
-        get() {
-            return 810;
-        },
-    });
-    for (const property of ['clientHeight', 'offsetHeight', 'scrollHeight'] as const) {
+    for (const property of Object.keys(KANBAN_LAYOUT_VALUES) as LayoutProperty[]) {
+        if (!originalLayoutDescriptors.has(property)) {
+            originalLayoutDescriptors.set(
+                property,
+                Object.getOwnPropertyDescriptor(HTMLElement.prototype, property)
+            );
+        }
         Object.defineProperty(HTMLElement.prototype, property, {
             configurable: true,
             get() {
-                return 100;
+                return KANBAN_LAYOUT_VALUES[property];
             },
         });
     }
 };
 
 export const resetKanbanLayout = () => {
-    delete (HTMLElement.prototype as any).clientWidth;
-    for (const property of ['clientHeight', 'offsetHeight', 'scrollHeight']) {
-        delete (HTMLElement.prototype as any)[property];
+    for (const property of Object.keys(KANBAN_LAYOUT_VALUES) as LayoutProperty[]) {
+        const descriptor = originalLayoutDescriptors.get(property);
+        originalLayoutDescriptors.delete(property);
+        if (descriptor) {
+            Object.defineProperty(HTMLElement.prototype, property, descriptor);
+        } else {
+            delete (HTMLElement.prototype as any)[property];
+        }
     }
 };
 

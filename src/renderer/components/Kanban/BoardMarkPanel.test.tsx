@@ -104,6 +104,12 @@ describe('BoardMarkPanel', () => {
         expect(button(panel, 'No icon')).toBeTruthy();
     });
 
+    it('takes focus when it opens', () => {
+        const { panel } = renderPanel();
+
+        expect(document.activeElement).toBe(panel);
+    });
+
     it('selects an icon and clears it through No icon', () => {
         const onIconChange = jest.fn();
         const { panel } = renderPanel({ onIconChange });

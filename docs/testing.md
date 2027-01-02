@@ -106,9 +106,9 @@ expect({ dependency, installed: packageIsInstalled(dependency) })
 
 改动后的验证按影响面选范围，不要默认全量：不确定影响面时**按目录跑**（`pnpm test src/renderer/components/Timer`），比按依赖图挑文件省时——渲染层是一张大连通图，改 i18n、Redux 根或 `Application` 引用的组件时，依赖图会命中其中几乎所有重测试，而并行下的瓶颈是最慢的单文件，删掉轻量的 main 测试省不出墙钟时间。
 
-提交前固定跑 `pnpm typecheck && pnpm lint`，约 11 秒。全量交给 CI：`.github/workflows/test.yml` 在每次推送 master 和 PR 上跑 `pnpm typecheck`、`pnpm lint`、`pnpm test --ci`。本地改到 `jest.config.js`、`test/setup-*` 这类共享基建时仍要跑一次 `pnpm test` 全量确认（新增测试文件会加重 worker 内存，见 `workerIdleMemoryLimit`）。
+提交前固定跑 `pnpm typecheck && pnpm lint`，约 11 秒。全量交给 CI：`.github/workflows/test.yml` 在每次推送 master 和 PR 上跑 `pnpm typecheck`、`pnpm lint`、`pnpm test --ci`。本地改到 `jest.config.js`、`test/` 共享支撑（`setup-*`、`dbBridge.ts` 等）或 `__mocks__/` 这类测试共享基建时仍要跑一次 `pnpm test` 全量确认（新增测试文件会加重 worker 内存，见 `workerIdleMemoryLimit`）。
 
-实现任务收尾：按 `/implement` skill 的要求，一个实现任务完成时在本地跑一次 `pnpm test` 全量，再进入提交 / 审阅收尾（`docs/workflow.md`「实现、审阅与提交」）。
+实现任务收尾不要求在本地跑全量：按影响面验证后即可进入提交 / 审阅收尾，只有上面说的测试共享基建改动除外。这条是人工已确认的覆盖：若 skill 的默认建议与本节不同，全量相关的规则以本节为准。收尾的其余约定见 `docs/workflow.md`「实现、审阅与提交」。
 
 ## 重交互测试与查询成本
 

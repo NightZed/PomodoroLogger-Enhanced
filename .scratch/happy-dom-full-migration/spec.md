@@ -1,6 +1,6 @@
 # happy-dom 全量切换
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
@@ -106,3 +106,16 @@ Status: ready-for-agent
 - 测试接缝：沿用 Jest 测试环境接缝（`testEnvironment`、`setupFiles` / `setupFilesAfterEnv`、文件级 `@jest-environment` docblock）与共享测试支撑，不新增应用内部 seam。
 - 与既有分析的关系：第二轮评估的建议 1 是「混合环境、先迁移重交互编辑器套件」；本 spec 采用用户确认的全量切换决策，取代该建议，不再按白名单逐文件加 docblock，而是切换默认环境并解决全部差异。
 - 流程提示：实现时若发现某类差异的修复必须修改产品代码、删除/跳过用例或放宽断言，先停下来回到用户重议，不在本 spec 内自行决定。
+
+## Outcome
+
+已完成（2027-01-02；CI 验收待推送后确认）：
+
+- 全量切换落地：`jest.config.js` 默认 `testEnvironment` 改为 `@happy-dom/jest-environment`（提交 `873619d1`，集成分支合并 `10572a81`）；`happy-dom` / `@happy-dom/jest-environment` 以 `^21.0.4` 加入 devDependencies；`testEnvironmentOptions.customExportConditions` 与冗余的 `^@ant-design/icons$` 映射已删除（原因见工单 07 Comments 与 ADR 0002）。
+- 5 类剩余差异均在未改产品代码、未放宽断言、未 mock 应用内部、未跳过用例的前提下解决，做法是向 `test/happy-dom-compat.js` 追加行为探测式垫片；共享测试环境垫片合计 **11 个**（初始 4 个 + 差异修复 7 个），`test/happyDomCompat.test.ts` 以 13 个自测守护其可观察语义（6 → 13）。
+- 本地全量（2027-01-02，Windows 10 4 核，Node v26.13.1，`maxWorkers=4`，单次观测）：**185 / 185 套件、1,818 / 1,818 用例通过，0 失败、0 跳过、0 个 jsdom 例外**；Jest 自报 Time 114.047 s、shell 墙钟约 116 s（多次 114–132 s）；对照迁移前 jsdom 同日全量 185 套件 / 1,811 用例（用例数差额为 7 个新增垫片自测）、Jest 307.435 s、墙钟 309 s；JUnit 最重用例 3.147 s（全部低于 30 秒超时），最重套件 `CardEditor card mark panel` 32.702 s。未改全局 `testTimeout`（30 秒），未新增文件级大超时。
+- 另一处测试支撑修复（工单 07）：`src/renderer/components/Kanban/Kanban.testSupport.tsx` 的 `mockKanbanLayout` / `resetKanbanLayout` 改为保存并恢复原始 descriptor，避免 happy-dom 共享 DOM 原型导致 mock 清理泄漏到同 worker 后续套件。
+- 文档与 ADR：新增 `docs/adr/0002-happy-dom-test-environment.md`（切换决策与两轮评估数据、11 个垫片清单与各自原因及依赖的第三方 / 引擎内部行为、已知差异与 0 例外及例外流程、升级回归要求、与 `jsdom-compat.js` / `setup-env.js` 的关系、原始评估的提交追溯）；更新 `docs/testing.md`（默认测试环境、垫片与自测位置、新增 / 迁移套件约定与失败排查路径、例外登记规则、升级回归清单、迁移后基线与实测数据、重新评估触发条件；保留 jsdom 历史评估数据并移除对已删除评估目录的引用）；同步更新 `docs/architecture/{kanban,kanban-data,renderer}.md` 中仍以 jsdom 为唯一测试环境的过时表述。
+- 清理：`.scratch/happy-dom-evaluation/` 与 `.scratch/happy-dom-migration-evaluation/` 已删除（关键数据已写入测试规范与 ADR 0002，原始报告可用 `git log -- .scratch/happy-dom-evaluation` / `git log -- .scratch/happy-dom-migration-evaluation` 从提交历史追溯，相关提交 `517c085c`、`a96f19eb`、`1280669b`、`c09ddfc5`）；其余 `.scratch` 目录未动。
+- 本地验证：`pnpm typecheck`、`pnpm lint` 通过；`pnpm test test/happyDomCompat.test.ts` 快速 sanity 通过（本票不涉及测试支撑改动，未复跑全量）。
+- **CI 验收待推送后确认（尚未通过 / 未记录）**：需在 PR 上（ubuntu-latest + Node.js 26.x）确认 `pnpm test --ci` 全量通过，并记录 `Test` 步骤相对迁移前约 177 秒基线（2027-01-02 截图退役后的 master 运行 53280873869）的可观测下降；若 CI 失败，按迁移规则修复或记录例外 / 回退，并在工单 08 补记数据。未发生的 CI 不记作已通过。

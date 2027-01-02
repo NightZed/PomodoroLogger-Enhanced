@@ -377,3 +377,45 @@ Object.defineProperty(window, 'getComputedStyle', {
     writable: true,
     value: getComputedStyleWithColorNormalisation
 });
+
+// ---------------------------------------------------------------------------
+// 5. Publish the default theme custom properties on the root element
+// ---------------------------------------------------------------------------
+// Components read their colours through `var(--pl-*)`. The running app defines
+// those custom properties on `:root` (GlobalStyle) and overwrites them through
+// `applyTheme()`. Component tests render a component without the app shell, so
+// the variables are undefined. When a declaration references an undefined
+// variable, jsdom keeps the literal `var(--pl-*)` text in the computed value,
+// while happy-dom resolves it to an empty string and drops the declaration, so
+// the property falls back to the previous rule. A hover rule such as
+// `background-color: var(--pl-bg-hover)` then computes to the same idle value
+// (`transparent`), which is what makes `WindowControls`' "drops the hover
+// highlight before minimizing" test fail under happy-dom.
+//
+// Publishing `toCssVariables(lightTokens)` — the tokens `useThemeTokens()`
+// starts with — as a `:root` rule gives happy-dom real values to resolve, so
+// hover and idle states differ as they do in the browser. The shim is installed
+// only when happy-dom's `window.happyDOM` exists; jsdom tests are untouched.
+//
+// Maintenance risk: this relies on `@happy-dom/jest-environment` exposing
+// `window.happyDOM`, on happy-dom resolving `var()` from stylesheet custom
+// properties on `:root`, and on the default test tokens staying `lightTokens`.
+// If any of those changes, update this shim and its guard in
+// `test/happyDomCompat.test.ts`.
+if (
+    typeof window !== 'undefined' &&
+    typeof window.happyDOM === 'object' &&
+    window.happyDOM !== null
+) {
+    // Required lazily so the jsdom environment never loads the theme modules
+    // from this setup file.
+    const { toCssVariables } = require('../src/renderer/theme/applyTheme');
+    const { lightTokens } = require('../src/renderer/theme/tokens');
+    const variables = toCssVariables(lightTokens);
+    const themeVariablesStyle = document.createElement('style');
+    themeVariablesStyle.setAttribute('data-happy-dom-compat', 'theme-variables');
+    themeVariablesStyle.textContent = `:root { ${Object.keys(variables)
+        .map((name) => `${name}: ${variables[name]};`)
+        .join(' ')} }`;
+    document.head.appendChild(themeVariablesStyle);
+}

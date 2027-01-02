@@ -5,7 +5,10 @@
 // virtual console and returns the element style anyway. rc-component's
 // scrollbar measurement uses it while antd overlays mount, which floods the
 // test output without changing what is being asserted. Strip the unsupported
-// second argument; every other call keeps the exact jsdom behaviour.
+// second argument; every other call keeps the engine's own behaviour. The file
+// is loaded after test/happy-dom-compat.js so it wraps the colour-normalising
+// proxy, and it stays active under the default happy-dom environment as well as
+// jsdom exceptions.
 const getComputedStyle = window.getComputedStyle.bind(window);
 
 /**
@@ -14,9 +17,9 @@ const getComputedStyle = window.getComputedStyle.bind(window);
  * the shorthand. rc-component's textarea autosize reads those longhands by name
  * and adds the parsed values, so an empty string becomes `NaN`, which React then
  * writes into `height` ("`NaN` is an invalid value for the `height` css style
- * property"). A floor of zero keeps the measurement numeric without pretending
- * to know the real box; the textarea is laid out by hand in production, never
- * asserted on.
+ * property"). A floor of zero keeps the measurement numeric under both jsdom
+ * and happy-dom without pretending to know the real box; the textarea is laid
+ * out by hand in production, never asserted on.
  */
 const TEXTAREA_METRICS = {
     'padding-top': '0px',

@@ -9,7 +9,7 @@
 - [x] 新增 ADR：记录全量切换到 happy-dom 的决策、测试环境级垫片及原因（实施后为 11 个）、对第三方内部行为（happy-dom、`@rc-component/motion`、styled-components、DOMPurify、`@testing-library/dom` 等）的依赖、已知差异与例外（0 个）、升级回归要求、与 `jsdom-compat` / `setup-env` 的关系
 - [x] 更新测试规范：默认测试环境、垫片与自测的位置 / 含义、新增测试按 happy-dom 编写的约定、遇到环境差异的排查路径（先定位是环境差异 / 写法问题 / 需要补垫片，再决定是否提例外）、例外记录规则、升级 happy-dom / antd / `@rc-component/motion` 等的回归清单、重新评估触发条件与本次实测数据
 - [x] 检查并更新文档中仍以 jsdom 为默认 / 唯一测试环境的描述；保留历史评估记录的数据但不让当前状态表述过时
-- [x] 删除 `.scratch/happy-dom-evaluation/` 与 `.scratch/happy-dom-migration-evaluation/` 两个旧评估目录（其他目录不动）；把本 spec 标为 resolved 并补 Outcome
+- [x] 删除 `.scratch/happy-dom-evaluation/` 与 `.scratch/happy-dom-migration-evaluation/` 两个旧评估目录（其他目录不动；两个目录已删除）；把本 spec 标为 resolved 并补 Outcome
 - [x] `pnpm typecheck && pnpm lint` 通过（本票不涉及测试支撑改动，未复跑全量；跑了 `pnpm test test/happyDomCompat.test.ts` 快速 sanity）
 - [ ] 推送 / PR 后 CI（ubuntu-latest + Node.js 26.x）全量 `pnpm test --ci` 通过，且 `Test` 步骤时长相对迁移前约 177 秒基线有可观测下降；记录迁移前后 CI 数据（若 CI 失败，按迁移规则修复或记录例外 / 回退；此项由推送后的人工验收 / 主流程确认）——**待推送后 CI 确认，尚未验证**
 
@@ -23,6 +23,6 @@
   - 「测试运行环境」重写：默认 `@happy-dom/jest-environment`、`customExportConditions` 已删；列出 `test/happy-dom-compat.js`（11 个垫片）、`test/happyDomCompat.test.ts`（13 用例自测）、`test/jsdom-compat.js`（保留并叠在外层）、`test/setup-env.js` 等的位置与作用；新增「新增 / 迁移套件的约定」（默认按 happy-dom 写、失败先区分环境差异 / 写法问题 / 需补垫片再决定例外，不默默加 docblock）与「例外登记规则」（文件顶部 `/** @jest-environment jsdom */` + 原因 / 移除条件 + 登记表；当前 0 例外）。升级回归清单压缩为要点并指向 ADR 0002，不复制 ADR 全文。
   - 历史日期按实际提交与 `date +%F` 记为 2027-01-02（任务描述中提到的「2027-01-03 切换」与提交时间 `873619d1` 2027-01-02 19:10 +0800 不符，以实际为准）。
 - 同步更新 `docs/architecture/kanban.md`、`kanban-data.md`、`renderer.md` 中仍以 jsdom 为唯一测试环境的表述（测试环境无布局；SVG 零布局由 happy-dom 垫片对齐）。
-- 清理：`git rm -r .scratch/happy-dom-evaluation .scratch/happy-dom-migration-evaluation`；其他 `.scratch` 目录未动。仓库内 `docs/`、`src/`、`test/` 不再引用这两个目录；`.scratch/screenshot-retirement/spec.md`（既有 Out of Scope 历史记录）仍提及这两个旧目录，按任务要求未改动该目录，在此指出。
+- 清理：`git rm -r .scratch/happy-dom-evaluation .scratch/happy-dom-migration-evaluation`；其他 `.scratch` 目录未动。仓库内 `docs/`、`src/`、`test/` 不再引用这两个目录；`.scratch/screenshot-retirement/spec.md`（既有 Out of Scope 历史记录）原仍提及这两个旧目录，后续审阅修复已在该 spec 中标注目录已删除并指向 `docs/testing.md` 与 ADR 0002。
 - 验证：`pnpm typecheck`、`pnpm lint` 通过；`pnpm test test/happyDomCompat.test.ts` 通过（快速 sanity）。本票未改测试支撑与产品代码，按 `docs/testing.md`「本地验证范围」未复跑全量。
 - 未做的验证：CI 验收（推送 / PR 后 `pnpm test --ci` 与 `Test` 步骤耗时对比）**待推送后 CI 确认**，尚未验证。

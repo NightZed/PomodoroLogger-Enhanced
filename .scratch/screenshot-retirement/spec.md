@@ -80,7 +80,7 @@ Status: resolved
 - 主动删除旧截图文件、旧数据库列或 `doc` 字段的数据迁移/清理工具。
 - 其他设置项、基础功能、UI 或性能改造。
 - 新增截图替代功能或展示界面。
-- 修改 `.scratch/happy-dom-evaluation/`、`.scratch/happy-dom-migration-evaluation/` 的历史评估记录（只读参考），以及 GitHub issue 模板里的「screenshots」附件用语。
+- 修改 `.scratch/happy-dom-evaluation/`、`.scratch/happy-dom-migration-evaluation/` 的历史评估记录（两个目录已在 happy-dom 迁移收尾时删除，历史数据见 `docs/testing.md` 与 ADR 0002，原始报告可从 git 历史取），以及 GitHub issue 模板里的「screenshots」附件用语。
 
 ## Further Notes
 

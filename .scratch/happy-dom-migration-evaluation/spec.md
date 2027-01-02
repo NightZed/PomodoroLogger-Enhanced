@@ -83,4 +83,4 @@ Status: resolved
 
 ## Outcome
 
-2027-01-02 第二轮评估完成：**部分迁移可行，未达到可全量切换**。在 4 个测试环境级垫片（隐藏 `AnimationEvent` / `TransitionEvent`、补 doctype、SVG 布局零值、`getComputedStyle` 颜色归一化）下，17 个 DOM 较重候选套件 306 用例全部通过，套件耗时之和从 jsdom 的 932.3 秒降到 216.1 秒（约 4.3 倍）；全量 dry-run 180 / 187 套件、1,797 / 1,819 用例通过，本地墙钟 116.6 秒（jsdom 基线约 300.7 秒）。7 个套件（22 个失败用例，另有 `screenshot` 套件 3 个用例因 worker 崩溃未运行）仍失败，类别包括 markdown / DOMPurify 清洗行为、内联 `style` 颜色序列化、动态样式 / 主题变量计算样式、可访问树中按钮角色缺失、`Storage.prototype` spy 不生效与 `HTMLMediaElement.srcObject` 类型校验。未在仓库留下依赖、配置或代码改动；完整数据与失败分类见同目录 [`report.md`](report.md)。
+2027-01-02 第二轮评估完成：**部分迁移可行，未达到可全量切换**。在 4 个测试环境级垫片（隐藏 `AnimationEvent` / `TransitionEvent`、补 doctype、SVG 布局零值、`getComputedStyle` 颜色归一化）下，17 个 DOM 较重候选套件 306 用例全部通过，套件耗时之和从 833.1 秒降到 211.4 秒（约 3.9 倍；两次运行墙钟约 3.5–4.2 倍改善）；全量 dry-run 180 / 187 套件通过（1,797 / 1,819 已报告用例通过；6 个套件共 22 个用例失败，另有 `screenshot` 套件因 worker 崩溃未运行 3 个用例），本地墙钟 116.6 秒（jsdom 基线约 300.7 秒来自前次记录）。7 个未通过套件的类别包括 markdown / DOMPurify 清洗行为、内联样式颜色序列化、动态样式 / 主题变量计算样式、可访问树中按钮角色缺失、`Storage.prototype` spy 不生效与 `HTMLMediaElement.srcObject` 类型校验。未在仓库留下依赖、配置或代码改动；完整命令、数据、失败用例清单与分类见同目录 [`report.md`](report.md)。

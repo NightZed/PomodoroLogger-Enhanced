@@ -9,11 +9,6 @@ import {
     resetKanbanLayout,
 } from './Kanban.testSupport';
 
-// Accessible-name role queries over the board page and its antd dialogs are
-// slow in jsdom (roughly 15-20 s per full interaction locally, about twice on
-// CI). Keep the global 30 s default for ordinary tests and give this suite room.
-jest.setTimeout(90_000);
-
 // dnd is the one boundary these tests still stand in for: the real library
 // needs a layout to measure. Board, lists, cards, the overview, the editor,
 // the search bar and the feedback layer all run for real below.
@@ -47,28 +42,42 @@ describe('Kanban board form', () => {
         jest.restoreAllMocks();
     });
 
-    it('opens the empty board form and cancels it', async () => {
-        renderKanban();
+    const openMarkPanel = async (dialog: HTMLElement) => {
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Board mark' }));
+        // The mark panel is the popover's own dialog, portalled next to the
+        // modal; finding it by role without computing names on the page keeps
+        // the lookup off the expensive accessible-name path.
+        return await waitFor(() => {
+            const panel = screen.getAllByRole('dialog').find((node) => node !== dialog);
+            expect(panel).toBeTruthy();
+            return panel as HTMLElement;
+        });
+    };
 
-        fireEvent.click(screen.getByRole('button', { name: 'Create a new board' }));
+    it('opens the empty board form and cancels it', async () => {
+        const { getByRole } = renderKanban();
+
+        fireEvent.click(getByRole('button', { name: 'Create a new board' }));
 
         const dialog = await screen.findByRole('dialog');
         expect(within(dialog).getByText('Create a new board')).toBeTruthy();
-        expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('');
+        expect((within(dialog).getByLabelText('Name') as HTMLInputElement).value).toBe('');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
 
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
 
     it('creates a board and closes the form', async () => {
-        const { actions } = renderKanban();
+        const { actions, getByRole } = renderKanban();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Create a new board' }));
-        await screen.findByRole('dialog');
+        fireEvent.click(getByRole('button', { name: 'Create a new board' }));
+        const dialog = await screen.findByRole('dialog');
 
-        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New Board' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+        fireEvent.change(within(dialog).getByLabelText('Name'), {
+            target: { value: 'New Board' },
+        });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
 
         await waitFor(() =>
             expect(actions.addBoard).toHaveBeenCalledWith(expect.any(String), 'New Board', '')
@@ -79,13 +88,16 @@ describe('Kanban board form', () => {
     });
 
     // Regression: the page memo whitelist dropped external palette changes, so
-    // an open editor kept showing the old palette after reset/import.
+    // an open editor kept showing the old palette after reset/import. The
+    // panel's initial rendering is covered by the mark-panel tests; this
+    // page-level case only checks that an external palette change reaches the
+    // open panel.
     it('shows a palette change made outside the editor', async () => {
         const view = openBoard();
-        fireEvent.click(screen.getByRole('button', { name: 'Edit board' }));
-        await screen.findByRole('dialog');
-        fireEvent.click(screen.getByRole('button', { name: 'Board mark' }));
-        await screen.findByRole('button', { name: 'Use color #61bd4f' });
+        const header = view.getByRole('group', { name: 'Board One' });
+        fireEvent.click(within(header).getByRole('button', { name: 'Edit board' }));
+        const dialog = await screen.findByRole('dialog');
+        const panel = await openMarkPanel(dialog);
 
         const palette = ['#112233', null, null, null, null, null];
         view.rerender(
@@ -95,21 +107,31 @@ describe('Kanban board form', () => {
             />
         );
 
-        expect(await screen.findByRole('button', { name: 'Use color #112233' })).toBeTruthy();
+        expect(
+            await within(panel).findByRole('button', { name: 'Use color #112233' })
+        ).toBeTruthy();
     });
 
     it('creates a board with the icon, color and style chosen in the mark panel', async () => {
-        const { actions } = renderKanban();
+        const { actions, getByRole } = renderKanban();
+        const header = getByRole('group');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Create a new board' }));
-        await screen.findByRole('dialog');
+        fireEvent.click(within(header).getByRole('button', { name: 'Create a new board' }));
+        const dialog = await screen.findByRole('dialog');
+        const panel = await openMarkPanel(dialog);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Board mark' }));
-        fireEvent.click(await screen.findByRole('button', { name: 'Reading' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Use color #f2d600' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Left stripe' }));
-        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Marked' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+        // One role query for all three choices; they come back in panel order
+        // (icons, colours, styles) instead of walking every panel button three
+        // times.
+        const choices = within(panel).getAllByRole('button', {
+            name: /^(Reading|Use color #f2d600|Left stripe)$/,
+        });
+        expect(choices).toHaveLength(3);
+        for (const choice of choices) {
+            fireEvent.click(choice);
+        }
+        fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Marked' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
 
         await waitFor(() =>
             expect(actions.addBoard).toHaveBeenCalledWith(expect.any(String), 'Marked', '', {
@@ -120,38 +142,46 @@ describe('Kanban board form', () => {
         );
     });
 
-    it('edits and deletes the chosen board through the settings form', async () => {
-        const { actions } = openBoard();
+    it('edits the chosen board through the settings form', async () => {
+        const { actions, getByRole } = openBoard();
+        const header = getByRole('group', { name: 'Board One' });
 
-        fireEvent.click(screen.getByRole('button', { name: 'Edit board' }));
-        await screen.findByRole('dialog');
+        fireEvent.click(within(header).getByRole('button', { name: 'Edit board' }));
+        const dialog = await screen.findByRole('dialog');
 
-        const name = screen.getByLabelText('Name') as HTMLInputElement;
+        const name = within(dialog).getByLabelText('Name') as HTMLInputElement;
         expect(name.value).toBe('Board One');
 
         // The description is a real textarea now: editing it has to reach the
         // save action, which is what removing the null stand-in bought.
-        const description = screen.getByRole('textbox', { name: 'Description' });
+        const description = within(dialog).getByRole('textbox', { name: 'Description' });
         expect((description as HTMLTextAreaElement).value).toBe('New desc');
         fireEvent.change(description, { target: { value: 'Edited desc' } });
 
         fireEvent.change(name, { target: { value: 'New Board' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
         await waitFor(() =>
             expect(actions.editBoard).toHaveBeenCalledWith('b1', 'New Board', 'Edited desc', false)
         );
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
 
-        fireEvent.click(screen.getByRole('button', { name: 'Edit board' }));
-        await screen.findByRole('dialog');
+    it('deletes the chosen board after confirming', async () => {
+        const { actions, getByRole } = openBoard();
+        const header = getByRole('group', { name: 'Board One' });
 
-        fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+        fireEvent.click(within(header).getByRole('button', { name: 'Edit board' }));
+        const dialog = await screen.findByRole('dialog');
+
+        fireEvent.click(within(dialog).getByRole('button', { name: /Delete/ }));
 
         // The delete goes through the real feedback confirm.
         const titles = await screen.findAllByText('Delete board "Board One"?');
         expect(titles.length).toBeGreaterThan(0);
-        fireEvent.click(screen.getAllByRole('button', { name: 'OK' })[0]);
+        const confirm = titles[0].closest<HTMLElement>('[role="dialog"]');
+        expect(confirm).toBeTruthy();
+        fireEvent.click(within(confirm!).getByRole('button', { name: 'OK' }));
 
         await waitFor(() => expect(actions.deleteBoard).toHaveBeenCalledWith('b1'));
     });

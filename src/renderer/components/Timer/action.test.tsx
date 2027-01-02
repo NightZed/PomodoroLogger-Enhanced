@@ -327,8 +327,6 @@ describe('Reducer', () => {
         expect(state.currentTab).toBe('kanban');
         await dispatch(actions.setBoardId('nn_i'));
         expect(state.boardId).toBe('nn_i');
-        await actions.setScreenShotInterval(10)(dispatch);
-        expect(state.screenShotInterval).toBe(10);
         await actions.setMonitorInterval(999)(dispatch);
         expect(state.monitorInterval).toBe(999);
         await actions.setStartOnBoot(false)(dispatch);
@@ -343,8 +341,6 @@ describe('Reducer', () => {
         expect(state.longBreakDuration).toBe(99991);
         await actions.setMinFinishDuration(4321)(dispatch);
         expect(state.minFinishDuration).toBe(4321);
-        await actions.setScreenShotInterval(91111)(dispatch);
-        expect(state.screenShotInterval).toBe(91111);
         await actions.setWarnBeforeFocusStart(false)(dispatch);
         expect(state.warnBeforeFocusStart).toBeFalsy();
         await actions.setWarnBeforeStop(false)(dispatch);
@@ -376,7 +372,6 @@ describe('Reducer', () => {
             'focusDuration',
             'restDuration',
             'monitorInterval',
-            'screenShotInterval',
             'startOnBoot',
             'longBreakDuration',
             'minFinishDuration',
@@ -560,27 +555,6 @@ describe('Reducer', () => {
             expect(calls.compactWindow).not.toHaveBeenCalled();
         } finally {
             restore();
-        }
-    });
-
-    it('ignores a stored screenshot interval in a packaged build', async () => {
-        let state: TimerState = { ...defaultState };
-        const dispatch = ((action: any) => {
-            state = reducer(state, action);
-        }) as unknown as Dispatch;
-
-        await actions.setScreenShotInterval(120000)(dispatch);
-        expect(state.screenShotInterval).toBe(120000);
-
-        // A packaged build retired the feature; a value persisted by an older
-        // version must not restart the capture behind a hidden toggle.
-        (window.api as any).isPackaged = true;
-        try {
-            state = { ...defaultState };
-            await actions.fetchSettings()(dispatch);
-            expect(state.screenShotInterval).toBeUndefined();
-        } finally {
-            delete (window.api as any).isPackaged;
         }
     });
 });

@@ -849,8 +849,6 @@ export const zh: CatalogShape<typeof en> = {
                 '关闭后，时间树图和时间轴按默认调色板着色，忽略看板里手动选择的颜色。',
         },
         notification: {
-            screenshot: '截图',
-            screenshotHint: '会话运行期间每 5 分钟截一次图。',
             focusStartWarning: '开始专注前提醒',
             focusStartWarningHint: '在没有选择看板时开始专注会话，会先请求确认。',
             stopWarning: '停止前提醒',
@@ -977,7 +975,6 @@ export const zh: CatalogShape<typeof en> = {
         },
         setting: {
             restartToApply: '重启应用以应用更改',
-            screenshotRestart: '截图设置需要重启应用后生效',
             hardwareAccelerationRestart: '硬件加速设置需要重启应用后生效',
             openDataDirFailed: '无法打开数据文件夹',
             openDataDirFailedDetail: (reason: string): string => `无法打开数据文件夹：${reason}`,

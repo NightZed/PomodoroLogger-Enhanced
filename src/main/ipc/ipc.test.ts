@@ -12,7 +12,6 @@ jest.mock('electron', () => ({
     },
     nativeImage: { createFromPath: jest.fn(() => 'icon') },
     Notification: jest.fn().mockImplementation(() => ({ show: jest.fn() })),
-    desktopCapturer: { getSources: jest.fn() },
     nativeTheme: { themeSource: '' },
     screen: { getDisplayMatching: jest.fn() },
 }));
@@ -46,13 +45,11 @@ jest.mock('../activeWin', () => ({ activeWin: jest.fn() }));
 jest.mock('./windowDrag', () => ({ startWindowDrag: jest.fn(), stopWindowDrag: jest.fn() }));
 jest.mock('../userFiles', () => ({
     clearUserFiles: jest.fn(),
-    deleteScreenshots: jest.fn(),
-    saveScreenshot: jest.fn(),
 }));
 jest.mock('../openExternal', () => ({ openExternalUrl: jest.fn() }));
 jest.mock('../openDataDir', () => ({ openDataDir: jest.fn() }));
 
-import { app, desktopCapturer, dialog, screen } from 'electron';
+import { app, dialog, screen } from 'electron';
 import { readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
@@ -63,7 +60,7 @@ import {
     setSkipTaskbar,
     suppressResizingNotification,
 } from '../init';
-import { clearUserFiles, saveScreenshot } from '../userFiles';
+import { clearUserFiles } from '../userFiles';
 import { startWindowDrag, stopWindowDrag } from './windowDrag';
 import { readAllData } from '../io/read';
 import { writeAllFile } from '../io/write';
@@ -192,21 +189,8 @@ describe('main/ipc', () => {
     it('validates arguments before invoking the handler', async () => {
         const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
 
-        await expect(handlers['saveScreenshot'](trustedEvent, 'not-a-data-url')).rejects.toThrow(
-            TypeError
-        );
-        expect(saveScreenshot).not.toHaveBeenCalled();
+        await expect(handlers['windowAction'](trustedEvent, 'invalid')).rejects.toThrow(TypeError);
         expect(consoleError).toHaveBeenCalled();
-    });
-
-    it('forwards valid arguments and returns the handler result', async () => {
-        (saveScreenshot as jest.Mock).mockResolvedValue('/tmp/shot.jpg');
-        const dataUrl = 'data:image/jpeg;base64,AA==';
-
-        await expect(handlers['saveScreenshot'](trustedEvent, dataUrl)).resolves.toBe(
-            '/tmp/shot.jpg'
-        );
-        expect(saveScreenshot).toHaveBeenCalledWith(dataUrl);
     });
 
     it('toggles window size and taskbar state for the mini bar', async () => {
@@ -297,22 +281,6 @@ describe('main/ipc', () => {
 
         await handlers['windowDrag'](trustedEvent, 'end');
         expect(stopWindowDrag).toHaveBeenCalled();
-    });
-
-    it('returns the capture source belonging to the display that hosts the window', async () => {
-        (screen.getDisplayMatching as jest.Mock).mockReturnValue({ id: 7 });
-        (desktopCapturer.getSources as jest.Mock).mockResolvedValue([
-            { id: 'other', display_id: '3' },
-            { id: 'screen:7:0', display_id: 7 },
-        ]);
-
-        await expect(handlers['desktopSource'](trustedEvent)).resolves.toEqual({
-            id: 'screen:7:0',
-            display_id: 7,
-        });
-
-        (desktopCapturer.getSources as jest.Mock).mockResolvedValue([]);
-        await expect(handlers['desktopSource'](trustedEvent)).resolves.toBeUndefined();
     });
 
     it('reports the current window state when asked', async () => {

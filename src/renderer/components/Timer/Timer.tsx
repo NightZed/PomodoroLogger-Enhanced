@@ -826,16 +826,7 @@ class Timer extends Component<Props, State> {
         // flag would leave every later quit refused.
         this.syncUnconfirmedSession(false);
         if (this.monitor) {
-            // A staged session (ending mask still up) has already snapshotted
-            // the record -- and a click on the mask may be pending its
-            // debounced save, which references the screenshots on disk. Only
-            // delete the files when nothing references them any more.
-            if (this.stagedSession) {
-                this.monitor.stop();
-                this.monitor.clear();
-            } else {
-                this.monitor.discard();
-            }
+            this.monitor.discard();
         }
 
         if (this.tickTimer !== undefined) {
@@ -1044,7 +1035,7 @@ class Timer extends Component<Props, State> {
         if (this.monitor) {
             this.monitor.resume();
         } else {
-            this.monitor = new Monitor(() => {}, 1000, this.props.timer.screenShotInterval);
+            this.monitor = new Monitor(() => {}, 1000);
             this.monitor.start();
         }
     }
@@ -1138,7 +1129,7 @@ class Timer extends Component<Props, State> {
             focusStartWarningBoardId: undefined,
             focusStartWarningDontRemind: false,
         });
-        this.monitor = new Monitor(() => {}, 1000, this.props.timer.screenShotInterval);
+        this.monitor = new Monitor(() => {}, 1000);
         this.monitor.start();
 
         this.props.startTimer();
@@ -1278,8 +1269,7 @@ class Timer extends Component<Props, State> {
 
     /**
      * Discard the current session: stop the timer, drop what the monitor
-     * collected for it (including its screenshot files, which nothing
-     * references any more) and reset the display. The user-facing Stop entries
+     * collected for it and reset the display. The user-facing Stop entries
      * reach this through `requestStop`, which may ask first; internal switches
      * call it directly. Pausing is `onPause`.
      */
@@ -1695,8 +1685,7 @@ class Timer extends Component<Props, State> {
         // The extension only ever belonged to the session being dropped.
         this.extendedTimeInMinute = 0;
         if (this.monitor) {
-            // Same as `onStop`: the session is thrown away whole, so its
-            // screenshot files go with the record that referenced them.
+            // Same as `onStop`: the session is thrown away whole.
             this.monitor.discard();
         }
     };
@@ -1869,7 +1858,7 @@ class Timer extends Component<Props, State> {
         } else if (__DEV__) {
             throw new Error();
         } else {
-            this.monitor = new Monitor(() => {}, 1000, this.props.timer.screenShotInterval);
+            this.monitor = new Monitor(() => {}, 1000);
             this.monitor.start();
         }
 
@@ -2040,9 +2029,9 @@ class Timer extends Component<Props, State> {
      * `Timer` itself.
      *
      * The instance has to survive: `componentWillUnmount` calls
-     * `monitor.discard()`, which drops the running session and deletes its
-     * screenshots. A boundary *around* this component would therefore lose the
-     * pomodoro it is meant to protect. Rendering from here keeps the monitor,
+     * `monitor.discard()`, which drops the running session. A boundary
+     * *around* this component would therefore lose the pomodoro it is meant
+     * to protect. Rendering from here keeps the monitor,
      * the countdown interval and the tray entries alive; only the failed
      * subtree is gone, and Retry rebuilds it.
      *

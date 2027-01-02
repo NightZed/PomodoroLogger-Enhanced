@@ -10,7 +10,7 @@ describe('openDataDir', () => {
         openPath.mockReset();
     });
 
-    it('shows the folder that holds the databases and screenshots', async () => {
+    it('shows the folder that holds the databases', async () => {
         openPath.mockResolvedValue('');
 
         await openDataDir();

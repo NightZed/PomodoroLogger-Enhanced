@@ -7,13 +7,12 @@ import { applyFinishedSession } from '../Kanban/finishedSession';
 import { t } from '../../i18n';
 import dbs from '../../dbs';
 import { PomodoroRecord } from '../../monitor/type';
-import { DEBUG_TIME_SCALE, scaleMs } from '../../../config';
+import { scaleMs } from '../../../config';
 import { AsyncDB } from '../../../utils/dbHelper';
 import { createDefaultSettings, NULLABLE_SETTINGS } from './defaults';
 import { normalizeThemeId, resolveStoredThemeIds, ThemeDefinition } from '../../theme/tokens';
 import type { LanguagePreference } from '../../../shared/i18n';
 import type { LogLevel } from '../../../shared/log';
-import { isScreenshotAvailable } from '../../screenshotSupport';
 import { reportDataFailure } from '../../errorReporting';
 
 export const LONG_BREAK_INTERVAL = 4;
@@ -107,7 +106,6 @@ export interface Setting {
      */
     minFinishDuration: number;
     monitorInterval: number;
-    screenShotInterval?: number;
     /**
      * Reminder sounds, one per session kind. `undefined` means the bundled
      * `ding.mp3`; the switch beside each one is separate so turning a sound off
@@ -324,7 +322,6 @@ export interface TimerState extends Setting {
 export const defaultState: TimerState = {
     ...createDefaultSettings(),
     // Absence is the default for these: see `NULLABLE_SETTINGS`.
-    screenShotInterval: undefined,
     workSoundPath: undefined,
     shortBreakSoundPath: undefined,
     longBreakSoundPath: undefined,
@@ -351,7 +348,6 @@ export const uiStateNames = [
     'longBreakDuration',
     'minFinishDuration',
     'monitorInterval',
-    'screenShotInterval',
     'warnBeforeFocusStart',
     'warnBeforeStop',
     'chosenRecord',
@@ -449,10 +445,6 @@ export const setMonitorInterval = createAction<number>('[Timer]SET_MONITOR_INTER
  * its `pomodorosToday` list would otherwise keep the pre-operation snapshot.
  */
 export const bumpSessionReloadToken = createAction('[Timer]BUMP_SESSION_RELOAD_TOKEN');
-export const setScreenShotInterval = createAction(
-    '[Timer]SET_SCREEN_SHOT_INTERVAL',
-    (interval?: number) => ({ payload: interval })
-);
 /** `undefined` restores the bundled chime, see `Setting.workSoundPath`. */
 export const setWorkSoundPath = createAction('[Setting]SET_WORK_SOUND_PATH', (value?: string) => ({
     payload: value,
@@ -525,20 +517,10 @@ export const actions = {
             return;
         }
 
-        // A packaged build does not offer screenshot capture (see
-        // `screenshotSupport.ts`). Dropping the stored value here is what
-        // actually stops the capture: the setting is only ever read through
-        // this action, so hiding the toggle alone would leave an upgraded
-        // install capturing every five minutes with no way to turn it off.
-        if (!isScreenshotAvailable(window.api?.isPackaged)) {
-            delete settings.screenShotInterval;
-        }
-
         const settingKeywords: [string, any][] = [
             ['focusDuration', setFocusDuration],
             ['restDuration', setRestDuration],
             ['monitorInterval', setMonitorInterval],
-            ['screenShotInterval', setScreenShotInterval],
             ['workSoundPath', setWorkSoundPath],
             ['workSoundEnabled', setWorkSoundEnabled],
             ['shortBreakSoundPath', setShortBreakSoundPath],
@@ -768,14 +750,6 @@ export const actions = {
         await settingDB.update(
             { name: 'setting' },
             { $set: { monitorInterval } },
-            { upsert: true }
-        );
-    },
-    setScreenShotInterval: (screenShotInterval?: number) => async (dispatch: Dispatch) => {
-        dispatch(setScreenShotInterval(screenShotInterval));
-        await settingDB.update(
-            { name: 'setting' },
-            { $set: { screenShotInterval } },
             { upsert: true }
         );
     },
@@ -1115,15 +1089,6 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
             ...state,
             sessionReloadToken: state.sessionReloadToken + 1,
         }))
-        .addCase(setScreenShotInterval, (state, { payload }) => ({
-            ...state,
-            screenShotInterval:
-                payload == null
-                    ? payload
-                    : process.env.NODE_ENV !== 'development'
-                      ? payload
-                      : payload / DEBUG_TIME_SCALE,
-        }))
         .addCase(setCalendarBaseColor, (state, { payload }) => ({
             ...state,
             calendarBaseColor: payload,
@@ -1316,7 +1281,6 @@ export const reducer = createReducer<TimerState>(defaultState, (builder) => {
         .addCase(resetSettingsToDefaults, (state) => ({
             ...state,
             ...createDefaultSettings(),
-            screenShotInterval: undefined,
             workSoundPath: undefined,
             shortBreakSoundPath: undefined,
             longBreakSoundPath: undefined,

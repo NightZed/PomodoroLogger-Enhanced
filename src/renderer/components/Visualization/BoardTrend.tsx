@@ -275,7 +275,7 @@ const fetchTrend = (boardId: string, sessionCount?: number): Promise<number[]> =
 
     // The sparkline only needs one number per session (its start time).
     // The query used to return the complete session documents, so the main
-    // process parsed every full `doc` (apps, screenshots, switch history, ...)
+    // process parsed every full `doc` (apps, switch history, ...)
     // and cloned all of them over IPC just to throw them away here. Projecting
     // `startTime` also lets the repository read a single scalar column, and the
     // range filter uses the (board_id, start_time) index.

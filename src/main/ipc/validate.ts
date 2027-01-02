@@ -373,22 +373,6 @@ export function assertTrayIconPayload(value: unknown): TrayIconPayload {
     return payload as unknown as TrayIconPayload;
 }
 
-export function assertScreenshotDataUrl(value: unknown): string {
-    const dataUrl = assertString(value, 'screenshot data URL', 20 * 1024 * 1024);
-    if (!dataUrl.startsWith('data:image/')) {
-        throw new TypeError('screenshot data URL must start with data:image/');
-    }
-    return dataUrl;
-}
-
-export function assertScreenshotPaths(value: unknown): string[] {
-    const paths = assertArray(value, 'screenshot paths', 1000);
-    for (const path of paths) {
-        assertString(path, 'screenshot path', 1024);
-    }
-    return paths as string[];
-}
-
 const ERROR_KINDS = ['react', 'window-error', 'unhandledrejection', 'component'] as const;
 
 /**

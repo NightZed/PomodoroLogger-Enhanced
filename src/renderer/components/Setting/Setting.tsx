@@ -60,7 +60,6 @@ import {
     applyThemeBackgroundOpacity,
     applyWallpaperOpacity,
 } from '../../theme/opacity';
-import { isScreenshotAvailable } from '../../screenshotSupport';
 import { playSound, soundName } from '../../sound';
 import { t, useI18n } from '../../i18n';
 import { getPopupContainer } from '../popupLayer';
@@ -632,7 +631,6 @@ const settingUiStates = [
     'longBreakDuration',
     'minFinishDuration',
     'monitorInterval',
-    'screenShotInterval',
     'workSoundPath',
     'workSoundEnabled',
     'shortBreakSoundPath',
@@ -734,7 +732,6 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
             setLongBreakDuration,
             setMinFinishDuration,
             setRestDuration,
-            setScreenShotInterval,
             setStartOnBoot: setStartOnBootAction,
             setThemeId,
             setUseHardwareAcceleration: setUseHardwareAccelerationAction,
@@ -872,23 +869,6 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
         const queueContentOpacityPreview = useSliderChange(previewContentOpacity);
         const queueThemeBackgroundOpacityPreview = useSliderChange(previewThemeBackgroundOpacity);
         const queueWallpaperOpacityPreview = useSliderChange(previewWallpaperOpacity);
-
-        const switchScreenshot = React.useCallback(
-            (v: boolean) => {
-                if (v) {
-                    setScreenShotInterval(1000 * 60 * 5);
-                } else {
-                    setScreenShotInterval(undefined);
-                }
-
-                feedback.notice({
-                    kind: 'warning',
-                    title: FEEDBACK_MESSAGES.setting.restartToApply,
-                    description: FEEDBACK_MESSAGES.setting.screenshotRestart,
-                });
-            },
-            [setScreenShotInterval]
-        );
 
         const switchAutoUpdate = React.useCallback(
             (v: boolean) => {
@@ -1547,11 +1527,6 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                       ? t('settings.about.updateSkipped')
                       : t('settings.about.updateFailed');
 
-        // Packaged builds do not offer screenshot capture; see
-        // `screenshotSupport.ts` for why and for how the stored value is
-        // dropped on load.
-        const screenshotAvailable = isScreenshotAvailable(window.api?.isPackaged);
-
         const renderThemeOptions = (base: 'light' | 'dark') => {
             const selectedId = normalizeThemeId(
                 base === 'light' ? props.lightThemeId : props.darkThemeId
@@ -1976,23 +1951,6 @@ export const Setting: React.FunctionComponent<Props> = React.memo(
                                 <SettingsSection>
                                     <GroupTitle>{t('settings.group.alerts')}</GroupTitle>
                                     <Card>
-                                        {screenshotAvailable && (
-                                            <SettingsRow
-                                                title={t('settings.notification.screenshot')}
-                                                description={t(
-                                                    'settings.notification.screenshotHint'
-                                                )}
-                                                control={
-                                                    <SettingSwitch
-                                                        checked={!!props.screenShotInterval}
-                                                        onChange={switchScreenshot}
-                                                        label={t(
-                                                            'settings.notification.screenshot'
-                                                        )}
-                                                    />
-                                                }
-                                            />
-                                        )}
                                         <SettingsRow
                                             title={t('settings.notification.focusStartWarning')}
                                             description={t(

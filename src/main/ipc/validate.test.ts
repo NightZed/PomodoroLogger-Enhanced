@@ -4,8 +4,6 @@ import {
     assertFinishedSessionPayload,
     assertMoveCardPayload,
     assertOpenExternalUrl,
-    assertScreenshotDataUrl,
-    assertScreenshotPaths,
     assertSessionEdits,
     assertString,
     assertTrayIconPayload,
@@ -50,15 +48,6 @@ describe('IPC validators', () => {
         expect(assertTrayTooltip('Focus · 24 min left')).toBe('Focus · 24 min left');
         expect(() => assertTrayTooltip(42)).toThrow(TypeError);
         expect(() => assertTrayTooltip('x'.repeat(201))).toThrow(TypeError);
-    });
-
-    it('checks screenshot payloads and paths', () => {
-        expect(assertScreenshotDataUrl('data:image/jpeg;base64,AA==')).toBe(
-            'data:image/jpeg;base64,AA=='
-        );
-        expect(() => assertScreenshotDataUrl('https://example.com/a.jpg')).toThrow(TypeError);
-        expect(assertScreenshotPaths(['a.jpg'])).toEqual(['a.jpg']);
-        expect(() => assertScreenshotPaths([1])).toThrow(TypeError);
     });
 
     it('keeps "detach" (null) and "leave alone" (undefined) apart in session edits', () => {

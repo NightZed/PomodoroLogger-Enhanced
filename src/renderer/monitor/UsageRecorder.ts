@@ -39,7 +39,7 @@ export function tickDeltaMs(now: number, last: number): number {
     return Math.min(delta, MAX_TICK_MS);
 }
 
-export type Listener = (appName: string, data: PomodoroRecord, imgUrl?: string) => void;
+export type Listener = (appName: string, data: PomodoroRecord) => void;
 export class UsageRecorder {
     private record: PomodoroRecord;
     private lastUsingApp?: string;
@@ -48,7 +48,6 @@ export class UsageRecorder {
     private lastUpdateTime: number | undefined = undefined;
     public isRunning: boolean = false;
 
-    private lastScreenShotUrl?: string;
     private readonly monitorListener: Listener;
 
     constructor(monitorListener: Listener) {
@@ -72,15 +71,6 @@ export class UsageRecorder {
 
         this.normalizeTitleSpentTime();
         return cloneDeep(this.record);
-    }
-
-    /**
-     * Paths of the screenshots recorded so far. Read by `Monitor.discard`
-     * BEFORE `clear()` drops the record, so the files can leave the disk
-     * together with the record that referenced them.
-     */
-    get screenshotPaths(): string[] {
-        return (this.record.screenshots ?? []).map((s) => s.path);
     }
 
     clear = () => {
@@ -146,9 +136,8 @@ export class UsageRecorder {
      * Record one monitor tick.
      *
      * @param result, the active window; absent means "nothing to record"
-     * @param screenshot, the path to screenshot
      */
-    listener: ActiveWinListener = async (result?: BaseResult, screenshot?: string) => {
+    listener: ActiveWinListener = async (result?: BaseResult) => {
         // Because we await something here, and
         // this method is call at an interval, there are chances
         // that we run call the method before last call is done;
@@ -161,21 +150,8 @@ export class UsageRecorder {
         // An in-flight `watch()` may deliver its result after `stop()` (the
         // pause button, Stop, or the natural end of the session): the tick
         // belongs to the paused/finished session, so nothing may be recorded.
-        // The old code pushed the screenshot BEFORE this guard, which let one
-        // late frame into the record with a paused timestamp.
         if (!result || !this.isRunning) {
             return;
-        }
-
-        if (screenshot) {
-            if (this.record.screenshots == null) {
-                this.record.screenshots = [];
-            }
-
-            this.record.screenshots.push({
-                time: new Date().getTime(),
-                path: screenshot,
-            });
         }
 
         const appName = removeAppSuffix(result.owner.name);
@@ -197,7 +173,7 @@ export class UsageRecorder {
 
         this.updateThisAppUsageInfo(appName, result.title);
         this.lastUsingApp = appName;
-        this.monitorListener(appName, this.record, this.lastScreenShotUrl);
+        this.monitorListener(appName, this.record);
         this.lock = false;
     };
 

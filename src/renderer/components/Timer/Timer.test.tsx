@@ -140,7 +140,6 @@ const baseTimer = {
     warnBeforeStop: false,
     returnToTimerOnSessionEnd: true,
     openWindowOnSessionEnd: false,
-    screenShotInterval: undefined,
     workSoundPath: undefined as string | undefined,
     workSoundEnabled: true,
     shortBreakSoundPath: undefined as string | undefined,

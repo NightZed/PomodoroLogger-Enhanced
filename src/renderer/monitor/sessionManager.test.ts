@@ -4,7 +4,6 @@ import {
     getAllSession,
     renameIllegalName,
     getTodaySessions,
-    deleteScreenshots,
     deleteAllUserData,
 } from './sessionManager';
 import { PomodoroRecord } from './type';
@@ -55,16 +54,6 @@ describe('sessionManager', () => {
                 expect(title.indexOf('.')).toBe(-1);
             }
         }
-    });
-
-    it('forwards the screenshots of a discarded session to the main process', () => {
-        const deleteScreenshotsApi = jest.fn().mockResolvedValue(undefined);
-        (window as any).api = { ...(window as any).api, deleteScreenshots: deleteScreenshotsApi };
-
-        const paths = ['drop1.jpg', 'drop2.jpg', 'missing.jpg'];
-        deleteScreenshots(paths);
-
-        expect(deleteScreenshotsApi).toHaveBeenCalledWith(paths);
     });
 
     it('deleteAllUserData clears sessions but keeps the settings', async () => {

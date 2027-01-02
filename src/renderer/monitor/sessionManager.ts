@@ -93,32 +93,12 @@ export async function getAllSession(): Promise<PomodoroRecord[]> {
 }
 
 /**
- * Delete the screenshot files a discarded session had recorded. Called when a
- * record is thrown away whole (Stop, mode switch, unmount -- see
- * `Monitor.discard`): the record referencing them is dropped, so the files
- * would be orphans on disk. A SAVED record's files must stay -- `clear()`
- * alone never deletes anything.
- *
- * The main process validates every path against `screenshotDir`; cleanup must
- * never fail the session flow that triggered it, so the rejection is logged.
- */
-export function deleteScreenshots(paths: string[]) {
-    if (paths.length === 0) {
-        return;
-    }
-
-    void window.api
-        .deleteScreenshots(paths)
-        .catch((e) => console.error('[sessionManager] failed to delete screenshots', e));
-}
-
-/**
  * Delete all recorded data while keeping the settings.
  *
  * With SQLite, the records live in one database file, so "Delete All Data"
  * clears the user tables (sessions, boards, lists, cards, moves) and removes
- * the screenshots. The settings table is deliberately untouched: timers,
- * theme and wallpaper are app configuration, not history.
+ * the legacy screenshots folder. The settings table is deliberately untouched:
+ * timers, theme and wallpaper are app configuration, not history.
  * The legacy `.nedb` files also stay on disk as the migration backup.
  */
 export async function deleteAllUserData() {
@@ -131,7 +111,7 @@ export async function deleteAllUserData() {
         dbWorkers.moveDB.remove({}, { multi: true }),
     ]);
 
-    // The screenshots are main-process files; the renderer only names the
+    // Legacy screenshots are main-process files; the renderer only names the
     // operation, never a path.
     await window.api.clearUserFiles();
 }

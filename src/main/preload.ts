@@ -10,7 +10,6 @@ import {
 import type {
     ApplyMergePayload,
     CancelMergePayload,
-    DesktopSourceInfo,
     ExportResult,
     ExposedAPI,
     ImportResult,
@@ -165,8 +164,6 @@ const api: ExposedAPI = {
         invoke<void>(IpcEventName.FocusOnWindow, revealFromTray),
     [IpcEventName.ShowWindowForAttention]: (action) =>
         invoke<void>(IpcEventName.ShowWindowForAttention, action),
-    [IpcEventName.DesktopSource]: () =>
-        invoke<DesktopSourceInfo | undefined>(IpcEventName.DesktopSource),
     [IpcEventName.OpenDataDir]: () => invoke<void>(IpcEventName.OpenDataDir),
     [IpcEventName.OpenLogDir]: () => invoke<void>(IpcEventName.OpenLogDir),
     [IpcEventName.LogInfo]: () => invoke<LogInfo>(IpcEventName.LogInfo),
@@ -194,8 +191,6 @@ const api: ExposedAPI = {
     setNativeTheme: (source) => send(IpcEventName.SetNativeTheme, source),
     setLanguage: (language) => send(IpcEventName.SetLanguage, language),
 
-    saveScreenshot: (dataUrl: string) => invoke<string>(IpcEventName.SaveScreenshot, dataUrl),
-    deleteScreenshots: (paths: string[]) => invoke<void>(IpcEventName.DeleteScreenshots, paths),
     clearUserFiles: () => invoke<void>(IpcEventName.ClearUserFiles),
 
     dbReady: () => invoke<void>(DbEventName.Ready),

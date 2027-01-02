@@ -1,5 +1,5 @@
 import { Monitor as WindowMonitor } from './activeWinMonitor';
-import { deleteScreenshots, renameIllegalName } from './sessionManager';
+import { renameIllegalName } from './sessionManager';
 import { PomodoroRecord } from './type';
 import { Listener, UsageRecorder } from './UsageRecorder';
 
@@ -7,26 +7,12 @@ import { Listener, UsageRecorder } from './UsageRecorder';
 export class Monitor {
     recorder: UsageRecorder;
     monitorInterval: number;
-    screenShotInterval?: number;
     winMonitor: WindowMonitor;
 
-    constructor(
-        monitorListener: Listener,
-        monitorInterval: number = 500,
-        screenShotInterval: number | undefined = undefined
-    ) {
-        if (screenShotInterval && monitorInterval > screenShotInterval) {
-            throw new Error('monitorInterval must be less than screenShotInterval ');
-        }
-
+    constructor(monitorListener: Listener, monitorInterval: number = 500) {
         this.monitorInterval = monitorInterval;
-        this.screenShotInterval = screenShotInterval;
         this.recorder = new UsageRecorder(monitorListener);
-        this.winMonitor = new WindowMonitor(
-            this.recorder.listener,
-            this.monitorInterval,
-            screenShotInterval
-        );
+        this.winMonitor = new WindowMonitor(this.recorder.listener, this.monitorInterval);
     }
 
     start = () => {
@@ -62,20 +48,17 @@ export class Monitor {
     };
 
     /**
-     * Throw the current session away completely: stop collecting, drop the
-     * record AND delete the screenshot files it had taken -- the record that
-     * referenced them is gone, so the files would be orphans on disk.
+     * Throw the current session away completely: stop collecting and drop the
+     * record.
      *
      * Use this whenever the session is discarded (Stop, mode switch,
      * unmount). `clear()` alone is the right call once the record has been
-     * staged or saved (the ending mask): its screenshots must stay.
+     * staged or saved.
      */
     discard = () => {
-        const screenshotPaths = this.recorder.screenshotPaths;
         this.winMonitor.stop();
         this.recorder.stop();
         this.recorder.clear();
-        deleteScreenshots(screenshotPaths);
     };
 
     get sessionData(): PomodoroRecord {

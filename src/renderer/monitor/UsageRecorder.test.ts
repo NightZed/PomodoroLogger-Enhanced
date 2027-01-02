@@ -172,21 +172,17 @@ describe('monitor/UsageRecorder', () => {
         mockDate(60000);
         await recorder.listener(c());
         mockDate(70000);
-        await recorder.listener(c(), 'sss.jpg');
+        await recorder.listener(c());
         mockDate(80000);
         await recorder.listener(c());
         mockDate(90000);
         await recorder.listener(createResult('b', 'hello'));
         mockDate(100000);
-        await recorder.listener(a(), '111.jpg');
+        await recorder.listener(a());
         mockDate(110000);
         recorder.stop();
         expect(recorder.sessionData.switchActivities).toStrictEqual([0, 1, 0, 2, 3, 0]);
         expect(recorder.sessionData.stayTimeInSecond).toStrictEqual([20, 10, 10, 40, 10, 10]);
-        expect(recorder.sessionData.screenshots).toStrictEqual([
-            { time: 70000, path: 'sss.jpg' },
-            { time: 100000, path: '111.jpg' },
-        ]);
     });
 
     it('should clear', async () => {
@@ -196,7 +192,7 @@ describe('monitor/UsageRecorder', () => {
         mockDate(0);
         recorder.start();
         mockDate(100000);
-        await recorder.listener(a(), '111.jpg');
+        await recorder.listener(a());
         mockDate(110000);
         recorder.stop();
         const id = recorder.sessionData._id;
@@ -273,12 +269,11 @@ describe('monitor/UsageRecorder', () => {
         recorder.stop();
 
         // The interval callback was already in flight when the pause hit:
-        // it must add neither time, nor a screenshot, nor a switch.
+        // it must add neither time nor a switch.
         mockDate(30000);
-        await recorder.listener(createResult('b'), 'late.jpg');
+        await recorder.listener(createResult('b'));
         const data = recorder.sessionData;
         expect(data.apps.b).toBeUndefined();
-        expect(data.screenshots ?? []).toStrictEqual([]);
         expect(data.switchTimes).toBe(0);
     });
 

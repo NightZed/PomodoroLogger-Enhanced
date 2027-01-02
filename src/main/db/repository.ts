@@ -632,7 +632,7 @@ export class SqliteRepository<T = any> implements DbRepository<T> {
     /**
      * History aggregation only needs a few scalar columns plus `apps`. Building
      * those directly from the columns avoids parsing each full `doc` (which
-     * also contains screenshots and other fields the charts never touch), and
+     * also contains fields the charts never touch), and
      * yielding every chunk keeps the main process responsive while a large
      * All-time/year range is read.
      */
@@ -731,7 +731,7 @@ export class SqliteRepository<T = any> implements DbRepository<T> {
      * Synchronous read of only the named fields (`title`, `sessionIds`, ...).
      *
      * The same reasoning as `idsSync`: the scan needs a card's title and time,
-     * not its content, labels or screenshots. Columns that were not asked for
+     * not its content or labels. Columns that were not asked for
      * are absent from the row, and `docFromColumns` skips them, so only the
      * selected JSON columns are parsed.
      */

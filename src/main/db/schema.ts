@@ -45,7 +45,6 @@ export const sessionSpec: TableSpec = {
         f('apps', 'apps', 'json', {}),
         f('stayTimeInSecond', 'stay_time_in_second', 'json'),
         f('switchActivities', 'switch_activities', 'json'),
-        f('screenshots', 'screenshots', 'json'),
     ],
 };
 
@@ -152,7 +151,6 @@ export function createSchema(db: Database) {
             apps                   TEXT NOT NULL DEFAULT '{}',
             stay_time_in_second    TEXT,
             switch_activities      TEXT,
-            screenshots            TEXT,
             doc                    TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_sessions_start_time ON sessions(start_time);

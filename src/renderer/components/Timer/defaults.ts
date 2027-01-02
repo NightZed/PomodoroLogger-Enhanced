@@ -7,7 +7,6 @@ import type { DistractingRow, Setting } from './action';
  * A settings reset unsets these instead of writing `undefined` over them.
  */
 export const NULLABLE_SETTINGS = [
-    'screenShotInterval',
     'workSoundPath',
     'shortBreakSoundPath',
     'longBreakSoundPath',

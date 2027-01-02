@@ -931,8 +931,6 @@ export const en = {
                 'When off, the time treemap and timeline use the default palette and ignore board colors chosen by hand.',
         },
         notification: {
-            screenshot: 'Screenshot',
-            screenshotHint: 'Takes a screenshot every 5 minutes while a session is running.',
             focusStartWarning: 'Focus Start Warning',
             focusStartWarningHint:
                 'Asks for a confirmation before starting a focus session without a board.',
@@ -1113,7 +1111,6 @@ export const en = {
         /** Settings page. */
         setting: {
             restartToApply: 'Restart App to Apply Changes',
-            screenshotRestart: 'Screenshot setting change needs restart to be applied',
             hardwareAccelerationRestart:
                 'Hardware acceleration setting change needs restart to be applied',
             openDataDirFailed: 'Could Not Open Data Folder',

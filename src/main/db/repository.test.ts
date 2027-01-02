@@ -264,7 +264,7 @@ describe('SQLite repository query/update mapping', () => {
                             titleSpentTime: { Docs: { normalizedWeight: 1 } },
                         },
                     },
-                    screenshots: [{ time: 1, path: 'large.png' }],
+                    legacyExtra: 'kept',
                 },
                 {
                     _id: 'outside',
@@ -309,13 +309,13 @@ describe('SQLite repository query/update mapping', () => {
                 },
             ]);
 
-            // Full-document finds still get screenshots, but SQL should already
-            // have narrowed the rows before JSON parsing.
+            // Full-document finds still get extra doc fields, but SQL should
+            // already have narrowed the rows before JSON parsing.
             expect(await sessions.find({ _id: 'inside' })).toHaveLength(1);
             expect(await sessions.find({ _id: 'inside' })).toEqual([
                 expect.objectContaining({
                     _id: 'inside',
-                    screenshots: [{ time: 1, path: 'large.png' }],
+                    legacyExtra: 'kept',
                 }),
             ]);
         } finally {

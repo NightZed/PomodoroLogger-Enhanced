@@ -29,14 +29,19 @@ const isTest = process.env.NODE_ENV === 'test';
 /**
  * Development and test runs keep their files inside one ignored folder at the
  * repository root (`<repo>/.local/dev` or `<repo>/.local/test`) instead of
- * scattering `db/`, `db-bk/` and `screenshots/` next to the sources. The whole
- * folder can be deleted at any time without touching tracked files, and it
- * never collides with the README assets in `docs/images/`.
+ * scattering `db/` and `db-bk/` next to the sources. The whole folder can be
+ * deleted at any time without touching tracked files, and it never collides
+ * with the README assets in `docs/images/`.
  */
 const localDataDir = join(process.cwd(), '.local', isTest ? 'test' : 'dev');
 
 export const dbBaseDir = isProduction ? join(baseDir, 'db') : join(localDataDir, 'db');
 export const dbBkBaseDir = isProduction ? join(baseDir, 'db-bk') : join(localDataDir, 'db-bk');
+/**
+ * Legacy folder for the retired periodic screenshot feature. Not created on
+ * startup; kept so deleting all user data can remove files left by older
+ * versions.
+ */
 export const screenshotDir = isProduction
     ? join(baseDir, 'screenshots')
     : join(localDataDir, 'screenshots');
@@ -51,9 +56,9 @@ export const screenshotDir = isProduction
 export const logDir = isProduction ? join(baseDir, 'logs') : join(localDataDir, 'logs');
 
 /**
- * Folder that holds everything above (`db`, `db-bk`, `screenshots`), i.e. what
- * the settings page's "Open Data Folder" button shows in the file manager.
- * Created as a side effect of the `mkdirSync` calls below.
+ * Folder that holds everything above (`db`, `db-bk`), i.e. what the settings
+ * page's "Open Data Folder" button shows in the file manager. Created as a
+ * side effect of the `mkdirSync` calls below.
  */
 export const dataDir = isProduction ? baseDir : localDataDir;
 
@@ -61,10 +66,6 @@ if (!existsSync(dbBaseDir)) {
     // recursive: the development/test parent (`.local/<env>`) is not guaranteed
     // to exist yet.
     mkdirSync(dbBaseDir, { recursive: true });
-}
-
-if (!existsSync(screenshotDir)) {
-    mkdirSync(screenshotDir, { recursive: true });
 }
 
 /**

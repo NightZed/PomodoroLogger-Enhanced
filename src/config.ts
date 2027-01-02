@@ -34,9 +34,7 @@ export const __DEV__ = process.env.NODE_ENV === 'development';
  * moment it started.
  *
  * The gate is `!== 'production'` -- exactly what `startTimer` has always used,
- * so no environment changes behaviour. (The screenshot interval is the one
- * setting that scales under its own `=== 'development'` gate in
- * `setScreenShotInterval`; its persisted value must stay untouched in tests.)
+ * so no environment changes behaviour.
  */
 export function timeScale(): number {
     return process.env.NODE_ENV !== 'production' ? DEBUG_TIME_SCALE : 1;

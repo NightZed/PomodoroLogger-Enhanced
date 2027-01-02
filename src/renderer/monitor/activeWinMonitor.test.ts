@@ -1,9 +1,4 @@
 import { Monitor } from './activeWinMonitor';
-import { getScreen } from './screenshot';
-
-jest.mock('./screenshot', () => ({ getScreen: jest.fn() }));
-
-const mockedGetScreen = getScreen as jest.MockedFunction<typeof getScreen>;
 
 const activeWindow = {
     title: 'Editor',
@@ -29,7 +24,6 @@ async function flush() {
 describe('monitor/activeWinMonitor', () => {
     beforeEach(() => {
         jest.useFakeTimers();
-        mockedGetScreen.mockReset();
     });
 
     afterEach(() => {
@@ -64,38 +58,6 @@ describe('monitor/activeWinMonitor', () => {
 
         // One immediate watch + one interval tick, not two of each.
         expect(activeWin).toHaveBeenCalledTimes(2);
-    });
-
-    it('takes a screenshot only after the screenshot interval elapsed', async () => {
-        setActiveWin(activeWindow);
-        mockedGetScreen.mockResolvedValue('screenshot');
-        const listener = jest.fn();
-        const monitor = new Monitor(listener, 1000, 500);
-
-        monitor.start();
-        await flush();
-        expect(listener).toHaveBeenLastCalledWith(activeWindow);
-
-        jest.advanceTimersByTime(500);
-        await (monitor as any).watch();
-
-        expect(mockedGetScreen).toHaveBeenCalledWith(500);
-        expect(listener).toHaveBeenLastCalledWith(activeWindow, 'screenshot');
-    });
-
-    it('keeps polling when the screenshot fails', async () => {
-        const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-        setActiveWin(activeWindow);
-        mockedGetScreen.mockRejectedValue(new Error('no capture source'));
-        const listener = jest.fn();
-        const monitor = new Monitor(listener, 1000, 500);
-
-        monitor.start();
-        jest.advanceTimersByTime(500);
-        await (monitor as any).watch();
-
-        expect(consoleError).toHaveBeenCalled();
-        expect(monitor.isRunning).toBe(true);
     });
 
     it('ignores ticks where no active window is available', async () => {

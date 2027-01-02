@@ -1,22 +1,16 @@
 import type { BaseResult } from 'get-windows';
-import { getScreen } from './screenshot';
-export type ActiveWinListener = (result?: BaseResult, screenshot?: string) => void;
+
+export type ActiveWinListener = (result?: BaseResult) => void;
+
 export class Monitor {
     timer?: any;
-    screenshotTimer?: number;
     intervalTimeout: number;
     listener: ActiveWinListener;
-    screenshotInterval: number | undefined;
-    shouldTakeScreenshot: boolean = false;
-    constructor(
-        listener: ActiveWinListener,
-        interval: number = 5000,
-        screenshotInterval: number | undefined = undefined
-    ) {
+
+    constructor(listener: ActiveWinListener, interval: number = 5000) {
         this.timer = undefined;
         this.intervalTimeout = interval;
         this.listener = listener;
-        this.screenshotInterval = screenshotInterval;
     }
 
     get isRunning() {
@@ -29,37 +23,18 @@ export class Monitor {
         }
 
         this.timer = setInterval(this.watch, this.intervalTimeout);
-        if (this.screenshotInterval) {
-            this.screenshotTimer = window.setInterval(() => {
-                this.shouldTakeScreenshot = true;
-            }, this.screenshotInterval);
-        }
-
         this.watch();
     };
 
     watch = async () => {
         const data = await window.api.activeWin();
         if (data) {
-            try {
-                if (this.shouldTakeScreenshot) {
-                    this.shouldTakeScreenshot = false;
-                    const screenshot = await getScreen(500);
-                    this.listener(data, screenshot);
-                } else {
-                    this.listener(data);
-                }
-            } catch (e) {
-                console.error(e);
-            }
+            this.listener(data);
         }
     };
 
     stop = () => {
         clearInterval(this.timer);
-        if (this.screenshotTimer != null) {
-            clearInterval(this.screenshotTimer);
-        }
         this.timer = undefined;
     };
 }

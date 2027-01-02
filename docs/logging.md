@@ -8,7 +8,7 @@ Pomodoro Logger Enhanced 把诊断信息写到 `<dataDir>/logs`：
 | 开发（`pnpm start`） | `<repo>/.local/dev/logs`                       |
 | 测试                 | `<repo>/.local/test/logs`（`posttest` 时删除） |
 
-`<dataDir>` 就是设置页里 **Open Data Folder** 打开的那个目录；日志与 `db/`、`db-bk/`、`screenshots/` 平级，绝不放进 `db/` 里面。
+`<dataDir>` 就是设置页里 **Open Data Folder** 打开的那个目录；日志与 `db/`、`db-bk/` 平级，绝不放进 `db/` 里面。旧版本遗留的 `screenshots/` 目录可能仍在该目录下（周期截图功能已退役，见 `docs/architecture/session.md`）。
 
 ## 文件
 

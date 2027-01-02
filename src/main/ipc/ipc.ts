@@ -1,18 +1,8 @@
-import {
-    ipcMain,
-    dialog,
-    app,
-    nativeImage,
-    Notification,
-    desktopCapturer,
-    nativeTheme,
-    screen,
-} from 'electron';
+import { ipcMain, dialog, app, nativeImage, Notification, nativeTheme, screen } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import {
     ApplyMergePayload,
     CancelMergePayload,
-    DesktopSourceInfo,
     ExportResult,
     ImportResult,
     IpcEventName,
@@ -73,7 +63,7 @@ import { openLogDir } from '../openLogDir';
 import { configureLogging, formatTimestamp, getLogDir, getSessionId, log, logError } from '../log';
 import { LOG_LEVELS } from '../../shared/log';
 import type { LogLevel } from '../../shared/log';
-import { clearUserFiles, deleteScreenshots, saveScreenshot } from '../userFiles';
+import { clearUserFiles } from '../userFiles';
 import {
     assertBoolean,
     assertDeleteKanbanItemsPayload,
@@ -81,8 +71,6 @@ import {
     assertRendererDataFailurePayload,
     assertRendererErrorPayload,
     assertOptionalBoolean,
-    assertScreenshotDataUrl,
-    assertScreenshotPaths,
     assertSessionEdits,
     assertMoveCardPayload,
     assertMoveCardInBoardPayload,
@@ -555,12 +543,6 @@ export function initialize() {
         },
         [(value) => assertOneOf(value, 'language', ['en', 'zh'] as const)]
     );
-    handle(IpcEventName.SaveScreenshot, (dataUrl: string) => saveScreenshot(dataUrl), [
-        (value) => assertScreenshotDataUrl(value),
-    ]);
-    handle(IpcEventName.DeleteScreenshots, (paths: string[]) => deleteScreenshots(paths), [
-        (value) => assertScreenshotPaths(value),
-    ]);
     handle(IpcEventName.ClearUserFiles, async () => {
         await clearUserFiles();
         // The database tables are cleared from the renderer, so this is the
@@ -666,31 +648,6 @@ export function initialize() {
     handleCommand(IpcEventName.SetTrayTooltip, setTrayTooltip, [
         (value) => assertTrayTooltip(value),
     ]);
-    /**
-     * `desktopCapturer` and `screen` are main-process only since Electron 17,
-     * so the renderer asks here for the capture source of the display that
-     * currently hosts its window.
-     *
-     * The window bounds are read here, not supplied by the renderer: they used
-     * to come from `@electron/remote.getCurrentWindow()` in `screenshot.ts`.
-     * Only the string fields are returned: `DesktopCapturerSource.thumbnail` is
-     * a `NativeImage`, which the IPC structured clone cannot serialize.
-     */
-    handle(IpcEventName.DesktopSource, async (): Promise<DesktopSourceInfo | undefined> => {
-        if (!win || win.isDestroyed()) {
-            return undefined;
-        }
-
-        const display = screen.getDisplayMatching(win.getBounds());
-
-        const sources = await desktopCapturer.getSources({
-            types: ['screen'],
-            thumbnailSize: { width: 0, height: 0 },
-        });
-
-        const source = sources.find((s) => `${s.display_id}` === `${display.id}`);
-        return source ? { id: source.id, display_id: source.display_id } : undefined;
-    });
     handle(
         IpcEventName.Notify,
         (title: string, body: string) => {

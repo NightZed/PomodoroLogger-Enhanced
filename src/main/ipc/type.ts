@@ -93,9 +93,8 @@ export enum IpcEventName {
     FocusOnWindow = 'focusOnWindow',
     /** Brings the window back for a dialog it could not show; see `attention.ts`. */
     ShowWindowForAttention = 'showWindowForAttention',
-    DesktopSource = 'desktopSource',
     OpenExternal = 'openExternal',
-    /** Opens the database/screenshot folder in the OS file manager. */
+    /** Opens the data folder in the OS file manager. */
     OpenDataDir = 'openDataDir',
     /** Opens the folder that holds app.log / crash.log / active-win.log. */
     OpenLogDir = 'openLogDir',
@@ -111,8 +110,6 @@ export enum IpcEventName {
     ReportDataFailure = 'reportDataFailure',
     /** Applies a new log level without restarting. */
     SetLogLevel = 'setLogLevel',
-    SaveScreenshot = 'saveScreenshot',
-    DeleteScreenshots = 'deleteScreenshots',
     ClearUserFiles = 'clearUserFiles',
     SetNativeTheme = 'setNativeTheme',
     /** Tells the main process to switch its own copy (tray, dialogs, updater). */
@@ -484,7 +481,6 @@ export type ExposedAPI = {
     [IpcEventName.OpenDevTools](): Promise<void>;
     [IpcEventName.Notify](title: string, body: string): Promise<void>;
     [IpcEventName.FocusOnWindow](revealFromTray?: boolean): Promise<void>;
-    [IpcEventName.DesktopSource](): Promise<DesktopSourceInfo | undefined>;
     [IpcEventName.OpenDataDir](): Promise<void>;
     [IpcEventName.OpenLogDir](): Promise<void>;
     [IpcEventName.LogInfo](): Promise<LogInfo>;
@@ -522,8 +518,6 @@ export type ExposedAPI = {
     /** Quit was refused; the renderer brings the ending mask to the front. */
     onWindowQuitBlocked(listener: () => void): () => void;
 
-    saveScreenshot(dataUrl: string): Promise<string>;
-    deleteScreenshots(paths: string[]): Promise<void>;
     clearUserFiles(): Promise<void>;
 
     dbReady(): Promise<void>;
@@ -582,21 +576,6 @@ export type WindowState = {
      * events only report changes.
      */
     inTray: boolean;
-};
-
-/**
- * Identifiers of the `desktopCapturer` source that belongs to the display which
- * hosts the app window.
- *
- * The main process derives the window bounds itself; the renderer no longer
- * sends coordinates (it used `@electron/remote` for that).
- *
- * Only the string fields are sent over IPC: `thumbnail` is a `NativeImage` and
- * cannot be structured-cloned by the IPC layer.
- */
-export type DesktopSourceInfo = {
-    id: string;
-    display_id: string;
 };
 
 export enum WorkerMessageType {

@@ -21,10 +21,11 @@
   （Node/Jest 解析实测可用，安装版本 21.0.4），并在注释中说明共享垫片已由 `setupFilesAfterEnv` 加载。
 - `customExportConditions` 结论：**不再需要，已删除整个 `testEnvironmentOptions` 块**。原注释说明
   `jest-environment-jsdom` 默认带 `browser` 条件，会把 `nanoid`（`src/utils/uid.ts`）解析到 ESM 的
-  `index.browser.js`；`@happy-dom/jest-environment` 21.0.4 不注入该条件（未配置时 `exportConditions()`
-  返回空数组，Jest 的 CJS 条件仍为 `require`/`node`/`default`），实测直接解析到 `nanoid` 的
-  `index.cjs`。去掉选项后 `uid.test.ts`、`setupEnv.test.ts`、`happyDomCompat.test.ts` 20/20 通过，
-  随后全量通过；保留 `['node']` 与 Jest 已有的 `node` 条件重复，无额外作用，故删去并在配置注释记录原因。
+  `index.browser.js`；`@happy-dom/jest-environment` 21.0.4 默认 `customExportConditions` 为
+  `['node', 'node-addons']`（不注入 `browser` 条件，Jest 的 CJS 条件仍为 `require`/`node`/`default`），
+  实测直接解析到 `nanoid` 的 `index.cjs`。去掉选项后 `uid.test.ts`、`setupEnv.test.ts`、
+  `happyDomCompat.test.ts` 20/20 通过，随后全量通过；保留 `['node']` 与 Jest 已有的 `node` 条件重复，
+  无额外作用，故删去并在配置注释记录原因。
 - 相关 `moduleNameMapper` 实测：`^@ant-design/icons$` 根映射在 happy-dom 下已冗余（移除后
   `BoardMarkPanel.test.tsx` 15/15 通过），已删去；`^@ant-design/colors/es/generate$` 仍必需（移除后
   `BoardMarkPanel.test.tsx` 在 `@ant-design/icons/lib/colorUtils.js` 处报 ESM 语法错误），保留并更新注释。

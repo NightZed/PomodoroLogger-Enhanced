@@ -2,13 +2,14 @@
 
 2027-01-02，全库测试的 Jest 默认 DOM 环境从 `jsdom`（`jest-environment-jsdom`）切换为 `happy-dom`（`@happy-dom/jest-environment`，`happy-dom@^21.0.4`）。jsdom 仅在确需例外时通过文件级 `@jest-environment jsdom` 显式选用；目标与现状均为 0 例外。切换只改测试环境、测试支撑与 Jest 配置，不改产品代码、不放宽或删除断言、不跳过用例、不 mock 应用内部，也不修改全局 `testTimeout`（仍为 30 秒）。
 
-背景：jsdom 下带可访问名称的角色查询（`getByRole(role, { name })`）会对每个候选重算样式级联——`@testing-library/dom` 的 `isInaccessible` 读取 `display` / `visibility`，每次 `getComputedStyle` 都按当前样式表重算约两千条 antd 与 styled-components 规则，是测试耗时的主要来源。两轮受控评估（第一轮单套件因 Popover 离场动效失败而停止；第二轮在 4 个基础测试环境级垫片下证明重交互套件可迁、全量尚差 5 类差异）的完整数据、实测表与原始报告提交追溯见 `docs/testing.md`「重交互测试与查询成本」。
+背景：jsdom 下带可访问名称的角色查询（`getByRole(role, { name })`）会对每个候选重算样式级联——`@testing-library/dom` 的 `isInaccessible` 读取 `display` / `visibility`，每次 `getComputedStyle` 都按当前样式表重算约两千条 antd 与 styled-components 规则，是测试耗时的主要来源。两轮受控评估（第一轮单套件因 Popover 离场动效失败而停止；第二轮在 4 个基础测试环境级垫片下证明重交互套件可迁、全量尚差 5 类差异）的原始报告与评估数据可从评估提交 `517c085c`、`a96f19eb`、`1280669b`、`c09ddfc5` 追溯；当前测试约定见 `docs/testing.md`。
 
-用户决定测试默认只维护一个 DOM 环境：全量切换到 happy-dom，逐项查清并修复剩余 5 类差异（拆为 7 个根因 / 7 个新垫片，见下表第 5–11 项），而不是长期保留两套环境。差异全部在测试支撑内解决：DOMPurify 的 `Node.prototype.nodeName` 与 `NodeIterator` 行为差异、`Card` 懒渲染依赖的 `IntersectionObserver`、内联 `style` 颜色序列化、未定义主题 `var()` 的计算样式、祖先属性变更后的选择器缓存失效、`Storage` 方法绑定到实例。迁移后本地全量 185 / 185 套件、1,818 / 1,818 用例全部通过（审阅修复补充 2 个 Storage 自测后为 1,820 / 1,820），0 失败、0 跳过、0 个 jsdom 例外；耗时、对照基线与重新评估触发条件见 `docs/testing.md`「全量切换到 happy-dom（现状）」与「重新评估的触发条件」。
+用户决定测试默认只维护一个 DOM 环境：全量切换到 happy-dom，逐项查清并修复剩余 5 类差异（拆为 7 个根因 / 7 个新垫片，见下表第 5–11 项），而不是长期保留两套环境。差异全部在测试支撑内解决：DOMPurify 的 `Node.prototype.nodeName` 与 `NodeIterator` 行为差异、`Card` 懒渲染依赖的 `IntersectionObserver`、内联 `style` 颜色序列化、未定义主题 `var()` 的计算样式、祖先属性变更后的选择器缓存失效、`Storage` 方法绑定到实例。迁移后默认 happy-dom 下本地全量 185 / 185 套件、1,820 / 1,820 用例全部通过，0 失败、0 跳过、0 个 jsdom 例外；当前基线（本地耗时与 CI 结果）与重新评估触发条件见 `docs/testing.md`「重新评估的触发条件」。
 
 ## Considered Options
 
 - **保持 jsdom 默认、只对重交互编辑器套件用混合环境**（第二轮评估的建议）：需要长期同时维护 jsdom 与 happy-dom 两套行为、两套排障路径，且其余套件仍承担 jsdom 样式级联成本；放弃。
+- **已经验证无效、不要重复的方向**：只在编辑当前槽时挂载颜色选择器；在 jsdom 兼容层跳过伪元素样式或按元素缓存计算样式。
 - **切到真实浏览器组件层（Playwright / Vitest browser 等）**：引入浏览器安装与守护进程依赖，成本与 CI 时长风险高，超出本次范围；放弃。
 - **全量切换到 happy-dom，把差异收敛到共享测试环境垫片与 0 例外**（采用）：单一默认环境；垫片集中在一个文件并被一份语义自测守护，依赖的第三方内部行为逐项记录在案，升级时按清单回归。
 
@@ -36,7 +37,7 @@
 
 ### 已知差异与例外
 
-当前 0 个 jsdom 例外（2027-01-02 本地全量 185 / 185 套件、1,818 / 1,818 用例全部在默认 happy-dom 下通过，审阅修复新增 2 个 Storage 自测后为 1,820 / 1,820；数据见 `docs/testing.md`）。目标保持 0 例外；例外登记规则（文件级 `/** @jest-environment jsdom */`、原因与移除条件、例外表）见 `docs/testing.md`「例外登记规则」，不默默加 docblock 回到 jsdom。
+当前 0 个 jsdom 例外（2027-01-02 默认 happy-dom 下全量 185 / 185 套件、1,820 / 1,820 用例通过；当前测试约定见 `docs/testing.md`）。目标保持 0 例外；例外登记规则（文件级 `/** @jest-environment jsdom */`、原因与移除条件、例外表）见 `docs/testing.md`「例外登记规则」，不默默加 docblock 回到 jsdom。
 
 未加垫片的已知残余差异（不阻塞现有断言）：
 
@@ -70,4 +71,4 @@
 
 ### 原始评估记录
 
-两轮评估的原始报告已随迁移收尾从 `.scratch` 删除；关键数据记录在 `docs/testing.md`「重交互测试与查询成本」（实测表、失败分类与两轮结论）以及本 ADR 的垫片清单中，原始报告可用提交 `517c085c`、`a96f19eb`、`1280669b`、`c09ddfc5` 从 git 历史查看（如 `git show <hash>`）。迁移实现提交：`7c11c8e0`（依赖与垫片）、`e23ba74c`、`74f6a87a`、`40081796`、`41a75614`、`501c973d`（五类差异修复）、`873619d1`（默认环境切换）。
+两轮评估的原始报告已随迁移收尾从 `.scratch` 删除；评估结论与失败分类沉淀在本 ADR 的决策与垫片清单中，当前测试约定与基线见 `docs/testing.md`；原始报告可用提交 `517c085c`、`a96f19eb`、`1280669b`、`c09ddfc5` 从 git 历史查看（如 `git show <hash>`）。迁移实现提交：`7c11c8e0`（依赖与垫片）、`e23ba74c`、`74f6a87a`、`40081796`、`41a75614`、`501c973d`（五类差异修复）、`873619d1`（默认环境切换）。

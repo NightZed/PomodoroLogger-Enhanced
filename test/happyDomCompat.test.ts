@@ -83,6 +83,32 @@ describe('test environment shims (happy-dom-compat.js)', () => {
         expect(element.style.getPropertyValue('--pl-bg')).toBe('#010203');
     });
 
+    it('recomputes a descendant style after an ancestor attribute changes', () => {
+        const styleElement = document.createElement('style');
+        styleElement.textContent =
+            '.compat-ancestor-collapsed .compat-ancestor-child { display: none; }';
+        const root = document.createElement('div');
+        root.className = 'compat-ancestor-collapsed';
+        const middle = document.createElement('div');
+        const child = document.createElement('div');
+        child.className = 'compat-ancestor-child';
+        middle.appendChild(child);
+        root.appendChild(middle);
+        document.head.appendChild(styleElement);
+        document.body.appendChild(root);
+
+        // Read while collapsed so both the descendant selector match and the
+        // computed style result are cached before the ancestor changes.
+        expect(getComputedStyle(child).display).toBe('none');
+
+        root.className = 'compat-ancestor-expanded';
+
+        expect(getComputedStyle(child).display).toBe('block');
+
+        root.remove();
+        styleElement.remove();
+    });
+
     it('keeps the jsdom-compat textarea proxy working alongside colour normalisation', () => {
         const textarea = document.createElement('textarea');
         textarea.style.color = '#0a0b0c';

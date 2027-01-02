@@ -377,3 +377,40 @@ Object.defineProperty(window, 'getComputedStyle', {
     writable: true,
     value: getComputedStyleWithColorNormalisation
 });
+
+// ---------------------------------------------------------------------------
+// 5. Normalise inline-style hex colours to rgb() / rgba()
+// ---------------------------------------------------------------------------
+// `element.style.color`, `element.style.backgroundColor` and
+// `style.getPropertyValue(...)` under happy-dom return the authored hex string
+// (`#efd300`), while jsdom and Chromium serialise colour properties as
+// `rgb(...)` / `rgba(...)`. Shim 4 only wraps `getComputedStyle`; inline styles
+// are separate per-element `CSSStyleDeclaration` instances.
+//
+// happy-dom implements `CSSStyleDeclaration` as a Proxy whose property reads
+// (`style.backgroundColor`, `style['background-color']`) delegate to the
+// prototype's `getPropertyValue(name)`. Wrapping that single method normalises
+// every inline property read while leaving writes, the `style` attribute,
+// cascade parsing and `removeProperty` untouched, so assigning hex still works
+// and stylesheet rules keep cascading normally. Only the colour properties from
+// shim 4 are rewritten, only when the value contains a hex token: `var(...)`,
+// `url(...)`, quoted strings and custom properties (`--pl-bg`) keep their
+// authored value, and values already serialised as `rgb()` / `rgba()` pass
+// through unchanged (so jsdom is a no-op).
+//
+// Maintenance risk: this relies on happy-dom routing inline property reads
+// through `CSSStyleDeclaration.prototype.getPropertyValue` and on the colour
+// property list matching jsdom's serialisation. `cssText` and the serialised
+// `style` attribute are deliberately left as happy-dom produces them; extend
+// this section if a test starts asserting those. If happy-dom starts
+// serialising `rgb()` itself, the `#` check turns this into a pass-through.
+if (typeof window !== 'undefined' && typeof window.CSSStyleDeclaration === 'function') {
+    const styleDeclarationPrototype = window.CSSStyleDeclaration.prototype;
+    const engineGetPropertyValue = styleDeclarationPrototype.getPropertyValue;
+
+    if (typeof engineGetPropertyValue === 'function') {
+        styleDeclarationPrototype.getPropertyValue = function getPropertyValue(name) {
+            return normalizeComputedStyleValue(name, engineGetPropertyValue.call(this, name));
+        };
+    }
+}

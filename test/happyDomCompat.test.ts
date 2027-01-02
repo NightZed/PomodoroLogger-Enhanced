@@ -70,6 +70,21 @@ describe('test environment shims (happy-dom-compat.js)', () => {
         styleElement.remove();
     });
 
+    it('normalises inline style colours to rgb() / rgba()', () => {
+        const element = document.createElement('div');
+        element.style.color = '#0a0b0c';
+        element.style.backgroundColor = '#12345680';
+        element.style.setProperty('border-top-color', '#abc');
+        // Custom properties keep the authored token instead of a colour.
+        element.style.setProperty('--pl-bg', '#010203');
+
+        expect(element.style.color).toBe('rgb(10, 11, 12)');
+        expect(element.style.backgroundColor).toBe('rgba(18, 52, 86, 0.5)');
+        expect(element.style.getPropertyValue('background-color')).toBe('rgba(18, 52, 86, 0.5)');
+        expect(element.style.getPropertyValue('border-top-color')).toBe('rgb(170, 187, 204)');
+        expect(element.style.getPropertyValue('--pl-bg')).toBe('#010203');
+    });
+
     it('keeps the jsdom-compat textarea proxy working alongside colour normalisation', () => {
         const textarea = document.createElement('textarea');
         textarea.style.color = '#0a0b0c';

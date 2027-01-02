@@ -45,13 +45,8 @@ describe('Kanban board form', () => {
     const openMarkPanel = async (dialog: HTMLElement) => {
         fireEvent.click(within(dialog).getByRole('button', { name: 'Board mark' }));
         // The mark panel is the popover's own dialog, portalled next to the
-        // modal; finding it by role without computing names on the page keeps
-        // the lookup off the expensive accessible-name path.
-        return await waitFor(() => {
-            const panel = screen.getAllByRole('dialog').find((node) => node !== dialog);
-            expect(panel).toBeTruthy();
-            return panel as HTMLElement;
-        });
+        // modal; look it up by its accessible name within the popup tree.
+        return await screen.findByRole('dialog', { name: 'Board mark' });
     };
 
     it('opens the empty board form and cancels it', async () => {
@@ -59,7 +54,7 @@ describe('Kanban board form', () => {
 
         fireEvent.click(getByRole('button', { name: 'Create a new board' }));
 
-        const dialog = await screen.findByRole('dialog');
+        const dialog = await screen.findByRole('dialog', { name: 'Create a new board' });
         expect(within(dialog).getByText('Create a new board')).toBeTruthy();
         expect((within(dialog).getByLabelText('Name') as HTMLInputElement).value).toBe('');
 
@@ -72,7 +67,7 @@ describe('Kanban board form', () => {
         const { actions, getByRole } = renderKanban();
 
         fireEvent.click(getByRole('button', { name: 'Create a new board' }));
-        const dialog = await screen.findByRole('dialog');
+        const dialog = await screen.findByRole('dialog', { name: 'Create a new board' });
 
         fireEvent.change(within(dialog).getByLabelText('Name'), {
             target: { value: 'New Board' },
@@ -96,7 +91,7 @@ describe('Kanban board form', () => {
         const view = openBoard();
         const header = view.getByRole('group', { name: 'Board One' });
         fireEvent.click(within(header).getByRole('button', { name: 'Edit board' }));
-        const dialog = await screen.findByRole('dialog');
+        const dialog = await screen.findByRole('dialog', { name: 'Edit' });
         const panel = await openMarkPanel(dialog);
 
         const palette = ['#112233', null, null, null, null, null];
@@ -114,10 +109,11 @@ describe('Kanban board form', () => {
 
     it('creates a board with the icon, color and style chosen in the mark panel', async () => {
         const { actions, getByRole } = renderKanban();
-        const header = getByRole('group');
 
-        fireEvent.click(within(header).getByRole('button', { name: 'Create a new board' }));
-        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(getByRole('button', { name: 'Create a new board' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Create a new board' });
+        const name = within(dialog).getByLabelText('Name');
+        const createButton = within(dialog).getByRole('button', { name: 'Create' });
         const panel = await openMarkPanel(dialog);
 
         // One role query for all three choices; they come back in panel order
@@ -130,8 +126,8 @@ describe('Kanban board form', () => {
         for (const choice of choices) {
             fireEvent.click(choice);
         }
-        fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Marked' } });
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+        fireEvent.change(name, { target: { value: 'Marked' } });
+        fireEvent.click(createButton);
 
         await waitFor(() =>
             expect(actions.addBoard).toHaveBeenCalledWith(expect.any(String), 'Marked', '', {
@@ -147,7 +143,7 @@ describe('Kanban board form', () => {
         const header = getByRole('group', { name: 'Board One' });
 
         fireEvent.click(within(header).getByRole('button', { name: 'Edit board' }));
-        const dialog = await screen.findByRole('dialog');
+        const dialog = await screen.findByRole('dialog', { name: 'Edit' });
 
         const name = within(dialog).getByLabelText('Name') as HTMLInputElement;
         expect(name.value).toBe('Board One');
@@ -172,14 +168,16 @@ describe('Kanban board form', () => {
         const header = getByRole('group', { name: 'Board One' });
 
         fireEvent.click(within(header).getByRole('button', { name: 'Edit board' }));
-        const dialog = await screen.findByRole('dialog');
+        const dialog = await screen.findByRole('dialog', { name: 'Edit' });
 
         fireEvent.click(within(dialog).getByRole('button', { name: /Delete/ }));
 
-        // The delete goes through the real feedback confirm.
-        const titles = await screen.findAllByText('Delete board "Board One"?');
-        expect(titles.length).toBeGreaterThan(0);
-        const confirm = titles[0].closest<HTMLElement>('[role="dialog"]');
+        // The delete goes through the real feedback confirm. Both modals are
+        // open at once and antd reuses the same generated title id, so the
+        // confirm is located among the dialog roles by its visible title.
+        const confirm = (await screen.findAllByRole('dialog')).find(
+            (candidate) => within(candidate).queryAllByText('Delete board "Board One"?').length > 0
+        );
         expect(confirm).toBeTruthy();
         fireEvent.click(within(confirm!).getByRole('button', { name: 'OK' }));
 

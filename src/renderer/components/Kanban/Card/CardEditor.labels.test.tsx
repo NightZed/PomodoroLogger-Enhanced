@@ -22,10 +22,10 @@ import {
     renderCardEditor,
 } from './CardEditor.testSupport';
 import { actions as timerActions } from '../../Timer/action';
-import { POPUP_CONTAINER_ID } from '../../popupLayer';
 import { LABEL_COLORS } from './labelPalette';
+import { popupLayer } from '../MarkPanel.testSupport';
 
-const popupLayer = () => document.getElementById(POPUP_CONTAINER_ID) as HTMLElement;
+const editorDialog = (): HTMLElement => within(popupLayer()).getByRole('dialog', { name: 'Edit' });
 
 const LABELLED_CARD = {
     ...CARD,
@@ -58,7 +58,7 @@ describe('CardEditor label palette', () => {
 
     it('updates the dots when the shared palette changes', async () => {
         await openCardEditor(store, 'card-1');
-        const dialog = within(popupLayer()).getByRole('dialog');
+        const dialog = editorDialog();
         const popover = openLabelPopover(dialog);
 
         expect(
@@ -80,17 +80,17 @@ describe('CardEditor label palette', () => {
 
     it('commits palette edits only when the card is saved', async () => {
         await openCardEditor(store, 'card-1');
-        const dialog = within(popupLayer()).getByRole('dialog');
+        const dialog = editorDialog();
+        const saveButton = within(dialog).getByRole('button', { name: 'Save' });
         const popover = openLabelPopover(dialog);
         editSlotFour(popover, '123456');
 
         // Still a draft: the shared palette has not moved yet.
         expect(store.getState().timer.labelColors[3]).toBe(LABEL_COLORS[3]);
 
-        // Save through the editor's Ctrl+Enter shortcut (the toolbar button
-        // calls the same onSave action).
+        // Save through the editor's toolbar button.
         await act(async () => {
-            fireEvent.keyDown(dialog, { key: 'Enter', ctrlKey: true });
+            fireEvent.click(saveButton);
         });
 
         await waitFor(() => expect(store.getState().timer.labelColors[3]).toBe('#123456'));
@@ -98,7 +98,7 @@ describe('CardEditor label palette', () => {
 
     it('discards palette edits when the card editor is closed without saving', async () => {
         await openCardEditor(store, 'card-1');
-        const dialog = within(popupLayer()).getByRole('dialog');
+        const dialog = editorDialog();
         const popover = openLabelPopover(dialog);
         editSlotFour(popover, '123456');
 
@@ -106,7 +106,7 @@ describe('CardEditor label palette', () => {
 
         await closeCardEditor(store, 'card-1');
         await openCardEditor(store, 'card-1');
-        const reopened = openLabelPopover(dialog);
+        const reopened = openLabelPopover(editorDialog());
 
         // Reopening starts from the stored palette, not the discarded draft.
         expect(

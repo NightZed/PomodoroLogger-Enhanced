@@ -89,8 +89,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The cache key includes the Node version, so this no longer hits test.yml's
-      # exact key (that workflow runs on Node 24); restore-keys falls back to a
+      # Both this job and test.yml run Node 26.x on ubuntu-latest, so the cache
+      # key matches test.yml's exact key; restore-keys still falls back to a
       # previous cache for this OS.
       - name: Restore Jest transform cache
         uses: actions/cache@v6
@@ -165,7 +165,8 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          # Node.js 26.x, matching the test and release workflows.
+          node-version: 26.x
           cache: pnpm
 
       - name: Install dependencies

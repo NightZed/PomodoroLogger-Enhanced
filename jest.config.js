@@ -38,7 +38,7 @@ module.exports = {
     ],
     // jest 27+ defaults to the node environment, but the component tests need a
     // DOM. The default is happy-dom; jsdom remains available as a per-file
-    // exception via the `@jest-environment jsdom` docblock (see docs/testing.md
+    // exception via the `@jest-environment jsdom` docblock (see docs/testing_standards.md
     // for the export-conditions caveat that comes with removing
     // customExportConditions). The shared environment shims in
     // `setupFilesAfterEnv` align happy-dom with the behaviour the suite was

@@ -1,7 +1,9 @@
-# 测试编写规范
+# 测试标准
 
 红绿循环、seam、垂直切片属于通用方法论，本文不复述，装了 `/tdd` skill 可以直接对照。
-本文是仓库内的规范，不依赖任何 skill 才能读，只写本仓库的判据和事实——哪些结构可以测、mock 停在哪、时钟怎么处理、覆盖率怎么用。
+本文是仓库内的测试标准，编写与审阅测试时对照，不依赖任何 skill 才能读。
+
+本文的边界：只写当前有效的判据、约定与基线（见下文各节，包括可测契约、mock、时钟、覆盖率、本地验证、重交互与测试环境等）。历史实测数据、评估过程、已失效的数字与决策记录不写在这里；需要说明规则缘由时只保留最小背景，完整背景与决策记录按其归属归档（见 `AGENTS.md`「维护本文件」）。发现混入这类内容时，按 `AGENTS.md`「维护本文件」提醒并在相关改动中更新。
 
 ## 判据
 
@@ -112,7 +114,7 @@ expect({ dependency, installed: packageIsInstalled(dependency) })
 
 ## 重交互测试与查询成本
 
-当前默认测试环境为 happy-dom（见「测试运行环境」与 ADR 0002）。jsdom 时期带可访问名称的查询（`getByRole(role, { name })`）很贵：每个同角色候选都要解析可访问名称并重算样式级联（antd 与 styled-components 注入约两千条规则），整棵编辑器树上的带名称查询可达数秒。因此编辑器交互测试仍保持两层：
+当前默认测试环境为 happy-dom（见「测试运行环境」与 ADR 0002）。jsdom 时期带可访问名称的查询（`getByRole(role, { name })`）需要为每个同角色候选解析可访问名称并重算样式级联（antd 与 styled-components 注入约两千条规则），因此编辑器交互测试保持两层：
 
 - 面板与子组件行为直接渲染小组件测试：看板标记面板（`BoardMarkPanel.test.tsx`）、标签编辑器的调色板与标签弹层（`LabelEditor.test.tsx`）。
 - 完整编辑器只保留端到端关键路径：`BoardEditor.marks.test.tsx`、`CardEditor.labels.test.tsx`、`CardEditor.marks.test.tsx`、`Kanban.form.test.tsx`（打开、选择、保存 / 取消、草稿提交与丢弃、关闭焦点等）。
@@ -131,7 +133,7 @@ expect({ dependency, installed: packageIsInstalled(dependency) })
 
 ## 重新评估的触发条件
 
-当前基线：185 套件 / 1,820 用例，本地全量墙钟约 116–133 秒，最重用例 3.147–3.514 秒，CI `Test` 步骤 62 秒（2027-01-02，PR #95，ubuntu-latest + Node.js 26.x；迁移前约 177 秒）。出现以下任一情况时重新评估测试环境与垫片成本：
+当前基线（2027-01-02 本地与 PR CI 观测，ubuntu-latest + Node.js 26.x）：185 套件 / 1,820 用例，本地全量墙钟约 116–133 秒，最重用例 3.147–3.514 秒，CI `Test` 步骤 62 秒。出现以下任一情况时重新评估测试环境与垫片成本：
 
 - CI `Test` 步骤持续超过 5 分钟；
 - 在固定 4 核机器上重跑全量 `pnpm test` 墙钟持续超过 180 秒；

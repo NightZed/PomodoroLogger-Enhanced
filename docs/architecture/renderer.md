@@ -157,7 +157,7 @@ antd v6 会给 Modal 自动分配 `zIndexPopupBase + 100`，从另一个 Modal �
 
 输入控件的名称来自 `aria-label` 或关联的 `label`，`placeholder` 不算（输入后它就不见了）。不移动焦点的结果变化要让屏幕阅读器感知：空结果、加载完成用 `role="status"`，失败走 `alert`。
 
-弹窗与全窗口浮层不要手写裸遮罩：`AppModal` 与 feedback 层已经带 dialog 语义、焦点管理和 Esc。新增交互至少手动用 Tab + Enter/Space 走一遍；测试按 role 与可访问名称查询（见 `docs/testing.md`）。
+弹窗与全窗口浮层不要手写裸遮罩：`AppModal` 与 feedback 层已经带 dialog 语义、焦点管理和 Esc。新增交互至少手动用 Tab + Enter/Space 走一遍；测试按 role 与可访问名称查询（见 `docs/testing_standards.md`）。
 
 焦点环由 `GlobalStyle` 统一提供（`data-pressable` 是它的挂点，`outline: 2px solid var(--pl-primary)`、`outline-offset: 2px`）；antd 按钮自带的 4px 浅色 outline 被 `GlobalStyle` 里同色同宽同偏移的规则覆盖，tabs 的页签环也改成同色同宽的内缩环。没有自身圆角的焦点控件通过零特异性的 `:where([data-pressable]:focus-visible)` 拿 4px 默认圆角，已有圆角的控件（胶囊、卡片、antd 按钮等）保持自己的圆角。不要在组件里写 `outline: none` 而不留替代：为了去掉原生边框而关掉它时，用 `:focus-visible` 或 `:focus-within` 给一个可见替代，且颜色走主题变量——主题切换后焦点必须仍然看得见。
 

@@ -40,7 +40,7 @@ Electron 桌面应用（番茄钟 + 看板 + 桌面活动追踪 + 统计）。
 | 删除、隐藏、会话归属、卡片移动、数据检查修复                                                               | `docs/architecture/kanban-data.md`                                                           |
 | 设置页布局、滑块、窗口不透明度、数据管理进行中反馈                                                         | `docs/architecture/settings.md`                                                              |
 | 计时、活动追踪、会话落库、时长聚合、提示音                                                                 | `docs/architecture/session.md`                                                               |
-| 写测试                                                                                                     | `docs/testing.md`                                                                            |
+| 写测试                                                                                                     | `docs/testing_standards.md`                                                                  |
 | 界面文案                                                                                                   | `docs/i18n.md`                                                                               |
 | skill 配置（issue tracker / triage 标签 / 领域文档）                                                       | `docs/agents/`                                                                               |
 | 领域术语                                                                                                   | `GLOSSARY.md`                                                                                |
@@ -90,4 +90,4 @@ issue 和 spec 是 `.scratch/<feature-slug>/` 下的 markdown 文件，不是 Gi
 
 发现正在读取或引用的文档（含全局 skill 的指令）有重复、冲突、过时、不实或不完整内容时，必须在回复里指出涉及的文档与条目，提醒更新。与本次任务直接相关的在同一次改动里修正；与本次无关且暂不修的，按 `docs/workflow.md`「文档一致性异常」记录到 `.scratch/doc-consistency/spec.md`。已被人工确认的覆盖写在对应项目文档里；未写覆盖的 skill 与文档冲突不默认以哪方为准，提醒并记录，由人决定在哪里写覆盖。
 
-新增内容按归属放：流程 / skill 配置 → `docs/workflow.md`；区域细节与约束 → `docs/architecture/`；审阅判据 → `CODING_STANDARDS.md`；测试 → `docs/testing.md`；术语 → `GLOSSARY.md`；决策 → `docs/adr/`。本文件只保留关键约束、导航与环境事实；机械可检查的规则优先转成 lint/CI。
+新增内容按归属放：流程 / skill 配置 → `docs/workflow.md`；区域细节与约束 → `docs/architecture/`；审阅判据 → `CODING_STANDARDS.md`；测试 → `docs/testing_standards.md`；术语 → `GLOSSARY.md`；决策 → `docs/adr/`。本文件只保留关键约束、导航与环境事实；机械可检查的规则优先转成 lint/CI。

@@ -124,7 +124,7 @@ skill 的 `disable-model-invocation` 决定谁可以触发。**只能手动调�
 - **人工验收**在审阅通过后进行，通过才进入下一张 ticket；`/implement-spec` 完成后仍要人工验收整体改动。
 - 未获人工验收、合并 / 发布确认，不进入下一步（六处人工确认点）。
 
-本地验证范围与全量测试时机见 `docs/testing.md`「本地验证范围」。
+本地验证范围与全量测试时机见 `docs/testing_standards.md`「本地验证范围」。
 
 ## 提交信息与 git 约定
 

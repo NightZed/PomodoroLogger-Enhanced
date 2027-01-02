@@ -2,9 +2,9 @@
 
 2027-01-02，全库测试的 Jest 默认 DOM 环境从 `jsdom`（`jest-environment-jsdom`）切换为 `happy-dom`（`@happy-dom/jest-environment`，`happy-dom@^21.0.4`）。jsdom 仅在确需例外时通过文件级 `@jest-environment jsdom` 显式选用；目标与现状均为 0 例外。切换只改测试环境、测试支撑与 Jest 配置，不改产品代码、不放宽或删除断言、不跳过用例、不 mock 应用内部，也不修改全局 `testTimeout`（仍为 30 秒）。
 
-背景：jsdom 下带可访问名称的角色查询（`getByRole(role, { name })`）会对每个候选重算样式级联——`@testing-library/dom` 的 `isInaccessible` 读取 `display` / `visibility`，每次 `getComputedStyle` 都按当前样式表重算约两千条 antd 与 styled-components 规则，是测试耗时的主要来源。两轮受控评估（第一轮单套件因 Popover 离场动效失败而停止；第二轮在 4 个基础测试环境级垫片下证明重交互套件可迁、全量尚差 5 类差异）的原始报告与评估数据可从评估提交 `517c085c`、`a96f19eb`、`1280669b`、`c09ddfc5` 追溯；当前测试约定见 `docs/testing.md`。
+背景：jsdom 下带可访问名称的角色查询（`getByRole(role, { name })`）会对每个候选重算样式级联——`@testing-library/dom` 的 `isInaccessible` 读取 `display` / `visibility`，每次 `getComputedStyle` 都按当前样式表重算约两千条 antd 与 styled-components 规则，是测试耗时的主要来源。两轮受控评估（第一轮单套件因 Popover 离场动效失败而停止；第二轮在 4 个基础测试环境级垫片下证明重交互套件可迁、全量尚差 5 类差异）的原始报告与评估数据可从评估提交 `517c085c`、`a96f19eb`、`1280669b`、`c09ddfc5` 追溯；当前测试标准见 `docs/testing_standards.md`。
 
-用户决定测试默认只维护一个 DOM 环境：全量切换到 happy-dom，逐项查清并修复剩余 5 类差异（拆为 7 个根因 / 7 个新垫片，见下表第 5–11 项），而不是长期保留两套环境。差异全部在测试支撑内解决：DOMPurify 的 `Node.prototype.nodeName` 与 `NodeIterator` 行为差异、`Card` 懒渲染依赖的 `IntersectionObserver`、内联 `style` 颜色序列化、未定义主题 `var()` 的计算样式、祖先属性变更后的选择器缓存失效、`Storage` 方法绑定到实例。迁移后默认 happy-dom 下本地全量 185 / 185 套件、1,820 / 1,820 用例全部通过，0 失败、0 跳过、0 个 jsdom 例外；当前基线（本地耗时与 CI 结果）与重新评估触发条件见 `docs/testing.md`「重新评估的触发条件」。
+用户决定测试默认只维护一个 DOM 环境：全量切换到 happy-dom，逐项查清并修复剩余 5 类差异（拆为 7 个根因 / 7 个新垫片，见下表第 5–11 项），而不是长期保留两套环境。差异全部在测试支撑内解决：DOMPurify 的 `Node.prototype.nodeName` 与 `NodeIterator` 行为差异、`Card` 懒渲染依赖的 `IntersectionObserver`、内联 `style` 颜色序列化、未定义主题 `var()` 的计算样式、祖先属性变更后的选择器缓存失效、`Storage` 方法绑定到实例。迁移后默认 happy-dom 下本地全量 185 / 185 套件、1,820 / 1,820 用例全部通过，0 失败、0 跳过、0 个 jsdom 例外；当前基线（本地耗时与 CI 结果）与重新评估触发条件见 `docs/testing_standards.md`「重新评估的触发条件」。
 
 ## Considered Options
 
@@ -37,7 +37,7 @@
 
 ### 已知差异与例外
 
-当前 0 个 jsdom 例外（2027-01-02 默认 happy-dom 下全量 185 / 185 套件、1,820 / 1,820 用例通过；当前测试约定见 `docs/testing.md`）。目标保持 0 例外；例外登记规则（文件级 `/** @jest-environment jsdom */`、原因与移除条件、例外表）见 `docs/testing.md`「例外登记规则」，不默默加 docblock 回到 jsdom。
+当前 0 个 jsdom 例外（2027-01-02 默认 happy-dom 下全量 185 / 185 套件、1,820 / 1,820 用例通过；当前测试标准见 `docs/testing_standards.md`）。目标保持 0 例外；例外登记规则（文件级 `/** @jest-environment jsdom */`、原因与移除条件、例外表）见 `docs/testing_standards.md`「例外登记规则」，不默默加 docblock 回到 jsdom。
 
 未加垫片的已知残余差异（不阻塞现有断言）：
 
@@ -66,9 +66,9 @@
 
 - `test/jsdom-compat.js` 保留并继续在 `setupFilesAfterEnv` 加载，顺序在 `test/happy-dom-compat.js` 之后：它包装 `getComputedStyle` 去掉伪元素第二参数，并为 `<textarea>` 的 `padding-top` / `padding-bottom` / `border-top-width` / `border-bottom-width` 补 `0px` 兜底（rc-component 的 textarea 自适应高度会把这些空长属性解析成 `NaN`）。在 happy-dom 下同样生效：外层 `jsdom-compat` 的 textarea 代理叠在内层 `happy-dom-compat` 的颜色归一化 Proxy 上，自测覆盖二者组合。两份文件都不改产品代码与断言。
 - `test/setup-env.js`（`setupFiles`，测试框架安装之前）负责 `NODE_ENV=test`、`navigator.language=en-US` 以及 antd 依赖的 DOM polyfill：`matchMedia` 缺失时补最小实现；happy-dom 没有 `MessageChannel`，仍由该文件的 polyfill 提供（`test/setupEnv.test.ts` 守护其跨端口投递、排队与关闭语义）；happy-dom 自带 `ResizeObserver`，该文件按存在性探测跳过；jsdom 例外下缺少的实现同理补上。未按环境条件化。
-- `jest.config.js` 删除了 `testEnvironmentOptions.customExportConditions`：`@happy-dom/jest-environment` 不注入 `jest-environment-jsdom` 默认带的 `browser` 条件，`nanoid` 在默认配置下直接解析到 CommonJS 入口，不再需要该选项；同时删除了 happy-dom 下冗余的 `^@ant-design/icons$` 映射，保留 `^@ant-design/colors/es/generate$` 映射（`@ant-design/icons` 的 CJS 构建需要它）。新增 jsdom 例外时需另行处理 `jest-environment-jsdom` 的 `browser` 导出条件（见 `docs/testing.md`「例外登记规则」）。
+- `jest.config.js` 删除了 `testEnvironmentOptions.customExportConditions`：`@happy-dom/jest-environment` 不注入 `jest-environment-jsdom` 默认带的 `browser` 条件，`nanoid` 在默认配置下直接解析到 CommonJS 入口，不再需要该选项；同时删除了 happy-dom 下冗余的 `^@ant-design/icons$` 映射，保留 `^@ant-design/colors/es/generate$` 映射（`@ant-design/icons` 的 CJS 构建需要它）。新增 jsdom 例外时需另行处理 `jest-environment-jsdom` 的 `browser` 导出条件（见 `docs/testing_standards.md`「例外登记规则」）。
 - 产品代码的个别注释仍以 jsdom 描述零布局 / 无 canvas 等测试环境事实（如 `src/components/Visualization/Bar/Bar.tsx`、`src/renderer/components/History/History.test.tsx`）；happy-dom 同样无布局、无 canvas 媒体栈，这些说明在语义上仍成立（SVG 布局由垫片 3 对齐为零，`IntersectionObserver` 由垫片 7 对齐为不存在）。
 
 ### 原始评估记录
 
-两轮评估的原始报告已随迁移收尾从 `.scratch` 删除；评估结论与失败分类沉淀在本 ADR 的决策与垫片清单中，当前测试约定与基线见 `docs/testing.md`；原始报告可用提交 `517c085c`、`a96f19eb`、`1280669b`、`c09ddfc5` 从 git 历史查看（如 `git show <hash>`）。迁移实现提交：`7c11c8e0`（依赖与垫片）、`e23ba74c`、`74f6a87a`、`40081796`、`41a75614`、`501c973d`（五类差异修复）、`873619d1`（默认环境切换）。
+两轮评估的原始报告已随迁移收尾从 `.scratch` 删除；评估结论与失败分类沉淀在本 ADR 的决策与垫片清单中，当前测试标准与基线见 `docs/testing_standards.md`；原始报告可用提交 `517c085c`、`a96f19eb`、`1280669b`、`c09ddfc5` 从 git 历史查看（如 `git show <hash>`）。迁移实现提交：`7c11c8e0`（依赖与垫片）、`e23ba74c`、`74f6a87a`、`40081796`、`41a75614`、`501c973d`（五类差异修复）、`873619d1`（默认环境切换）。

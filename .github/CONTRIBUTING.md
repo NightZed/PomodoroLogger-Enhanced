@@ -7,7 +7,7 @@ I'm really happy you're reading this.😄 Thanks for taking the time to contribu
 - If you want to work on an issue, comment on it to let me know
 
 Start with [`AGENTS.md`](../AGENTS.md) — workflow pointers, global guardrails, and the area index.
-Area-specific constraints and the reason behind each live under [`docs/architecture/`](../docs/architecture); test conventions in [`docs/testing.md`](../docs/testing.md); review-time standards in [`CODING_STANDARDS.md`](../CODING_STANDARDS.md).
+Area-specific constraints and the reason behind each live under [`docs/architecture/`](../docs/architecture); testing standards in [`docs/testing_standards.md`](../docs/testing_standards.md); review-time standards in [`CODING_STANDARDS.md`](../CODING_STANDARDS.md).
 
 ## Setup
 

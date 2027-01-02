@@ -6,15 +6,15 @@
 - 渲染、性能、可访问性：`docs/architecture/renderer.md`、`settings.md`
 - 窗口、IPC、提示：`docs/architecture/window-modes.md`、`process-ipc.md`
 - 构建与发布：`docs/architecture/build-release.md`
-- 测试：`docs/testing.md`
+- 测试：`docs/testing_standards.md`
 - 关键约束（未自动化）：`AGENTS.md`
 
 ## 审阅判据（判断类）
 
-- 对照 `docs/testing.md`：行为变化后，覆盖它的既有断言是否仍有判别力——文案、角色、数量都可能悄悄变成恒真；新增或改动的测试说不清是契约还是代理断言时，按代理断言处理。
+- 对照 `docs/testing_standards.md`：行为变化后，覆盖它的既有断言是否仍有判别力——文案、角色、数量都可能悄悄变成恒真；新增或改动的测试说不清是契约还是代理断言时，按代理断言处理。
 - 对照需求轴：`.scratch/<feature-slug>/spec.md` 或用户原话，查漏做、半做和范围蔓延。
 - 对照区域文档：改动涉及的区域文档里的硬约束与「为什么」是否被违反。
-- 存量违规只记录、不顺手重写：规则见 `docs/testing.md` 的「发现但本次不修的存量测试违规」。
+- 存量违规只记录、不顺手重写：规则见 `docs/testing_standards.md` 的「发现但本次不修的存量测试违规」。
 - 文档或 skill 指令的重复、冲突、过时：规则见 `docs/workflow.md` 的「文档一致性异常」。
 
 ## 机械类约束（未自动化）
